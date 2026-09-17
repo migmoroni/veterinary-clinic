@@ -58,6 +58,48 @@ fn config_validate_and_inspection_do_not_run_declared_tools() {
     }
 }
 
+#[test]
+fn explain_suite_reports_membership_context_commands_and_tools() {
+    let temp = TempDir::new().unwrap();
+    fs::create_dir(temp.path().join("nested")).unwrap();
+    let mut value = common::base_config("definitely-missing");
+    value["defaultSuite"] = "root".into();
+    value["suites"] = serde_json::json!([
+        {"id":"shared","label":"Shared","description":"Shared leaf.","workingDirectory":"nested","checks":["fixture.check"]},
+        {"id":"branch.a","label":"Branch A","description":"First branch.","suites":["shared"]},
+        {"id":"branch.b","label":"Branch B","description":"Second branch.","suites":["shared"]},
+        {"id":"root","label":"Root","description":"Root suite.","suites":["branch.a","branch.b"]}
+    ]);
+    let path = common::write_config(temp.path(), &value);
+    let output = Command::new(env!("CARGO_BIN_EXE_workspace-validator"))
+        .args(["explain", "suite", "shared", "--config"])
+        .arg(path)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    for expected in [
+        "Kind: leaf",
+        "Effective directory: nested",
+        "root -> branch.a -> shared",
+        "root -> branch.b -> shared",
+        "Reachable hierarchy:",
+        "shared / fixture.check @ nested",
+        "Required tools:",
+        "fixture: definitely-missing",
+    ] {
+        assert!(
+            stdout.contains(expected),
+            "missing {expected:?} in:\n{stdout}"
+        );
+    }
+    assert!(!stdout.contains("Paths: Some"));
+}
+
 #[cfg(unix)]
 #[test]
 fn invalid_configuration_starts_no_tool_preflight() {

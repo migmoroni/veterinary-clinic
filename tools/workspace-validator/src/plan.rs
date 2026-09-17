@@ -40,7 +40,6 @@ pub struct ValidationPlan {
     pub check_executions: Vec<PlannedCheckExecution>,
     pub check_order: Vec<CheckExecutionKey>,
     pub descendant_check_executions: BTreeMap<String, Vec<CheckExecutionKey>>,
-    pub paths: BTreeMap<String, Vec<Vec<String>>>,
 }
 
 pub fn suite(
@@ -51,20 +50,17 @@ pub fn suite(
     if !validated.suites.contains_key(root) {
         return Err(format!("suite {root} does not exist"));
     }
-    let levels = levels(validated)?;
+    let levels = suite_levels(validated)?;
     let mut first_order = Vec::new();
     let mut seen = BTreeSet::new();
-    let mut paths: BTreeMap<String, Vec<Vec<String>>> = BTreeMap::new();
-    let mut stack = vec![(root.to_string(), vec![root.to_string()])];
-    while let Some((id, path)) = stack.pop() {
-        paths.entry(id.clone()).or_default().push(path.clone());
-        if seen.insert(id.clone()) {
-            first_order.push(id.clone());
+    let mut stack = vec![root.to_string()];
+    while let Some(id) = stack.pop() {
+        if !seen.insert(id.clone()) {
+            continue;
         }
+        first_order.push(id.clone());
         for child in validated.suites[&id].suites().iter().rev() {
-            let mut child_path = path.clone();
-            child_path.push(child.clone());
-            stack.push((child.clone(), child_path));
+            stack.push(child.clone());
         }
     }
     let suites = first_order
@@ -147,7 +143,6 @@ pub fn suite(
         check_executions,
         check_order,
         descendant_check_executions: descendants,
-        paths,
     })
 }
 
@@ -182,11 +177,10 @@ pub fn check(validated: &ValidatedConfig, id: &str) -> Result<ValidationPlan, St
         check_executions,
         check_order,
         descendant_check_executions: BTreeMap::new(),
-        paths: BTreeMap::new(),
     })
 }
 
-fn levels(validated: &ValidatedConfig) -> Result<BTreeMap<String, usize>, String> {
+pub fn suite_levels(validated: &ValidatedConfig) -> Result<BTreeMap<String, usize>, String> {
     let mut parents: BTreeMap<String, Vec<String>> = validated
         .suites
         .keys()

@@ -4,6 +4,8 @@ use serde_json::json;
 use std::{
     fs,
     sync::{atomic::AtomicBool, Arc},
+    thread,
+    time::Duration,
 };
 use tempfile::TempDir;
 use workspace_validator::{
@@ -175,5 +177,86 @@ fn direct_check_uses_workspace_root_and_structured_selection() {
     assert_eq!(
         fs::read_to_string(marker).unwrap().trim(),
         temp.path().canonicalize().unwrap().display().to_string()
+    );
+}
+
+#[test]
+fn failed_check_skips_its_dependency_and_does_not_stop_independent_work() {
+    let temp = TempDir::new().unwrap();
+    let log = temp.path().join("runs.log");
+    let tool = temp.path().join("tool");
+    common::executable(
+        &tool,
+        "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; exit 0; fi\nprintf '%s\\n' \"$1\" >> \"$2\"\nif [ \"$1\" = fail ]; then exit 7; fi\n",
+    );
+    let value = json!({
+      "schemaVersion":3,"workspaceRoot":".","defaultSuite":"all","outputLimitBytes":4096,
+      "tools":[{"id":"fixture","program":tool,"requiresTools":[],"versionArgs":["--version"],"versionParser":"firstSemver"}],
+      "checks":[
+       {"id":"first","label":"First","description":"Fails.","toolId":"fixture","args":["fail",log],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5},
+       {"id":"dependent","label":"Dependent","description":"Depends on first.","toolId":"fixture","args":["dependent",log],"requiresTools":[],"dependsOn":["first"],"timeoutSeconds":5},
+       {"id":"independent","label":"Independent","description":"Still runs.","toolId":"fixture","args":["independent",log],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5}],
+      "suites":[{"id":"all","label":"All","description":"All checks.","checks":["first","dependent","independent"]}]
+    });
+    let validated = health::load(
+        Some(&common::write_config(temp.path(), &value)),
+        temp.path(),
+    )
+    .unwrap();
+    let plan = plan::suite(&validated, None).unwrap();
+    let outcome = runner::run(&validated, &plan, Arc::new(AtomicBool::new(false)));
+    let statuses = outcome
+        .report
+        .checks
+        .iter()
+        .map(|result| (result.check_id.as_str(), result.status))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    assert_eq!(statuses["first"], Status::Fail);
+    assert_eq!(statuses["dependent"], Status::Skipped);
+    assert_eq!(statuses["independent"], Status::Pass);
+    assert_eq!(outcome.report.summary.result, OverallResult::Fail);
+    assert_eq!(fs::read_to_string(log).unwrap(), "fail\nindependent\n");
+}
+
+#[test]
+fn cancellation_interrupts_the_active_check_and_skips_remaining_work() {
+    let temp = TempDir::new().unwrap();
+    let tool = temp.path().join("tool");
+    common::executable(
+        &tool,
+        "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; exit 0; fi\nsleep 30\n",
+    );
+    let value = json!({
+      "schemaVersion":3,"workspaceRoot":".","defaultSuite":"all","outputLimitBytes":4096,
+      "tools":[{"id":"fixture","program":tool,"requiresTools":[],"versionArgs":["--version"],"versionParser":"firstSemver"}],
+      "checks":[
+       {"id":"active","label":"Active","description":"Is interrupted.","toolId":"fixture","args":["run"],"requiresTools":[],"dependsOn":[],"timeoutSeconds":60},
+       {"id":"remaining","label":"Remaining","description":"Is skipped.","toolId":"fixture","args":["run"],"requiresTools":[],"dependsOn":[],"timeoutSeconds":60}],
+      "suites":[{"id":"all","label":"All","description":"All checks.","checks":["active","remaining"]}]
+    });
+    let validated = health::load(
+        Some(&common::write_config(temp.path(), &value)),
+        temp.path(),
+    )
+    .unwrap();
+    let plan = plan::suite(&validated, None).unwrap();
+    let cancelled = Arc::new(AtomicBool::new(false));
+    let signal = cancelled.clone();
+    let trigger = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(100));
+        signal.store(true, std::sync::atomic::Ordering::SeqCst);
+    });
+    let outcome = runner::run(&validated, &plan, cancelled);
+    trigger.join().unwrap();
+    assert!(outcome.interrupted);
+    assert_eq!(outcome.report.checks[0].status, Status::Fail);
+    assert_eq!(
+        outcome.report.checks[0].reason.as_deref(),
+        Some("check interrupted")
+    );
+    assert_eq!(outcome.report.checks[1].status, Status::Skipped);
+    assert_eq!(
+        outcome.report.checks[1].reason.as_deref(),
+        Some("execution interrupted")
     );
 }

@@ -23,6 +23,12 @@ The CLI discovers `.validation/config.json` from the current directory upward;
 `--config` selects it explicitly. `config validate`, `list`, and `explain` do
 not run preflight, repository snapshots, or checks.
 
+`list --tree` projects the default suite and marks reused references.
+`explain suite` shows every membership path from a graph root to the selected
+suite, its reachable hierarchy, contextual commands, execution directories,
+and required tools. Membership paths are reconstructed only for inspection;
+normal validation plans visit each reachable suite once.
+
 ## Hierarchical suites
 
 Schema version 3 has two exclusive suite forms. A leaf owns one or more checks;
@@ -83,9 +89,9 @@ preflight. Direct check selection always uses the workspace root.
 Suite levels are derived from descendants: leaves are level 0 and composites
 are one plus their highest child level. Human terminals show one progress bar
 per active suite path. JSON mode is silent and reports normalized suites,
-contextual check results, portable structural paths, and `workspaceRoot: "."`.
-Leaf results include their effective relative `workingDirectory`; composite
-results have no directory field.
+contextual check results, relative leaf execution directories, and
+`workspaceRoot: "."`. Leaf results include their effective relative
+`workingDirectory`; composite results have no directory field.
 
 ## Repository and reports
 

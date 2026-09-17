@@ -1,5 +1,6 @@
 use crate::{
     error::ValidatorError,
+    graph::dependency_order,
     health::{self, ValidatedConfig},
     model::{Config, SuiteConfig, ValidationReport},
     plan::{self, PlannedSuiteKind},
@@ -8,7 +9,8 @@ use crate::{
 use clap::{Parser, Subcommand, ValueEnum};
 use schemars::schema_for;
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
+    fmt::Write,
     path::PathBuf,
     process::ExitCode,
     sync::{atomic::AtomicBool, Arc},
@@ -216,34 +218,30 @@ fn execute_run(
 fn list(validated: &ValidatedConfig, tree: bool) {
     println!("Default suite: {}", validated.config.default_suite);
     println!("Suites:");
+    let levels = plan::suite_levels(validated).expect("healthy suite graph");
     for suite in validated.suites.values() {
-        let plan = plan::suite(validated, Some(suite.id())).expect("healthy suite");
-        let own = plan.suites.iter().find(|v| v.id == suite.id()).unwrap();
-        match &own.kind {
-            PlannedSuiteKind::Leaf {
-                relative_working_directory,
-                ..
-            } => println!(
+        match suite {
+            SuiteConfig::Leaf(_) => println!(
                 "  N{} {} - {} [{}]",
-                own.level,
+                levels[suite.id()],
                 suite.id(),
                 suite.label(),
-                relative_working_directory
+                validated.leaf_directories[suite.id()].relative
             ),
-            PlannedSuiteKind::Composite { .. } => {
-                println!("  N{} {} - {}", own.level, suite.id(), suite.label())
+            SuiteConfig::Composite(_) => {
+                println!(
+                    "  N{} {} - {}",
+                    levels[suite.id()],
+                    suite.id(),
+                    suite.label()
+                )
             }
         }
     }
     if tree {
         println!("Tree:");
         let plan = plan::suite(validated, None).expect("healthy default suite");
-        print_tree(
-            &plan,
-            &validated.config.default_suite,
-            0,
-            &mut BTreeSet::new(),
-        );
+        print_tree(&plan, &validated.config.default_suite);
     }
     println!("Checks:");
     for check in validated.checks.values() {
@@ -254,34 +252,44 @@ fn list(validated: &ValidatedConfig, tree: bool) {
         println!("  {} - {}", tool.id, tool.program)
     }
 }
-fn print_tree(plan: &plan::ValidationPlan, id: &str, depth: usize, seen: &mut BTreeSet<String>) {
-    let suite = plan.suites.iter().find(|v| v.id == id).unwrap();
-    let reused = !seen.insert(id.into());
-    let directory = match &suite.kind {
-        PlannedSuiteKind::Leaf {
-            relative_working_directory,
-            ..
-        } => format!(" [{relative_working_directory}]"),
-        PlannedSuiteKind::Composite { .. } => String::new(),
-    };
-    println!(
-        "{}N{} {}{}{}",
-        "  ".repeat(depth),
-        suite.level,
-        id,
-        directory,
-        if reused { " (shared)" } else { "" }
-    );
-    if !reused {
+fn print_tree(plan: &plan::ValidationPlan, root: &str) {
+    let suites: BTreeMap<_, _> = plan
+        .suites
+        .iter()
+        .map(|suite| (suite.id.as_str(), suite))
+        .collect();
+    let mut seen = BTreeSet::new();
+    let mut stack = vec![(root.to_string(), 0usize)];
+    while let Some((id, depth)) = stack.pop() {
+        let suite = suites[&id.as_str()];
+        let reused = !seen.insert(id.clone());
+        let directory = match &suite.kind {
+            PlannedSuiteKind::Leaf {
+                relative_working_directory,
+                ..
+            } => format!(" [{relative_working_directory}]"),
+            PlannedSuiteKind::Composite { .. } => String::new(),
+        };
+        println!(
+            "{}N{} {}{}{}",
+            tree_indent(depth),
+            suite.level,
+            id,
+            directory,
+            if reused { " (shared)" } else { "" }
+        );
+        if reused {
+            continue;
+        }
         match &suite.kind {
             PlannedSuiteKind::Composite { suite_ids } => {
-                for child in suite_ids {
-                    print_tree(plan, child, depth + 1, seen)
+                for child in suite_ids.iter().rev() {
+                    stack.push((child.clone(), depth + 1));
                 }
             }
             PlannedSuiteKind::Leaf { check_ids, .. } => {
                 for check in check_ids {
-                    println!("{}- {check}", "  ".repeat(depth + 1))
+                    println!("{}- {check}", tree_indent(depth + 1));
                 }
             }
         }
@@ -292,12 +300,8 @@ fn explain_suite(validated: &ValidatedConfig, id: &str) -> Result<(), String> {
     let suite = plan.suites.iter().find(|v| v.id == id).unwrap();
     let definition = &validated.suites[id];
     println!(
-        "{} - {}\n{}\nLevel: {}\nPaths: {:?}",
-        id,
-        suite.label,
-        suite.description,
-        suite.level,
-        plan.paths.get(id)
+        "{} - {}\n{}\nLevel: {}",
+        id, suite.label, suite.description, suite.level
     );
     match (definition, &suite.kind) {
         (
@@ -309,22 +313,13 @@ fn explain_suite(validated: &ValidatedConfig, id: &str) -> Result<(), String> {
             },
         ) => {
             println!(
-                "Kind: leaf\nDeclared directory: {}\nEffective directory: {}\nCommands:",
+                "Kind: leaf\nDeclared directory: {}\nEffective directory: {}",
                 leaf.working_directory
                     .as_ref()
                     .map_or("<workspace root>".into(), |v| v.display().to_string()),
                 relative_working_directory
             );
-            for check_id in check_ids {
-                let check = &validated.checks[check_id];
-                println!(
-                    "  {} @ {}: {} {}",
-                    check_id,
-                    relative_working_directory,
-                    validated.tools[&check.tool_id].program,
-                    check.args.join(" ")
-                )
-            }
+            debug_assert_eq!(check_ids, leaf.checks.as_slice());
         }
         (SuiteConfig::Composite(_), PlannedSuiteKind::Composite { suite_ids }) => {
             println!("Kind: composite\nSuites:");
@@ -333,6 +328,40 @@ fn explain_suite(validated: &ValidatedConfig, id: &str) -> Result<(), String> {
             }
         }
         _ => unreachable!("validated suite form and plan kind agree"),
+    }
+    println!("Membership paths:");
+    print_membership_paths(validated, id);
+    println!("Reachable hierarchy:");
+    print_tree(&plan, id);
+    println!("Commands:");
+    for planned in &plan.suites {
+        let PlannedSuiteKind::Leaf {
+            check_ids,
+            relative_working_directory,
+            ..
+        } = &planned.kind
+        else {
+            continue;
+        };
+        for check_id in check_ids {
+            let check = &validated.checks[check_id];
+            println!(
+                "  {} / {} @ {}: {}",
+                planned.id,
+                check_id,
+                relative_working_directory,
+                command(&validated.tools[&check.tool_id].program, &check.args)
+            );
+        }
+    }
+    println!("Required tools:");
+    for tool_id in required_tools(validated, &plan) {
+        let tool = &validated.tools[&tool_id];
+        let requirement = tool
+            .version_requirement
+            .as_deref()
+            .map_or_else(String::new, |value| format!(" ({value})"));
+        println!("  {}: {}{}", tool.id, tool.program, requirement);
     }
     Ok(())
 }
@@ -355,4 +384,107 @@ fn explain_check(validated: &ValidatedConfig, id: &str) -> Result<(), String> {
         )
     }
     Ok(())
+}
+
+fn print_membership_paths(validated: &ValidatedConfig, target: &str) {
+    struct Frame {
+        id: String,
+        next_parent: usize,
+        emitted_root: bool,
+    }
+
+    let mut parents: BTreeMap<String, Vec<String>> = validated
+        .suites
+        .keys()
+        .map(|id| (id.clone(), Vec::new()))
+        .collect();
+    for (parent, suite) in &validated.suites {
+        for child in suite.suites() {
+            parents.get_mut(child).unwrap().push(parent.clone());
+        }
+    }
+
+    let mut reversed_path = vec![target.to_string()];
+    let mut stack = vec![Frame {
+        id: target.to_string(),
+        next_parent: 0,
+        emitted_root: false,
+    }];
+    while let Some(frame) = stack.last_mut() {
+        let node_parents = &parents[&frame.id];
+        if node_parents.is_empty() {
+            if !frame.emitted_root {
+                let path = reversed_path
+                    .iter()
+                    .rev()
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+                    .join(" -> ");
+                println!("  {path}");
+                frame.emitted_root = true;
+                continue;
+            }
+        } else if frame.next_parent < node_parents.len() {
+            let parent = node_parents[frame.next_parent].clone();
+            frame.next_parent += 1;
+            reversed_path.push(parent.clone());
+            stack.push(Frame {
+                id: parent,
+                next_parent: 0,
+                emitted_root: false,
+            });
+            continue;
+        }
+        stack.pop();
+        reversed_path.pop();
+    }
+}
+
+fn required_tools(validated: &ValidatedConfig, plan: &plan::ValidationPlan) -> Vec<String> {
+    let graph: BTreeMap<_, _> = validated
+        .tools
+        .iter()
+        .map(|(id, tool)| (id.clone(), tool.requires_tools.clone()))
+        .collect();
+    let mut seen = BTreeSet::new();
+    let mut result = Vec::new();
+    for execution in &plan.check_executions {
+        let check = &validated.checks[&execution.check_id];
+        for tool_id in std::iter::once(&check.tool_id).chain(&check.requires_tools) {
+            for dependency in dependency_order(tool_id, &graph) {
+                if seen.insert(dependency.clone()) {
+                    result.push(dependency);
+                }
+            }
+        }
+    }
+    if let Some(repository) = &validated.config.repository {
+        for dependency in dependency_order(&repository.tool_id, &graph) {
+            if seen.insert(dependency.clone()) {
+                result.push(dependency);
+            }
+        }
+    }
+    result
+}
+
+fn command(program: &str, args: &[String]) -> String {
+    let mut rendered = format!("{program:?}");
+    for argument in args {
+        let _ = write!(rendered, " {argument:?}");
+    }
+    rendered
+}
+
+fn tree_indent(depth: usize) -> String {
+    const MAX_VISIBLE_DEPTH: usize = 32;
+    if depth <= MAX_VISIBLE_DEPTH {
+        "  ".repeat(depth)
+    } else {
+        format!(
+            "{}...(+{}) ",
+            "  ".repeat(MAX_VISIBLE_DEPTH),
+            depth - MAX_VISIBLE_DEPTH
+        )
+    }
 }

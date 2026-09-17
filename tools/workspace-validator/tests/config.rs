@@ -157,3 +157,48 @@ fn rejects_leaf_symlink_that_escapes_workspace_root() {
     )
     .is_err());
 }
+
+#[test]
+fn plans_each_suite_once_in_a_highly_convergent_dag() {
+    let temp = TempDir::new().unwrap();
+    let mut value = common::base_config("rustc");
+    value["defaultSuite"] = "root".into();
+    let depth = 16;
+    let mut suites = vec![json!({
+        "id":"leaf","label":"Leaf","description":"Shared leaf.","checks":["fixture.check"]
+    })];
+    for level in (0..depth).rev() {
+        let children = if level + 1 == depth {
+            json!(["leaf"])
+        } else {
+            json!([
+                format!("layer{}.a", level + 1),
+                format!("layer{}.b", level + 1)
+            ])
+        };
+        suites.push(json!({
+            "id":format!("layer{level}.a"),"label":"Layer A","description":"Convergent branch.","suites":children
+        }));
+        suites.push(json!({
+            "id":format!("layer{level}.b"),"label":"Layer B","description":"Convergent branch.","suites":children
+        }));
+    }
+    suites.push(json!({
+        "id":"root","label":"Root","description":"Root suite.","suites":["layer0.a","layer0.b"]
+    }));
+    value["suites"] = serde_json::Value::Array(suites);
+    let validated = health::load(
+        Some(&common::write_config(temp.path(), &value)),
+        temp.path(),
+    )
+    .unwrap();
+    let plan = workspace_validator::plan::suite(&validated, None).unwrap();
+    let ids = plan
+        .suites
+        .iter()
+        .map(|suite| suite.id.as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(ids.len(), 2 * depth + 2);
+    assert_eq!(plan.suites.len(), ids.len());
+    assert_eq!(plan.check_executions.len(), 1);
+}
