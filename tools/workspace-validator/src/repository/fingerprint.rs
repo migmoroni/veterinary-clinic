@@ -1,3 +1,5 @@
+//! Stable fingerprints for Git-visible worktree objects.
+
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File, Metadata},
@@ -5,6 +7,7 @@ use std::{
     path::Path,
 };
 
+/// Content identity for a path as observed in the worktree.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) enum WorktreeState {
     Missing,
@@ -14,6 +17,7 @@ pub(super) enum WorktreeState {
     Other,
 }
 
+/// Fingerprints one repository-relative path without following symlinks.
 pub(super) fn path(root: &Path, relative: &str) -> Result<WorktreeState, String> {
     let path = root.join(relative);
     let metadata = match fs::symlink_metadata(&path) {
@@ -64,8 +68,12 @@ fn hash_directory(path: &Path) -> Result<[u8; 32], String> {
             .map_err(|error| format!("cannot read directory {}: {error}", directory.display()))?
             .collect::<Result<Vec<_>, _>>()
             .map_err(|error| format!("cannot read directory {}: {error}", directory.display()))?;
+        // Filesystem iteration order is undefined; sorting is required for a
+        // stable digest across repeated snapshots of unchanged content.
         entries.sort_by_key(|entry| entry.file_name());
         for entry in entries {
+            // A status entry may itself be a directory. Repository metadata is
+            // excluded because only user-visible workspace content is tracked.
             if entry.file_name() == ".git" {
                 continue;
             }

@@ -1,7 +1,12 @@
+//! Required-tool closure, dependency ordering, and version preflight.
+
 use crate::{
-    graph::dependency_order,
-    health::ValidatedConfig,
-    model::{Status, ToolResult, VersionParser},
+    config::ValidatedConfig,
+    contracts::{
+        config::VersionParser,
+        report::{Status, ToolResult},
+    },
+    dag::dependency_order,
     process,
 };
 use semver::{Version, VersionReq};
@@ -11,39 +16,19 @@ use std::{
     time::Duration,
 };
 
+/// Executes version preflight for the tools required by selected checks.
 pub fn check_tools(
     loaded: &ValidatedConfig,
     check_ids: &[String],
     cancelled: &Arc<AtomicBool>,
 ) -> Vec<ToolResult> {
-    let graph: BTreeMap<_, _> = loaded
-        .tools
-        .iter()
-        .map(|(id, tool)| (id.clone(), tool.requires_tools.clone()))
-        .collect();
-    let mut relevant = BTreeSet::new();
-    for id in check_ids {
-        let check = &loaded.checks[id];
-        for tool in std::iter::once(&check.tool_id).chain(&check.requires_tools) {
-            relevant.extend(dependency_order(tool, &graph));
-        }
-    }
-    if let Some(repository) = &loaded.config.repository {
-        relevant.extend(dependency_order(&repository.tool_id, &graph));
-    }
-    let mut ordered = Vec::new();
-    let mut seen = BTreeSet::new();
-    for id in relevant.clone() {
-        for dependency in dependency_order(&id, &graph) {
-            if relevant.contains(&dependency) && seen.insert(dependency.clone()) {
-                ordered.push(dependency);
-            }
-        }
-    }
+    let ordered = necessary_tool_ids(loaded, check_ids);
     let mut statuses = BTreeMap::new();
     let mut results = Vec::new();
     for id in ordered {
         let tool = &loaded.tools[&id];
+        // Dependency-first ordering lets a missing runtime block its dependent
+        // tools without attempting commands that cannot start meaningfully.
         if let Some(dependency) = tool
             .requires_tools
             .iter()
@@ -114,6 +99,40 @@ pub fn check_tools(
     results
 }
 
+/// Computes the deterministic dependency-first tool closure without execution.
+pub(crate) fn necessary_tool_ids(loaded: &ValidatedConfig, check_ids: &[String]) -> Vec<String> {
+    let graph: BTreeMap<_, _> = loaded
+        .tools
+        .iter()
+        .map(|(id, tool)| (id.clone(), tool.requires_tools.clone()))
+        .collect();
+    // Build one closure for checks and repository integration so preflight and
+    // read-only CLI inspection always describe the same required tools.
+    let mut relevant = BTreeSet::new();
+    for id in check_ids {
+        let check = &loaded.checks[id];
+        for tool in std::iter::once(&check.tool_id).chain(&check.requires_tools) {
+            relevant.extend(dependency_order(tool, &graph));
+        }
+    }
+    if let Some(repository) = &loaded.config.repository {
+        relevant.extend(dependency_order(&repository.tool_id, &graph));
+    }
+    // Re-expanding each relevant root in sorted order preserves dependency
+    // order while deduplicating convergent tool graphs deterministically.
+    let mut ordered = Vec::new();
+    let mut seen = BTreeSet::new();
+    for id in relevant.clone() {
+        for dependency in dependency_order(&id, &graph) {
+            if relevant.contains(&dependency) && seen.insert(dependency.clone()) {
+                ordered.push(dependency);
+            }
+        }
+    }
+    ordered
+}
+
+/// Extracts the first complete semantic version token from command output.
 pub fn first_semver(output: &str) -> Option<Version> {
     for token in output.split_whitespace() {
         let candidate = token.trim_matches(|character: char| {

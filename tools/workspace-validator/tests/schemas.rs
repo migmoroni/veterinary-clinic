@@ -1,6 +1,6 @@
 use schemars::schema_for;
 use serde_json::json;
-use workspace_validator::model::{Config, ValidationReport};
+use workspace_validator::contracts::{config::Config, report::ValidationReport};
 
 #[test]
 fn checked_in_schemas_match_rust_contracts() {

@@ -2,7 +2,7 @@ mod common;
 use serde_json::json;
 use std::{fs, path::Path};
 use tempfile::TempDir;
-use workspace_validator::health;
+use workspace_validator::{config, planning};
 
 #[test]
 fn resolves_only_leaf_directories_directly_from_workspace_root() {
@@ -15,7 +15,7 @@ fn resolves_only_leaf_directories_directly_from_workspace_root() {
         {"id":"nested","label":"Nested","description":"Nested composite.","suites":["child.leaf"]},
         {"id":"all","label":"All","description":"Composite suite.","suites":["root.leaf","nested"]}
     ]);
-    let loaded = health::load(
+    let loaded = config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path(),
     )
@@ -23,7 +23,7 @@ fn resolves_only_leaf_directories_directly_from_workspace_root() {
     assert_eq!(loaded.leaf_directories["root.leaf"].relative, ".");
     assert_eq!(loaded.leaf_directories["child.leaf"].relative, "child");
     assert_eq!(loaded.leaf_directories.len(), 2);
-    let plan = workspace_validator::plan::suite(&loaded, None).unwrap();
+    let plan = planning::suite(&loaded, None).unwrap();
     assert_eq!(
         plan.suites
             .iter()
@@ -40,10 +40,10 @@ fn rejects_v2_directories_outside_leaf_invalid_shapes_and_cycles() {
     let temp = TempDir::new().unwrap();
     let mut v2 = common::base_config("rustc");
     v2["schemaVersion"] = json!(2);
-    assert!(health::load(Some(&common::write_config(temp.path(), &v2)), temp.path()).is_err());
+    assert!(config::load(Some(&common::write_config(temp.path(), &v2)), temp.path()).is_err());
     let mut check_dir = common::base_config("rustc");
     check_dir["checks"][0]["workingDirectory"] = json!(".");
-    assert!(health::load(
+    assert!(config::load(
         Some(&common::write_config(temp.path(), &check_dir)),
         temp.path()
     )
@@ -53,20 +53,20 @@ fn rejects_v2_directories_outside_leaf_invalid_shapes_and_cycles() {
         {"id":"leaf","label":"Leaf","description":"Leaf.","checks":["fixture.check"]},
         {"id":"all","label":"All","description":"All.","workingDirectory":".","suites":["leaf"]}
     ]);
-    assert!(health::load(
+    assert!(config::load(
         Some(&common::write_config(temp.path(), &composite_dir)),
         temp.path()
     )
     .is_err());
     let mut both = common::base_config("rustc");
     both["suites"][0]["suites"] = json!(["all"]);
-    assert!(health::load(Some(&common::write_config(temp.path(), &both)), temp.path()).is_err());
+    assert!(config::load(Some(&common::write_config(temp.path(), &both)), temp.path()).is_err());
     let mut cycle = common::base_config("rustc");
     cycle["suites"] = json!([
         {"id":"all","label":"All","description":"All.","suites":["other"]},
         {"id":"other","label":"Other","description":"Other.","suites":["all"]}
     ]);
-    assert!(health::load(
+    assert!(config::load(
         Some(&common::write_config(temp.path(), &cycle)),
         temp.path()
     )
@@ -82,14 +82,14 @@ fn rejects_missing_or_late_leaf_dependency_and_reserved_id() {
         {"id":"base","label":"Base","description":"Base.","toolId":"fixture","args":[],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5}
     ]);
     value["suites"][0]["checks"] = json!(["dependent", "base"]);
-    assert!(health::load(
+    assert!(config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path()
     )
     .is_err());
     value["checks"][1]["id"] = json!("repository.integrity");
     value["suites"][0]["checks"] = json!(["repository.integrity", "dependent"]);
-    assert!(health::load(
+    assert!(config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path()
     )
@@ -110,7 +110,7 @@ fn allows_different_leaf_contexts_and_shared_leaf_without_parent_conflicts() {
         {"id":"b","label":"B","description":"B.","suites":["shared","leaf.b"]},
         {"id":"all","label":"All","description":"All.","suites":["a","b"]}
     ]);
-    let loaded = health::load(
+    let loaded = config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path(),
     )
@@ -133,7 +133,7 @@ fn rejects_unsafe_missing_and_non_directory_leaf_paths() {
     ] {
         let mut value = common::base_config("rustc");
         value["suites"][0]["workingDirectory"] = invalid;
-        assert!(health::load(
+        assert!(config::load(
             Some(&common::write_config(temp.path(), &value)),
             temp.path()
         )
@@ -151,7 +151,7 @@ fn rejects_leaf_symlink_that_escapes_workspace_root() {
     symlink(outside.path(), temp.path().join("outside-link")).unwrap();
     let mut value = common::base_config("rustc");
     value["suites"][0]["workingDirectory"] = json!(Path::new("outside-link"));
-    assert!(health::load(
+    assert!(config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path()
     )
@@ -187,12 +187,12 @@ fn plans_each_suite_once_in_a_highly_convergent_dag() {
         "id":"root","label":"Root","description":"Root suite.","suites":["layer0.a","layer0.b"]
     }));
     value["suites"] = serde_json::Value::Array(suites);
-    let validated = health::load(
+    let validated = config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path(),
     )
     .unwrap();
-    let plan = workspace_validator::plan::suite(&validated, None).unwrap();
+    let plan = planning::suite(&validated, None).unwrap();
     let ids = plan
         .suites
         .iter()

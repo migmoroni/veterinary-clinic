@@ -1,14 +1,19 @@
+//! Human, JSON, and terminal-progress presentation.
+
+/// Final multiline report rendering for interactive output.
 pub mod human;
-pub mod json;
+/// `indicatif` implementation of execution progress events.
 pub mod terminal;
 
-use crate::model::ValidationReport;
+use crate::contracts::report::ValidationReport;
 
+/// Renders the final report as human-readable text.
 pub fn human(report: &ValidationReport) -> String {
     human::render(report)
 }
+/// Serializes the final report as indented JSON.
 pub fn json(report: &ValidationReport) -> Result<String, serde_json::Error> {
-    json::render(report)
+    serde_json::to_string_pretty(report)
 }
 
 pub(crate) fn format_duration(milliseconds: u64) -> String {

@@ -6,7 +6,7 @@ use std::{
     sync::{atomic::AtomicBool, Arc},
 };
 use tempfile::TempDir;
-use workspace_validator::{health, model::Status, plan, runner};
+use workspace_validator::{config, contracts::report::Status, execution, planning};
 
 #[test]
 fn repository_integrity_is_typed_and_counted_once_outside_checks() {
@@ -25,13 +25,13 @@ fn repository_integrity_is_typed_and_counted_once_outside_checks() {
     let mut value = common::base_config(&tool);
     value["repository"] = json!({"provider":"git","toolId":"git","detectMutations":true});
     value["tools"].as_array_mut().unwrap().push(json!({"id":"git","program":"git","requiresTools":[],"versionArgs":["--version"],"versionParser":"firstSemver"}));
-    let validated = health::load(
+    let validated = config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path(),
     )
     .unwrap();
-    let plan = plan::suite(&validated, None).unwrap();
-    let outcome = runner::run(&validated, &plan, Arc::new(AtomicBool::new(false)));
+    let plan = planning::suite(&validated, None).unwrap();
+    let outcome = execution::run(&validated, &plan, Arc::new(AtomicBool::new(false)));
     let repo = outcome.report.repository.unwrap();
     assert_eq!(repo.integrity.status, Status::Fail);
     assert_eq!(repo.introduced.unwrap(), vec!["introduced"]);
@@ -55,13 +55,13 @@ fn unavailable_repository_tool_still_produces_blocked_report() {
     let mut value = common::base_config("rustc");
     value["repository"] = json!({"provider":"git","toolId":"missing","detectMutations":true});
     value["tools"].as_array_mut().unwrap().push(json!({"id":"missing","program":"definitely-missing","requiresTools":[],"versionArgs":["--version"],"versionParser":"firstSemver"}));
-    let validated = health::load(
+    let validated = config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path(),
     )
     .unwrap();
-    let plan = plan::suite(&validated, None).unwrap();
-    let outcome = runner::run(&validated, &plan, Arc::new(AtomicBool::new(false)));
+    let plan = planning::suite(&validated, None).unwrap();
+    let outcome = execution::run(&validated, &plan, Arc::new(AtomicBool::new(false)));
     let repo = outcome.report.repository.unwrap();
     assert_eq!(repo.integrity.status, Status::Blocked);
     assert!(repo.before.is_none());

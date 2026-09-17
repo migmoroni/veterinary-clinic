@@ -1,10 +1,13 @@
+//! Deterministic multiline rendering of final validation reports.
+
 use super::format_duration;
-use crate::model::*;
+use crate::contracts::report::*;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt::Write,
 };
 
+/// Renders a complete validation report for human-oriented terminal output.
 pub fn render(report: &ValidationReport) -> String {
     let mut out = String::new();
     let selection = match &report.selection {
@@ -97,6 +100,9 @@ fn project(
     initial_depth: usize,
     seen: &mut BTreeSet<String>,
 ) {
+    // Iterative projection keeps untrusted suite depth stack safe. `seen`
+    // mirrors execution memoization so shared suites remain visible without
+    // recursively printing their descendants more than once.
     let mut stack = vec![(id.to_string(), initial_depth)];
     while let Some((id, depth)) = stack.pop() {
         let Some(result) = map.get(id.as_str()) else {
@@ -176,6 +182,8 @@ fn excerpt(out: &mut String, name: &str, value: &str, truncated: bool) {
     if value.trim().is_empty() {
         return;
     }
+    // Failure diagnostics favor the tail because compilers and test runners
+    // conventionally place the actionable summary after verbose context.
     let value: String = value
         .chars()
         .rev()
@@ -191,7 +199,7 @@ fn excerpt(out: &mut String, name: &str, value: &str, truncated: bool) {
 #[cfg(test)]
 mod tests {
     use super::render;
-    use crate::model::{
+    use crate::contracts::report::{
         CompositeKind, CompositeSuiteResult, LeafKind, LeafSuiteResult, Status, SuiteResult,
         Summary, ValidationReport, ValidationSelection, REPORT_SCHEMA_VERSION,
     };

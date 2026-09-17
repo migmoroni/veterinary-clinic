@@ -1,169 +1,24 @@
+//! Version 3 validation report document types.
+//!
+//! Documented schema types override `schemars` metadata with empty values so
+//! Rustdoc can evolve without changing the checked-in versioned JSON Schema.
+
+use crate::contracts::config::RepositoryProvider;
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, path::PathBuf};
+use serde::Serialize;
+use std::collections::BTreeMap;
 
-pub const CONFIG_SCHEMA_VERSION: u32 = 3;
+/// Validation report schema version emitted by this crate.
 pub const REPORT_SCHEMA_VERSION: u32 = 3;
-const ID_PATTERN: &str = r"^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$";
 
-#[derive(Clone, Debug, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Config {
-    #[serde(rename = "$schema", default)]
-    pub schema: Option<String>,
-    #[schemars(range(min = 3, max = 3))]
-    pub schema_version: u32,
-    pub workspace_root: PathBuf,
-    #[schemars(regex(pattern = ID_PATTERN))]
-    pub default_suite: String,
-    #[schemars(range(min = 4096, max = 16_777_216))]
-    pub output_limit_bytes: usize,
-    #[serde(default)]
-    pub repository: Option<RepositoryConfig>,
-    pub tools: Vec<ToolConfig>,
-    pub checks: Vec<CheckConfig>,
-    pub suites: Vec<SuiteConfig>,
-}
-
-#[derive(Clone, Debug, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct RepositoryConfig {
-    pub provider: RepositoryProvider,
-    #[schemars(regex(pattern = ID_PATTERN))]
-    pub tool_id: String,
-    pub detect_mutations: bool,
-}
-
-#[derive(Clone, Debug, Deserialize, JsonSchema, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum RepositoryProvider {
-    Git,
-}
-
-#[derive(Clone, Debug, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ToolConfig {
-    #[schemars(length(min = 1, max = 96), regex(pattern = ID_PATTERN))]
-    pub id: String,
-    #[schemars(length(min = 1), regex(pattern = r"^[^\u0000]*$"))]
-    pub program: String,
-    #[schemars(inner(regex(pattern = ID_PATTERN)))]
-    pub requires_tools: Vec<String>,
-    #[schemars(inner(regex(pattern = r"^[^\u0000]*$")))]
-    pub version_args: Vec<String>,
-    pub version_parser: VersionParser,
-    #[serde(default)]
-    pub version_requirement: Option<String>,
-}
-
-#[derive(Clone, Debug, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub enum VersionParser {
-    FirstSemver,
-}
-
-#[derive(Clone, Debug, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CheckConfig {
-    #[schemars(length(min = 1, max = 96), regex(pattern = ID_PATTERN))]
-    pub id: String,
-    #[schemars(regex(pattern = r"\S"))]
-    pub label: String,
-    #[schemars(regex(pattern = r"\S"))]
-    pub description: String,
-    #[schemars(regex(pattern = ID_PATTERN))]
-    pub tool_id: String,
-    #[schemars(inner(regex(pattern = r"^[^\u0000]*$")))]
-    pub args: Vec<String>,
-    #[schemars(inner(regex(pattern = ID_PATTERN)))]
-    pub requires_tools: Vec<String>,
-    #[schemars(inner(regex(pattern = ID_PATTERN)))]
-    pub depends_on: Vec<String>,
-    #[schemars(range(min = 1, max = 86_400))]
-    pub timeout_seconds: u64,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(untagged)]
-pub enum SuiteConfig {
-    Leaf(LeafSuiteConfig),
-    Composite(CompositeSuiteConfig),
-}
-
-impl JsonSchema for SuiteConfig {
-    fn schema_name() -> std::borrow::Cow<'static, str> {
-        "SuiteConfig".into()
-    }
-    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        schemars::json_schema!({"oneOf": [generator.subschema_for::<LeafSuiteConfig>(), generator.subschema_for::<CompositeSuiteConfig>()]})
-    }
-}
-
-#[derive(Clone, Debug, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct LeafSuiteConfig {
-    #[schemars(length(min = 1, max = 96), regex(pattern = ID_PATTERN))]
-    pub id: String,
-    #[schemars(regex(pattern = r"\S"))]
-    pub label: String,
-    #[schemars(regex(pattern = r"\S"))]
-    pub description: String,
-    #[serde(default)]
-    pub working_directory: Option<PathBuf>,
-    #[schemars(length(min = 1), inner(regex(pattern = ID_PATTERN)))]
-    pub checks: Vec<String>,
-}
-
-#[derive(Clone, Debug, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CompositeSuiteConfig {
-    #[schemars(length(min = 1, max = 96), regex(pattern = ID_PATTERN))]
-    pub id: String,
-    #[schemars(regex(pattern = r"\S"))]
-    pub label: String,
-    #[schemars(regex(pattern = r"\S"))]
-    pub description: String,
-    #[schemars(length(min = 1), inner(regex(pattern = ID_PATTERN)))]
-    pub suites: Vec<String>,
-}
-
-impl SuiteConfig {
-    pub fn id(&self) -> &str {
-        match self {
-            Self::Leaf(v) => &v.id,
-            Self::Composite(v) => &v.id,
-        }
-    }
-    pub fn label(&self) -> &str {
-        match self {
-            Self::Leaf(v) => &v.label,
-            Self::Composite(v) => &v.label,
-        }
-    }
-    pub fn description(&self) -> &str {
-        match self {
-            Self::Leaf(v) => &v.description,
-            Self::Composite(v) => &v.description,
-        }
-    }
-    pub fn checks(&self) -> &[String] {
-        match self {
-            Self::Leaf(v) => &v.checks,
-            Self::Composite(_) => &[],
-        }
-    }
-    pub fn suites(&self) -> &[String] {
-        match self {
-            Self::Composite(v) => &v.suites,
-            Self::Leaf(_) => &[],
-        }
-    }
-    pub fn is_leaf(&self) -> bool {
-        matches!(self, Self::Leaf(_))
-    }
-}
-
+/// Outcome assigned to an individual tool, check, suite, or integrity result.
+///
+/// `Blocked` means execution could not start because a prerequisite was
+/// unavailable. `Skipped` means execution was intentionally omitted after
+/// cancellation or a failed dependency.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize, JsonSchema)]
+#[allow(missing_docs)]
+#[schemars(title = "", description = "")]
 #[serde(rename_all = "lowercase")]
 pub enum Status {
     Pass,
@@ -172,7 +27,14 @@ pub enum Status {
     Skipped,
 }
 
+/// Result of checking one declared tool during preflight.
+///
+/// `argv` contains the version command. Successful parsing populates
+/// `version`; startup, parsing, dependency, and requirement failures populate
+/// `reason` instead.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
+#[allow(missing_docs)]
+#[schemars(title = "", description = "")]
 #[serde(rename_all = "camelCase")]
 pub struct ToolResult {
     pub id: String,
@@ -185,20 +47,24 @@ pub struct ToolResult {
     pub reason: Option<String>,
 }
 
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub enum CheckExecutionKey {
-    Suite { suite_id: String, check_id: String },
-    Direct { check_id: String },
-}
-
+/// User selection that produced a validation report.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
+#[allow(missing_docs)]
+#[schemars(title = "", description = "")]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum ValidationSelection {
     Suite { id: String },
     Check { id: String },
 }
 
+/// Execution context that gives a check result its stable identity.
+///
+/// Suite checks are scoped by their leaf suite because the same check
+/// definition may execute in several working directories. Direct checks use
+/// the workspace root and therefore require no suite ID.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
+#[allow(missing_docs)]
+#[schemars(title = "", description = "")]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum CheckContext {
     Suite {
@@ -208,7 +74,14 @@ pub enum CheckContext {
     Direct,
 }
 
+/// Complete observable result of one contextual check execution.
+///
+/// The record preserves the invoked argument vector, timing and timeout facts,
+/// bounded output, truncation markers, process exit code, and an explanatory
+/// reason when no ordinary process result exists.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
+#[allow(missing_docs)]
+#[schemars(title = "", description = "")]
 #[serde(rename_all = "camelCase")]
 pub struct CheckExecutionResult {
     pub check_id: String,
@@ -232,7 +105,12 @@ pub struct CheckExecutionResult {
     pub reason: Option<String>,
 }
 
+/// Result produced for either a leaf or a composite suite.
+///
+/// The enum is untagged because each concrete result carries its own fixed
+/// `kind` discriminator in the serialized report.
 #[derive(Clone, Debug, Serialize)]
+#[allow(missing_docs)]
 #[serde(untagged)]
 pub enum SuiteResult {
     Leaf(LeafSuiteResult),
@@ -248,7 +126,10 @@ impl JsonSchema for SuiteResult {
     }
 }
 
+/// Aggregated result for a leaf suite and its directly owned checks.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
+#[allow(missing_docs)]
+#[schemars(title = "", description = "")]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LeafSuiteResult {
     pub id: String,
@@ -262,7 +143,10 @@ pub struct LeafSuiteResult {
     pub check_ids: Vec<String>,
 }
 
+/// Aggregated result for a composite suite and all reachable leaf checks.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
+#[allow(missing_docs)]
+#[schemars(title = "", description = "")]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CompositeSuiteResult {
     pub id: String,
@@ -275,24 +159,32 @@ pub struct CompositeSuiteResult {
     pub suite_ids: Vec<String>,
 }
 
+/// Fixed discriminator serialized by [`LeafSuiteResult`].
 #[derive(Clone, Debug, Serialize, JsonSchema)]
+#[allow(missing_docs)]
+#[schemars(title = "", description = "")]
 pub enum LeafKind {
     #[serde(rename = "leaf")]
     Leaf,
 }
+/// Fixed discriminator serialized by [`CompositeSuiteResult`].
 #[derive(Clone, Debug, Serialize, JsonSchema)]
+#[allow(missing_docs)]
+#[schemars(title = "", description = "")]
 pub enum CompositeKind {
     #[serde(rename = "composite")]
     Composite,
 }
 
 impl SuiteResult {
+    /// Returns the stable suite ID regardless of the concrete result form.
     pub fn id(&self) -> &str {
         match self {
             Self::Leaf(v) => &v.id,
             Self::Composite(v) => &v.id,
         }
     }
+    /// Returns the aggregate status counts for this suite.
     pub fn summary(&self) -> &Summary {
         match self {
             Self::Leaf(v) => &v.summary,
@@ -301,7 +193,10 @@ impl SuiteResult {
     }
 }
 
+/// Synthetic result describing repository mutation detection itself.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
+#[allow(missing_docs)]
+#[schemars(title = "", description = "")]
 #[serde(rename_all = "camelCase")]
 pub struct RepositoryIntegrityResult {
     pub id: String,
@@ -312,7 +207,14 @@ pub struct RepositoryIntegrityResult {
     pub reason: Option<String>,
 }
 
+/// Repository snapshots and their classified differences.
+///
+/// Snapshot fields remain absent when the repository provider is unavailable.
+/// When both snapshots succeed, `introduced`, `removed`, and `changed` contain
+/// Git-visible paths classified by identity and fingerprint comparison.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
+#[allow(missing_docs)]
+#[schemars(title = "", description = "")]
 #[serde(rename_all = "camelCase")]
 pub struct RepositoryReport {
     pub provider: RepositoryProvider,
@@ -329,7 +231,10 @@ pub struct RepositoryReport {
     pub changed: Option<Vec<String>>,
 }
 
+/// Overall validation result derived from every counted status.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, JsonSchema)]
+#[allow(missing_docs)]
+#[schemars(title = "", description = "")]
 #[serde(rename_all = "lowercase")]
 pub enum OverallResult {
     Pass,
@@ -337,7 +242,10 @@ pub enum OverallResult {
     Blocked,
 }
 
+/// Counts of concrete statuses together with their aggregate result.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
+#[allow(missing_docs)]
+#[schemars(title = "", description = "")]
 #[serde(rename_all = "camelCase")]
 pub struct Summary {
     pub pass: usize,
@@ -347,7 +255,14 @@ pub struct Summary {
     pub result: OverallResult,
 }
 
+/// Portable version 3 document emitted after a validation run.
+///
+/// Paths exposed by this contract are workspace-relative. The report combines
+/// preflight tools, ordered suite and check results, optional repository
+/// integrity, wall-clock timing, and the final [`Summary`].
 #[derive(Clone, Debug, Serialize, JsonSchema)]
+#[allow(missing_docs)]
+#[schemars(title = "", description = "")]
 #[serde(rename_all = "camelCase")]
 pub struct ValidationReport {
     #[schemars(range(min = 3, max = 3))]
@@ -370,6 +285,10 @@ fn dot_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
 }
 
 impl Summary {
+    /// Counts statuses and derives the strongest aggregate outcome.
+    ///
+    /// Any failure wins over blocked or skipped work. With no failures, either
+    /// blocked or skipped work produces [`OverallResult::Blocked`].
     pub fn from_statuses(statuses: impl IntoIterator<Item = Status>) -> Self {
         let mut counts = BTreeMap::from([
             (Status::Pass, 0),
@@ -397,6 +316,7 @@ impl Summary {
             },
         }
     }
+    /// Maps the aggregate result to the process exit code used by the CLI.
     pub fn exit_code(&self) -> i32 {
         match self.result {
             OverallResult::Pass => 0,

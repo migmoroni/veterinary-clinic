@@ -9,13 +9,12 @@ use std::{
 };
 use tempfile::TempDir;
 use workspace_validator::{
-    health,
-    model::{
+    config,
+    contracts::report::{
         CheckContext, CheckExecutionResult, OverallResult, Status, SuiteResult, ValidationSelection,
     },
-    plan::{self, PlannedSuite},
-    progress::ProgressReporter,
-    runner,
+    execution::{self, progress::ProgressReporter},
+    planning::{self, PlannedSuite},
 };
 
 #[derive(Default)]
@@ -65,14 +64,14 @@ fn memoizes_suites_but_executes_shared_check_definition_per_leaf_context() {
        {"id":"branch.one","label":"Branch one","description":"First branch.","suites":["shared.leaf","leaf.one"]},
        {"id":"branch.two","label":"Branch two","description":"Second branch.","suites":["shared.leaf","leaf.two"]},
        {"id":"root","label":"Root","description":"Root suite.","suites":["branch.one","branch.two"]}]});
-    let validated = health::load(
+    let validated = config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path(),
     )
     .unwrap();
-    let plan = plan::suite(&validated, None).unwrap();
+    let plan = planning::suite(&validated, None).unwrap();
     let mut recorder = Recorder::default();
-    let outcome = runner::run_with_progress(
+    let outcome = execution::run_with_progress(
         &validated,
         &plan,
         Arc::new(AtomicBool::new(false)),
@@ -161,13 +160,13 @@ fn direct_check_uses_workspace_root_and_structured_selection() {
     );
     let mut value = common::base_config(&tool);
     value["checks"][0]["args"] = json!(["run", marker]);
-    let validated = health::load(
+    let validated = config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path(),
     )
     .unwrap();
-    let plan = plan::check(&validated, "fixture.check").unwrap();
-    let outcome = runner::run(&validated, &plan, Arc::new(AtomicBool::new(false)));
+    let plan = planning::check(&validated, "fixture.check").unwrap();
+    let outcome = execution::run(&validated, &plan, Arc::new(AtomicBool::new(false)));
     assert!(outcome.report.suites.is_empty());
     assert_eq!(outcome.report.workspace_root, ".");
     assert!(matches!(
@@ -198,13 +197,13 @@ fn failed_check_skips_its_dependency_and_does_not_stop_independent_work() {
        {"id":"independent","label":"Independent","description":"Still runs.","toolId":"fixture","args":["independent",log],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5}],
       "suites":[{"id":"all","label":"All","description":"All checks.","checks":["first","dependent","independent"]}]
     });
-    let validated = health::load(
+    let validated = config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path(),
     )
     .unwrap();
-    let plan = plan::suite(&validated, None).unwrap();
-    let outcome = runner::run(&validated, &plan, Arc::new(AtomicBool::new(false)));
+    let plan = planning::suite(&validated, None).unwrap();
+    let outcome = execution::run(&validated, &plan, Arc::new(AtomicBool::new(false)));
     let statuses = outcome
         .report
         .checks
@@ -234,19 +233,19 @@ fn cancellation_interrupts_the_active_check_and_skips_remaining_work() {
        {"id":"remaining","label":"Remaining","description":"Is skipped.","toolId":"fixture","args":["run"],"requiresTools":[],"dependsOn":[],"timeoutSeconds":60}],
       "suites":[{"id":"all","label":"All","description":"All checks.","checks":["active","remaining"]}]
     });
-    let validated = health::load(
+    let validated = config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path(),
     )
     .unwrap();
-    let plan = plan::suite(&validated, None).unwrap();
+    let plan = planning::suite(&validated, None).unwrap();
     let cancelled = Arc::new(AtomicBool::new(false));
     let signal = cancelled.clone();
     let trigger = thread::spawn(move || {
         thread::sleep(Duration::from_millis(100));
         signal.store(true, std::sync::atomic::Ordering::SeqCst);
     });
-    let outcome = runner::run(&validated, &plan, cancelled);
+    let outcome = execution::run(&validated, &plan, cancelled);
     trigger.join().unwrap();
     assert!(outcome.interrupted);
     assert_eq!(outcome.report.checks[0].status, Status::Fail);

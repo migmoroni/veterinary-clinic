@@ -1,32 +1,47 @@
-use crate::{config::ParsedConfig, error::ValidatorError, graph::validate_graph, model::*};
+//! Complete semantic validation and indexing of parsed configuration.
+
+use crate::{
+    config::{
+        directories::{resolve_leaf_directories, validate_relative_path},
+        loader::ParsedConfig,
+    },
+    contracts::config::*,
+    dag::validate_graph,
+    error::ValidatorError,
+};
 use semver::VersionReq;
 use std::{
     collections::{BTreeMap, BTreeSet},
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
 };
 
-#[derive(Clone, Debug)]
-pub struct ResolvedLeafDirectory {
-    pub absolute: PathBuf,
-    pub relative: String,
-}
+use super::ResolvedLeafDirectory;
 
+/// Fully validated configuration and indexes prepared for planning.
+///
+/// Construction is available only through [`crate::config::load`], which
+/// guarantees that references, dependency graphs, and leaf directories have
+/// already passed validation before any subprocess can start.
 #[derive(Debug)]
 pub struct ValidatedConfig {
+    /// Original versioned configuration document.
     pub config: Config,
+    /// Canonical path of the loaded configuration file.
     pub path: PathBuf,
+    /// Canonical root used for path containment and process execution.
     pub workspace_root: PathBuf,
+    /// Tool declarations indexed by validated unique ID.
     pub tools: BTreeMap<String, ToolConfig>,
+    /// Check declarations indexed by validated unique ID.
     pub checks: BTreeMap<String, CheckConfig>,
+    /// Suite declarations indexed by validated unique ID.
     pub suites: BTreeMap<String, SuiteConfig>,
+    /// Canonical execution directory for every leaf suite.
     pub leaf_directories: BTreeMap<String, ResolvedLeafDirectory>,
 }
 
-pub fn load(explicit: Option<&Path>, current: &Path) -> Result<ValidatedConfig, ValidatorError> {
-    validate(crate::config::load(explicit, current)?)
-}
-
-pub fn validate(parsed: ParsedConfig) -> Result<ValidatedConfig, ValidatorError> {
+/// Validates all semantic contracts and creates indexed runtime state.
+pub(super) fn validate(parsed: ParsedConfig) -> Result<ValidatedConfig, ValidatorError> {
     let path = parsed.path;
     let config = parsed.config;
     let invalid = |details: Vec<String>| ValidatorError::invalid(&path, details.join("\n"));
@@ -49,6 +64,8 @@ pub fn validate(parsed: ParsedConfig) -> Result<ValidatedConfig, ValidatorError>
     let tools = collect_unique(config.tools.clone(), |v| &v.id, "tool", &path)?;
     let checks = collect_unique(config.checks.clone(), |v| &v.id, "check", &path)?;
     let suites = collect_unique(config.suites.clone(), |v| v.id(), "suite", &path)?;
+    // Independent semantic errors are accumulated so one read-only health
+    // check can report the complete configuration repair set.
     let mut errors = Vec::new();
     if !(4096..=16_777_216).contains(&config.output_limit_bytes) {
         errors.push("outputLimitBytes must be between 4096 and 16777216".into());
@@ -190,6 +207,8 @@ pub fn validate(parsed: ParsedConfig) -> Result<ValidatedConfig, ValidatorError>
             }
         }
     }
+    // Graph validation remains separate from local reference checks because it
+    // must reason about complete dependency paths and cycles.
     let tool_ids = tools.keys().cloned().collect();
     let tool_graph = tools
         .iter()
@@ -228,52 +247,10 @@ pub fn validate(parsed: ParsedConfig) -> Result<ValidatedConfig, ValidatorError>
     })
 }
 
-fn resolve_leaf_directories(
-    suites: &BTreeMap<String, SuiteConfig>,
-    root: &Path,
-) -> Result<BTreeMap<String, ResolvedLeafDirectory>, Vec<String>> {
-    let mut result = BTreeMap::new();
-    let mut errors = Vec::new();
-    for (id, suite) in suites {
-        let SuiteConfig::Leaf(leaf) = suite else {
-            continue;
-        };
-        let declared = leaf
-            .working_directory
-            .as_deref()
-            .unwrap_or_else(|| Path::new("."));
-        match root.join(declared).canonicalize() {
-            Ok(absolute) if !absolute.starts_with(root) => errors.push(format!(
-                "suite {id} workingDirectory {} escapes workspaceRoot",
-                declared.display()
-            )),
-            Ok(absolute) if !absolute.is_dir() => errors.push(format!(
-                "suite {id} workingDirectory {} is not a directory",
-                declared.display()
-            )),
-            Ok(absolute) => {
-                result.insert(
-                    id.clone(),
-                    ResolvedLeafDirectory {
-                        relative: relative_path(root, &absolute),
-                        absolute,
-                    },
-                );
-            }
-            Err(error) => errors.push(format!(
-                "suite {id} has invalid workingDirectory {}: {error}",
-                declared.display()
-            )),
-        }
-    }
-    if errors.is_empty() {
-        Ok(result)
-    } else {
-        Err(errors)
-    }
-}
-
 fn validate_suite_dag(graph: &BTreeMap<String, Vec<String>>) -> Result<(), String> {
+    // The iterative DFS uses 0/1/2 for unseen, active, and complete nodes. An
+    // edge to an active node identifies the exact cycle without risking stack
+    // overflow on user-defined deep suite hierarchies.
     let mut state: BTreeMap<String, u8> = graph.keys().map(|id| (id.clone(), 0)).collect();
     for start in graph.keys() {
         if state[start] != 0 {
@@ -309,39 +286,6 @@ fn validate_suite_dag(graph: &BTreeMap<String, Vec<String>>) -> Result<(), Strin
         }
     }
     Ok(())
-}
-
-fn validate_relative_path(path: &Path) -> Result<(), String> {
-    if path.is_absolute() || path.as_os_str().is_empty() {
-        return Err(format!(
-            "workingDirectory {} must be a non-empty relative path",
-            path.display()
-        ));
-    }
-    if path.to_string_lossy().as_bytes().contains(&0)
-        || path.components().any(|c| {
-            matches!(
-                c,
-                Component::ParentDir | Component::RootDir | Component::Prefix(_)
-            )
-        })
-    {
-        return Err(format!("workingDirectory {} is unsafe", path.display()));
-    }
-    Ok(())
-}
-
-fn relative_path(root: &Path, absolute: &Path) -> String {
-    let relative = absolute.strip_prefix(root).expect("contained path");
-    if relative.as_os_str().is_empty() {
-        ".".into()
-    } else {
-        relative
-            .components()
-            .map(|c| c.as_os_str().to_string_lossy())
-            .collect::<Vec<_>>()
-            .join("/")
-    }
 }
 
 fn collect_unique<T: Clone>(

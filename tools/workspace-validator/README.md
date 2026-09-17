@@ -103,6 +103,32 @@ contributes once to the overall summary.
 `schema config` and `schema report` print the checked-in version 3 contracts.
 Breaking changes require a new schema version.
 
+## Source architecture
+
+The crate follows a one-way dependency structure. `contracts` defines the
+versioned configuration and report documents. `config` loads JSON, validates
+the complete graph, and resolves leaf directories. `planning` converts a
+validated configuration into an immutable execution plan. `repository`
+captures and compares Git state, while `execution` owns preflight, checks,
+suite traversal, cancellation, and final report assembly. `reporting` renders
+results and implements terminal progress. `cli` is the top-level composition
+layer and keeps read-only inspection commands in `cli/inspection.rs`.
+
+The generic DAG operations, subprocess executor, and error type remain small
+cross-cutting primitives in `dag.rs`, `process.rs`, and `error.rs`. Operational
+modules depend on contracts, never the reverse. Execution emits progress only
+through `execution::progress::ProgressReporter`; terminal presentation supplies
+its implementation.
+
+To add a check or suite, extend the versioned types in `contracts/config.rs`,
+their semantic rules in `config`, and the immutable representation in
+`planning` when needed. Runtime behavior belongs in `execution/checks.rs` or
+`execution/suites.rs`. New report fields start in `contracts/report.rs` and
+must be reflected by the checked-in schema. A new presentation consumes report
+contracts from `contracts::report` and progress events from
+`execution::progress`; its implementation belongs in `reporting` and does not
+start processes or query the repository.
+
 | Code | Meaning |
 | ---: | --- |
 | 0 | all selected checks passed |

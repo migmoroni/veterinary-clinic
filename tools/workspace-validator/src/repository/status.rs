@@ -1,3 +1,6 @@
+//! Parser for NUL-delimited Git porcelain status records.
+
+/// Parsed destination and optional source of one porcelain status entry.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct StatusRecord {
     pub status: String,
@@ -6,6 +9,7 @@ pub(super) struct StatusRecord {
 }
 
 impl StatusRecord {
+    /// Renders the stable status line stored in portable snapshots.
     pub fn display(&self) -> String {
         match &self.related_path {
             Some(source) => format!("{} {source} -> {}", self.status, self.path),
@@ -13,15 +17,18 @@ impl StatusRecord {
         }
     }
 
+    /// Iterates destination followed by an optional rename or copy source.
     pub fn paths(&self) -> impl Iterator<Item = &str> {
         std::iter::once(self.path.as_str()).chain(self.related_path.as_deref())
     }
 
+    /// Reports whether the entry is absent from the Git index.
     pub fn is_untracked(&self) -> bool {
         self.status == "??"
     }
 }
 
+/// Parses `git status --porcelain=v1 -z` output.
 pub(super) fn parse(output: &str) -> Result<Vec<StatusRecord>, String> {
     let fields: Vec<_> = output
         .split('\0')
@@ -40,6 +47,8 @@ pub(super) fn parse(output: &str) -> Result<Vec<StatusRecord>, String> {
         if path.is_empty() {
             return Err("repository status contains an empty path".into());
         }
+        // In porcelain `-z` mode, rename and copy sources occupy the following
+        // NUL-delimited field rather than sharing the destination entry.
         let has_related_path = status.bytes().any(|code| matches!(code, b'R' | b'C'));
         let related_path = if has_related_path {
             index += 1;

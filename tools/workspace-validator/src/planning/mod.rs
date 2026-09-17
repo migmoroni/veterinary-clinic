@@ -1,47 +1,90 @@
+//! Immutable planning for suite and direct-check selections.
+
 use crate::{
-    graph::dependency_order,
-    health::ValidatedConfig,
-    model::{CheckExecutionKey, ValidationSelection},
+    config::ValidatedConfig,
+    contracts::{config::SuiteConfig, report::ValidationSelection},
+    dag::dependency_order,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+/// Stable identity for a direct or suite-contextual check execution.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum CheckExecutionKey {
+    /// A check executed in the working-directory context of a leaf suite.
+    Suite {
+        /// Leaf suite that owns this execution.
+        suite_id: String,
+        /// Reusable check definition being executed.
+        check_id: String,
+    },
+    /// A check executed directly from the workspace root.
+    Direct {
+        /// Reusable check definition being executed.
+        check_id: String,
+    },
+}
+
+/// Immediate work owned by a planned suite.
 #[derive(Clone, Debug)]
 pub enum PlannedSuiteKind {
+    /// Executable suite with checks and a resolved working directory.
     Leaf {
+        /// Check IDs in declared execution order.
         check_ids: Vec<String>,
+        /// Canonical directory supplied to subprocesses.
         working_directory: std::path::PathBuf,
+        /// Portable workspace-relative directory supplied to reports.
         relative_working_directory: String,
     },
+    /// Grouping suite whose immediate work consists of child suites.
     Composite {
+        /// Child suite IDs in declared traversal order.
         suite_ids: Vec<String>,
     },
 }
 
+/// Suite metadata and graph level prepared for execution and presentation.
 #[derive(Clone, Debug)]
 pub struct PlannedSuite {
+    /// Stable suite ID.
     pub id: String,
+    /// Human-readable label copied from the validated contract.
     pub label: String,
+    /// Explanation of the suite's validation scope.
     pub description: String,
+    /// Immediate work owned by the suite.
     pub kind: PlannedSuiteKind,
+    /// Height above leaf level, where leaves are level zero.
     pub level: usize,
 }
 
+/// One contextual check invocation in a validation plan.
 #[derive(Clone, Debug)]
 pub struct PlannedCheckExecution {
+    /// Context-sensitive identity used for memoization and result lookup.
     pub key: CheckExecutionKey,
+    /// Reusable check definition ID.
     pub check_id: String,
+    /// Owning leaf suite, or `None` for a direct check.
     pub suite_id: Option<String>,
 }
 
+/// Immutable closure of suites and checks selected for one validation run.
 #[derive(Clone, Debug)]
 pub struct ValidationPlan {
+    /// User selection represented by this plan.
     pub selection: ValidationSelection,
+    /// Reachable suites in stable first-visit order.
     pub suites: Vec<PlannedSuite>,
+    /// Every contextual check execution reachable from the selection.
     pub check_executions: Vec<PlannedCheckExecution>,
+    /// Stable execution ordering of contextual check keys.
     pub check_order: Vec<CheckExecutionKey>,
+    /// Check keys contributing to each suite's aggregate result.
     pub descendant_check_executions: BTreeMap<String, Vec<CheckExecutionKey>>,
 }
 
+/// Plans the default or explicitly requested suite and its reachable DAG.
 pub fn suite(
     validated: &ValidatedConfig,
     requested: Option<&str>,
@@ -51,6 +94,8 @@ pub fn suite(
         return Err(format!("suite {root} does not exist"));
     }
     let levels = suite_levels(validated)?;
+    // First-visit ordering preserves declaration order while collapsing shared
+    // suite references into one planned and memoized execution.
     let mut first_order = Vec::new();
     let mut seen = BTreeSet::new();
     let mut stack = vec![root.to_string()];
@@ -72,7 +117,7 @@ pub fn suite(
                 label: definition.label().into(),
                 description: definition.description().into(),
                 kind: match definition {
-                    crate::model::SuiteConfig::Leaf(leaf) => {
+                    SuiteConfig::Leaf(leaf) => {
                         let directory = &validated.leaf_directories[id];
                         PlannedSuiteKind::Leaf {
                             check_ids: leaf.checks.clone(),
@@ -80,11 +125,9 @@ pub fn suite(
                             relative_working_directory: directory.relative.clone(),
                         }
                     }
-                    crate::model::SuiteConfig::Composite(composite) => {
-                        PlannedSuiteKind::Composite {
-                            suite_ids: composite.suites.clone(),
-                        }
-                    }
+                    SuiteConfig::Composite(composite) => PlannedSuiteKind::Composite {
+                        suite_ids: composite.suites.clone(),
+                    },
                 },
                 level: levels[id],
             }
@@ -108,6 +151,8 @@ pub fn suite(
             }
         }
     }
+    // Aggregation closures are materialized once during planning so execution
+    // never needs to rediscover the graph or double-count shared descendants.
     let mut descendants = BTreeMap::new();
     for suite_id in &first_order {
         let mut keys = Vec::new();
@@ -146,6 +191,7 @@ pub fn suite(
     })
 }
 
+/// Plans a direct check and its dependency closure at the workspace root.
 pub fn check(validated: &ValidatedConfig, id: &str) -> Result<ValidationPlan, String> {
     if !validated.checks.contains_key(id) {
         return Err(format!("check {id} does not exist"));
@@ -180,7 +226,10 @@ pub fn check(validated: &ValidatedConfig, id: &str) -> Result<ValidationPlan, St
     })
 }
 
+/// Derives each suite level iteratively from its descendants.
 pub fn suite_levels(validated: &ValidatedConfig) -> Result<BTreeMap<String, usize>, String> {
+    // Levels are derived bottom-up from leaves. This avoids recursive depth and
+    // gives a shared child one stable level regardless of how it is reached.
     let mut parents: BTreeMap<String, Vec<String>> = validated
         .suites
         .keys()

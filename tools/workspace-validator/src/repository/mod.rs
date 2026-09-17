@@ -1,7 +1,9 @@
+//! Git-visible repository snapshots and mutation detection.
+
 mod fingerprint;
 mod status;
 
-use crate::{health::ValidatedConfig, process};
+use crate::{config::ValidatedConfig, process};
 use fingerprint::WorktreeState;
 use status::StatusRecord;
 use std::{
@@ -13,6 +15,7 @@ use std::{
 const INDEX_PATH_BATCH_BYTES: usize = 8 * 1024;
 const INDEX_PATH_BATCH_COUNT: usize = 512;
 
+/// Git-visible paths and fingerprints captured at one point in time.
 #[derive(Clone, Debug)]
 pub struct RepositorySnapshot {
     entries: Vec<String>,
@@ -20,6 +23,7 @@ pub struct RepositorySnapshot {
 }
 
 impl RepositorySnapshot {
+    /// Returns sorted porcelain-style entries for portable report output.
     pub fn entries(&self) -> &[String] {
         &self.entries
     }
@@ -33,6 +37,7 @@ struct EntryState {
     worktree: Vec<(String, WorktreeState)>,
 }
 
+/// Captures the configured repository state without modifying it.
 pub fn snapshot(
     loaded: &ValidatedConfig,
     cancelled: &Arc<AtomicBool>,
@@ -43,6 +48,8 @@ pub fn snapshot(
         cancelled,
     )?;
     let records = status::parse(&status)?;
+    // Porcelain status alone cannot detect content changes that retain the same
+    // status code. Index metadata and worktree fingerprints complete identity.
     let index_entries = read_index_entries(loaded, &records, cancelled)?;
     let mut entries = Vec::with_capacity(records.len());
     let mut states = BTreeMap::new();
@@ -83,6 +90,7 @@ pub fn snapshot(
     Ok(RepositorySnapshot { entries, states })
 }
 
+/// Compares snapshots into introduced, removed, and content-changed paths.
 pub fn compare(
     before: &RepositorySnapshot,
     after: &RepositorySnapshot,
@@ -159,6 +167,8 @@ fn read_index_entries(
     let mut batch = Vec::new();
     let mut batch_bytes = 0;
 
+    // Batching caps both argument count and command-line bytes, avoiding OS
+    // limits in repositories with many tracked changes.
     for path in paths {
         let path_bytes = path.len() + 1;
         if !batch.is_empty()
@@ -187,6 +197,8 @@ fn append_index_batch(
     cancelled: &Arc<AtomicBool>,
     result: &mut BTreeMap<String, Vec<String>>,
 ) -> Result<(), String> {
+    // Literal pathspecs prevent filenames containing Git metacharacters from
+    // expanding into unrelated index entries.
     let mut args = vec!["--literal-pathspecs", "ls-files", "--stage", "-z", "--"];
     args.extend(paths.iter().map(String::as_str));
     let output = run_repository_command(loaded, &args, cancelled)?;

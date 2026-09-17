@@ -1,5 +1,8 @@
+//! Generic, iterative dependency-graph operations.
+
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Validates references and rejects cycles in a dependency graph.
 pub fn validate_graph(
     ids: &BTreeSet<String>,
     dependencies: &BTreeMap<String, Vec<String>>,
@@ -14,6 +17,8 @@ pub fn validate_graph(
             }
         }
     }
+    // Iterative color-state DFS keeps deeply nested user configuration stack
+    // safe while retaining the active path needed for a useful cycle message.
     let mut state: BTreeMap<String, u8> = ids.iter().map(|id| (id.clone(), 0)).collect();
     for start in ids {
         if state[start] != 0 {
@@ -49,9 +54,12 @@ pub fn validate_graph(
     Ok(())
 }
 
+/// Returns the transitive dependency closure in dependency-first order.
 pub fn dependency_order(target: &str, dependencies: &BTreeMap<String, Vec<String>>) -> Vec<String> {
     let mut result = Vec::new();
     let mut seen = BTreeSet::new();
+    // The expansion marker emulates recursive post-order traversal so every
+    // dependency appears before the node that requires it.
     let mut stack = vec![(target.to_string(), false)];
     while let Some((id, expanded)) = stack.pop() {
         if expanded {

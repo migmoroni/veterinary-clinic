@@ -1,3 +1,5 @@
+//! Shell-free subprocess execution with bounded capture and cancellation.
+
 use std::{
     io::Read,
     path::Path,
@@ -10,19 +12,33 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// Captured facts from one subprocess attempt.
 #[derive(Debug)]
 pub struct ProcessOutput {
+    /// Process exit code, absent when startup failed or no code was available.
     pub exit_code: Option<i32>,
+    /// Complete observed lifetime in milliseconds.
     pub duration_ms: u64,
+    /// Whether the configured deadline terminated the process.
     pub timed_out: bool,
+    /// Whether cooperative cancellation terminated the process.
     pub interrupted: bool,
+    /// UTF-8-lossy tail of standard output.
     pub stdout: String,
+    /// UTF-8-lossy tail of standard error.
     pub stderr: String,
+    /// Whether earlier standard-output bytes were discarded.
     pub stdout_truncated: bool,
+    /// Whether earlier standard-error bytes were discarded.
     pub stderr_truncated: bool,
+    /// Startup failure captured before a child process existed.
     pub start_error: Option<String>,
 }
 
+/// Runs a command directly, bounding output, duration, and cancellation.
+///
+/// The command is never passed through a shell. On Unix, it receives a
+/// dedicated process group so cancellation also terminates descendants.
 pub fn run(
     program: &str,
     args: &[String],
@@ -55,12 +71,16 @@ pub fn run(
             }
         }
     };
+    // Both streams must drain concurrently: waiting on one full OS pipe while
+    // ignoring the other can deadlock an otherwise healthy child process.
     let stdout = child.stdout.take().expect("piped stdout");
     let stderr = child.stderr.take().expect("piped stderr");
     let stdout_reader = thread::spawn(move || capture_tail(stdout, limit));
     let stderr_reader = thread::spawn(move || capture_tail(stderr, limit));
     let mut timed_out = false;
     let mut interrupted = false;
+    // Polling keeps cancellation and timeout handling portable while the
+    // reader threads independently consume potentially large outputs.
     let status = loop {
         if cancelled.load(Ordering::SeqCst) {
             interrupted = true;

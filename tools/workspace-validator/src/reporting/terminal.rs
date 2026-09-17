@@ -1,14 +1,21 @@
+//! Interactive `indicatif` presentation of execution progress events.
+
 use super::format_duration;
 use crate::{
-    model::{
-        CheckConfig, CheckExecutionResult, OverallResult, Status, SuiteResult, ValidationSelection,
+    contracts::{
+        config::CheckConfig,
+        report::{CheckExecutionResult, OverallResult, Status, SuiteResult, ValidationSelection},
     },
-    plan::{PlannedSuite, PlannedSuiteKind},
-    progress::{ProgressPhase, ProgressReporter},
+    execution::progress::{ProgressPhase, ProgressReporter},
+    planning::{PlannedSuite, PlannedSuiteKind},
 };
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 use std::{collections::BTreeMap, time::Duration};
 
+/// Interactive terminal presentation for hierarchical validation progress.
+///
+/// Bars are keyed by full membership path rather than suite ID so a reused
+/// suite can advance each visible parent while execution remains memoized.
 pub struct TerminalProgress {
     multi: MultiProgress,
     bars: BTreeMap<String, ProgressBar>,
@@ -17,6 +24,7 @@ pub struct TerminalProgress {
 }
 
 impl TerminalProgress {
+    /// Creates an empty reporter attached to a new `indicatif` multiprogress.
     pub fn new() -> Self {
         Self {
             multi: MultiProgress::new(),
@@ -73,6 +81,8 @@ impl ProgressReporter for TerminalProgress {
         self.bars.insert(Self::key(path), bar);
     }
     fn suite_reused(&mut self, path: &[String], _suite: &PlannedSuite, _result: &SuiteResult) {
+        // Reused suites do not create another bar, but they still complete one
+        // unit of work in the parent path that referenced them.
         let mut parent = path.to_vec();
         parent.pop();
         if let Some(bar) = self.bars.get(&Self::key(&parent)) {
@@ -118,6 +128,8 @@ impl ProgressReporter for TerminalProgress {
                 })
             ));
         }
+        // A child suite advances its parent only after its final aggregate is
+        // available, keeping nested bars aligned with execution semantics.
         let mut parent = path.to_vec();
         parent.pop();
         if let Some(bar) = self.bars.get(&Self::key(&parent)) {
