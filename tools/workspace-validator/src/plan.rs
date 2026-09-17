@@ -7,8 +7,14 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 #[derive(Clone, Debug)]
 pub enum PlannedSuiteKind {
-    Leaf,
-    Composite,
+    Leaf {
+        check_ids: Vec<String>,
+        working_directory: std::path::PathBuf,
+        relative_working_directory: String,
+    },
+    Composite {
+        suite_ids: Vec<String>,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -18,10 +24,6 @@ pub struct PlannedSuite {
     pub description: String,
     pub kind: PlannedSuiteKind,
     pub level: usize,
-    pub working_directory: std::path::PathBuf,
-    pub relative_working_directory: String,
-    pub suite_ids: Vec<String>,
-    pub check_ids: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -69,29 +71,34 @@ pub fn suite(
         .iter()
         .map(|id| {
             let definition = &validated.suites[id];
-            let directory = &validated.directories[id];
             PlannedSuite {
                 id: id.clone(),
                 label: definition.label().into(),
                 description: definition.description().into(),
-                kind: if definition.is_leaf() {
-                    PlannedSuiteKind::Leaf
-                } else {
-                    PlannedSuiteKind::Composite
+                kind: match definition {
+                    crate::model::SuiteConfig::Leaf(leaf) => {
+                        let directory = &validated.leaf_directories[id];
+                        PlannedSuiteKind::Leaf {
+                            check_ids: leaf.checks.clone(),
+                            working_directory: directory.absolute.clone(),
+                            relative_working_directory: directory.relative.clone(),
+                        }
+                    }
+                    crate::model::SuiteConfig::Composite(composite) => {
+                        PlannedSuiteKind::Composite {
+                            suite_ids: composite.suites.clone(),
+                        }
+                    }
                 },
                 level: levels[id],
-                working_directory: directory.absolute.clone(),
-                relative_working_directory: directory.relative.clone(),
-                suite_ids: definition.suites().to_vec(),
-                check_ids: definition.checks().to_vec(),
             }
         })
         .collect::<Vec<_>>();
     let mut check_executions = Vec::new();
     let mut check_order = Vec::new();
     for planned in &suites {
-        if matches!(planned.kind, PlannedSuiteKind::Leaf) {
-            for check_id in &planned.check_ids {
+        if let PlannedSuiteKind::Leaf { check_ids, .. } = &planned.kind {
+            for check_id in check_ids {
                 let key = CheckExecutionKey::Suite {
                     suite_id: planned.id.clone(),
                     check_id: check_id.clone(),

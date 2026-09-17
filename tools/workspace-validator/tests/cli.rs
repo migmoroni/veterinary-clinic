@@ -4,7 +4,7 @@ use std::{fs, process::Command};
 use tempfile::TempDir;
 
 #[test]
-fn discovers_v2_config_and_emits_portable_json() {
+fn discovers_v3_config_and_emits_portable_json() {
     let temp = TempDir::new().unwrap();
     let validation = temp.path().join(".validation");
     let child = temp.path().join("nested");
@@ -30,10 +30,11 @@ fn discovers_v2_config_and_emits_portable_json() {
     );
     assert!(output.stderr.is_empty());
     let report: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(report["schemaVersion"], 2);
+    assert_eq!(report["schemaVersion"], 3);
     assert_eq!(report["workspaceRoot"], ".");
     assert_eq!(report["selection"]["kind"], "suite");
     assert!(report["checks"][0].get("workingDirectory").is_none());
+    assert_eq!(report["suites"][0]["workingDirectory"], ".");
 }
 
 #[test]
@@ -55,6 +56,28 @@ fn config_validate_and_inspection_do_not_run_declared_tools() {
             String::from_utf8_lossy(&output.stderr)
         );
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn invalid_configuration_starts_no_tool_preflight() {
+    let temp = TempDir::new().unwrap();
+    let marker = temp.path().join("preflight-ran");
+    let tool = temp.path().join("tool");
+    common::executable(
+        &tool,
+        &format!("#!/bin/sh\ntouch {}\necho 1.0.0\n", marker.display()),
+    );
+    let mut value = common::base_config(&tool);
+    value["suites"][0]["workingDirectory"] = "missing".into();
+    let path = common::write_config(temp.path(), &value);
+    let output = Command::new(env!("CARGO_BIN_EXE_workspace-validator"))
+        .args(["validate", "--config"])
+        .arg(path)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(3));
+    assert!(!marker.exists());
 }
 
 #[test]

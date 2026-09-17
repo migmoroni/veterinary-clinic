@@ -43,6 +43,7 @@ impl ProgressReporter for Recorder {
 #[test]
 fn memoizes_suites_but_executes_shared_check_definition_per_leaf_context() {
     let temp = TempDir::new().unwrap();
+    let validator_cwd = std::env::current_dir().unwrap();
     for d in ["one", "two"] {
         fs::create_dir(temp.path().join(d)).unwrap();
     }
@@ -50,7 +51,7 @@ fn memoizes_suites_but_executes_shared_check_definition_per_leaf_context() {
     let tool = temp.path().join("tool");
     common::executable(&tool,"#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; else printf '%s:%s\\n' \"$1\" \"$PWD\" >> \"$2\"; fi\n");
     let value = json!({
-      "schemaVersion":2,"workspaceRoot":".","defaultSuite":"root","outputLimitBytes":4096,
+      "schemaVersion":3,"workspaceRoot":".","defaultSuite":"root","outputLimitBytes":4096,
       "tools":[{"id":"fixture","program":tool,"requiresTools":[],"versionArgs":["--version"],"versionParser":"firstSemver"}],
       "checks":[
        {"id":"same","label":"Same","description":"Same definition.","toolId":"fixture","args":["same",log],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5},
@@ -92,6 +93,10 @@ fn memoizes_suites_but_executes_shared_check_definition_per_leaf_context() {
         .iter()
         .any(|v| matches!(&v.context,CheckContext::Suite{suite_id} if suite_id=="leaf.one")));
     assert_eq!(fs::read_to_string(log).unwrap().lines().count(), 3);
+    let runs = fs::read_to_string(temp.path().join("runs.log")).unwrap();
+    assert!(runs.contains(&format!("same:{}", temp.path().join("one").display())));
+    assert!(runs.contains(&format!("same:{}", temp.path().join("two").display())));
+    assert_eq!(std::env::current_dir().unwrap(), validator_cwd);
     assert_eq!(
         outcome
             .report
@@ -126,6 +131,21 @@ fn memoizes_suites_but_executes_shared_check_definition_per_leaf_context() {
         3
     );
     assert_eq!(recorder.0.last().map(String::as_str), Some("finished"));
+    let report = serde_json::to_value(&outcome.report).unwrap();
+    let composite = report["suites"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|suite| suite["id"] == "root")
+        .unwrap();
+    assert!(composite.get("workingDirectory").is_none());
+    let leaf = report["suites"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|suite| suite["id"] == "leaf.one")
+        .unwrap();
+    assert_eq!(leaf["workingDirectory"], "one");
 }
 
 #[test]

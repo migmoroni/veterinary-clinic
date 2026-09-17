@@ -3,7 +3,7 @@ use std::{fs, path::Path};
 
 pub fn base_config(program: impl AsRef<Path>) -> Value {
     json!({
-        "schemaVersion":2,"workspaceRoot":".","defaultSuite":"all","outputLimitBytes":4096,
+        "schemaVersion":3,"workspaceRoot":".","defaultSuite":"all","outputLimitBytes":4096,
         "tools":[{"id":"fixture","program":program.as_ref(),"requiresTools":[],"versionArgs":["--version"],"versionParser":"firstSemver"}],
         "checks":[{"id":"fixture.check","label":"Fixture","description":"Runs the fixture.","toolId":"fixture","args":["run"],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5}],
         "suites":[{"id":"all","label":"All","description":"All checks.","checks":["fixture.check"]}]

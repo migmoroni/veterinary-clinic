@@ -1,6 +1,6 @@
 {
   "$schema": "../tools/workspace-validator/schemas/config.schema.json",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "workspaceRoot": "..",
   "defaultSuite": "general",
   "outputLimitBytes": 1048576,
@@ -29,22 +29,22 @@
     { "id": "knowledge.builder.tests", "label": "Testes do Knowledge Builder", "description": "Executa os testes unitários, de componente e integrais do compilador de conhecimento.", "toolId": "cargo", "args": ["test", "-p", "knowledge-builder", "--all-targets"], "requiresTools": ["rustc"], "dependsOn": [], "timeoutSeconds": 3600 }
   ],
   "suites": [
-    { "id": "repository.git", "label": "Git", "description": "Valida o diff Git do workspace.", "workingDirectory": ".", "checks": ["repository.git.diff"] },
+    { "id": "repository.git", "label": "Git", "description": "Valida o diff Git do workspace.", "checks": ["repository.git.diff"] },
     { "id": "frontend.svelte", "label": "Svelte", "description": "Valida estaticamente o aplicativo Svelte.", "workingDirectory": "apps/vet-app", "checks": ["frontend.svelte.static"] },
     { "id": "typescript.tests", "label": "Testes TypeScript", "description": "Executa a suíte Vitest dos packages TypeScript.", "workingDirectory": "apps/vet-app", "checks": ["typescript.vitest.tests"] },
-    { "id": "frontend.build", "label": "Build frontend", "description": "Produz o bundle do aplicativo web.", "checks": ["frontend.vite.build"] },
-    { "id": "rust.format", "label": "Formatação Rust", "description": "Valida a formatação de todo o workspace Rust.", "workingDirectory": ".", "checks": ["rust.workspace.format"] },
+    { "id": "frontend.build", "label": "Build frontend", "description": "Produz o bundle do aplicativo web.", "workingDirectory": "apps/vet-app", "checks": ["frontend.vite.build"] },
+    { "id": "rust.format", "label": "Formatação Rust", "description": "Valida a formatação de todo o workspace Rust.", "checks": ["rust.workspace.format"] },
     { "id": "rust.compile", "label": "Compilação Rust", "description": "Compila todo o workspace Rust.", "checks": ["rust.workspace.compile"] },
     { "id": "rust.lint", "label": "Clippy", "description": "Executa lint em todo o workspace Rust.", "checks": ["rust.workspace.lint"] },
     { "id": "rust.tests", "label": "Testes Rust", "description": "Executa todos os testes Rust.", "checks": ["rust.workspace.tests"] },
-    { "id": "knowledge.editorial", "label": "Fonte editorial", "description": "Audita as fontes editoriais canônicas.", "workingDirectory": ".", "checks": ["knowledge.editorial.audit"] },
-    { "id": "knowledge.domain", "label": "Domínio de conhecimento", "description": "Valida integralmente o domínio de conhecimento.", "workingDirectory": ".", "checks": ["knowledge.domain.validate"] },
+    { "id": "knowledge.editorial", "label": "Fonte editorial", "description": "Audita as fontes editoriais canônicas.", "checks": ["knowledge.editorial.audit"] },
+    { "id": "knowledge.domain", "label": "Domínio de conhecimento", "description": "Valida integralmente o domínio de conhecimento.", "checks": ["knowledge.domain.validate"] },
     { "id": "knowledge.builder", "label": "Knowledge Builder", "description": "Valida o compilador de artefatos de conhecimento.", "workingDirectory": "tools/knowledge-builder", "checks": ["knowledge.builder.lint", "knowledge.builder.tests"] },
-    { "id": "repository", "label": "Repositório", "description": "Agrupa as garantias do repositório.", "workingDirectory": ".", "suites": ["repository.git"] },
-    { "id": "frontend", "label": "Frontend", "description": "Valida análise estática, testes e build do frontend.", "workingDirectory": "apps/vet-app", "suites": ["repository.git", "frontend.svelte", "typescript.tests", "frontend.build"] },
-    { "id": "rust", "label": "Rust", "description": "Valida formatação, compilação, lint e testes Rust.", "workingDirectory": ".", "suites": ["repository.git", "rust.format", "rust.compile", "rust.lint", "rust.tests"] },
-    { "id": "knowledge", "label": "Conhecimento", "description": "Valida fontes e ferramentas do domínio de conhecimento.", "workingDirectory": ".", "suites": ["repository.git", "knowledge.editorial", "knowledge.domain", "rust.format", "knowledge.builder"] },
-    { "id": "fast", "label": "Validação rápida", "description": "Executa um subconjunto rápido e representativo do workspace.", "workingDirectory": ".", "suites": ["repository.git", "frontend.svelte", "rust.format", "rust.compile"] },
-    { "id": "general", "label": "Validação geral", "description": "Executa o gate geral completo do workspace.", "workingDirectory": ".", "suites": ["repository", "frontend", "rust"] }
+    { "id": "repository", "label": "Repositório", "description": "Agrupa as garantias do repositório.", "suites": ["repository.git"] },
+    { "id": "frontend", "label": "Frontend", "description": "Valida análise estática, testes e build do frontend.", "suites": ["repository.git", "frontend.svelte", "typescript.tests", "frontend.build"] },
+    { "id": "rust", "label": "Rust", "description": "Valida formatação, compilação, lint e testes Rust.", "suites": ["repository.git", "rust.format", "rust.compile", "rust.lint", "rust.tests"] },
+    { "id": "knowledge", "label": "Conhecimento", "description": "Valida fontes e ferramentas do domínio de conhecimento.", "suites": ["repository.git", "knowledge.editorial", "knowledge.domain", "rust.format", "knowledge.builder"] },
+    { "id": "fast", "label": "Validação rápida", "description": "Executa um subconjunto rápido e representativo do workspace.", "suites": ["repository.git", "frontend.svelte", "rust.format", "rust.compile"] },
+    { "id": "general", "label": "Validação geral", "description": "Executa o gate geral completo do workspace.", "suites": ["repository", "frontend", "rust"] }
   ]
 }

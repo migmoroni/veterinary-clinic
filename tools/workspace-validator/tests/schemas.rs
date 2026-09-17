@@ -23,11 +23,11 @@ fn config_schema_exposes_runtime_bounds_and_id_contracts() {
     let schema = serde_json::to_value(schema_for!(Config)).unwrap();
     assert_eq!(
         schema.pointer("/properties/schemaVersion/minimum"),
-        Some(&json!(2))
+        Some(&json!(3))
     );
     assert_eq!(
         schema.pointer("/properties/schemaVersion/maximum"),
-        Some(&json!(2))
+        Some(&json!(3))
     );
     assert_eq!(
         schema.pointer("/properties/outputLimitBytes/minimum"),
@@ -53,6 +53,12 @@ fn config_schema_exposes_runtime_bounds_and_id_contracts() {
     assert!(schema
         .pointer("/$defs/CheckConfig/properties/workingDirectory")
         .is_none());
+    assert!(schema
+        .pointer("/$defs/LeafSuiteConfig/properties/workingDirectory")
+        .is_some());
+    assert!(schema
+        .pointer("/$defs/CompositeSuiteConfig/properties/workingDirectory")
+        .is_none());
     assert_eq!(
         schema.pointer("/$defs/CheckConfig/properties/label/pattern"),
         Some(&json!(r"\S"))
@@ -61,4 +67,23 @@ fn config_schema_exposes_runtime_bounds_and_id_contracts() {
         schema.pointer("/$defs/CheckConfig/properties/args/items/pattern"),
         Some(&json!(r"^[^\u0000]*$"))
     );
+}
+
+#[test]
+fn report_schema_keeps_working_directory_exclusive_to_leaf_results() {
+    let schema = serde_json::to_value(schema_for!(ValidationReport)).unwrap();
+    assert_eq!(
+        schema.pointer("/properties/schemaVersion/minimum"),
+        Some(&json!(3))
+    );
+    assert_eq!(
+        schema.pointer("/properties/schemaVersion/maximum"),
+        Some(&json!(3))
+    );
+    assert!(schema
+        .pointer("/$defs/LeafSuiteResult/properties/workingDirectory")
+        .is_some());
+    assert!(schema
+        .pointer("/$defs/CompositeSuiteResult/properties/workingDirectory")
+        .is_none());
 }

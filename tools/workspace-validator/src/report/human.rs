@@ -104,21 +104,22 @@ fn project(
         SuiteResult::Leaf(v) => (
             v.level,
             &v.label,
-            &v.working_directory,
+            Some(v.working_directory.as_str()),
             v.check_duration_ms,
             None,
         ),
         SuiteResult::Composite(v) => (
             v.level,
             &v.label,
-            &v.working_directory,
+            None,
             v.check_duration_ms,
             Some(&v.suite_ids),
         ),
     };
+    let directory = dir.map_or_else(String::new, |dir| format!(" [{dir}]"));
     let _ = writeln!(
         out,
-        "{}{} N{} {} [{}] {}{}",
+        "{}{} N{} {}{} {}{}",
         "  ".repeat(depth),
         status(match summary.result {
             OverallResult::Pass => Status::Pass,
@@ -127,7 +128,7 @@ fn project(
         }),
         level,
         label,
-        dir,
+        directory,
         format_duration(duration),
         if reused { " (reused)" } else { "" }
     );

@@ -39,8 +39,8 @@
     "schemaVersion": {
       "type": "integer",
       "format": "uint32",
-      "maximum": 2,
-      "minimum": 2
+      "maximum": 3,
+      "minimum": 3
     },
     "suites": {
       "type": "array",
@@ -154,13 +154,6 @@
             "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
           },
           "minItems": 1
-        },
-        "workingDirectory": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "default": null
         }
       },
       "additionalProperties": false,

@@ -25,7 +25,7 @@ not run preflight, repository snapshots, or checks.
 
 ## Hierarchical suites
 
-Schema version 2 has two exclusive suite forms. A leaf owns one or more checks;
+Schema version 3 has two exclusive suite forms. A leaf owns one or more checks;
 a composite owns one or more child suites. References form an acyclic graph,
 so a suite may be shared by several parents. Shared suites execute once per
 validation and reuse their result. A check definition referenced by different
@@ -34,7 +34,7 @@ leaves executes independently in each leaf context.
 ```json
 {
   "$schema": "../tools/workspace-validator/schemas/config.schema.json",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "workspaceRoot": "..",
   "defaultSuite": "all",
   "outputLimitBytes": 4096,
@@ -60,7 +60,6 @@ leaves executes independently in each leaf context.
       "id": "rust.compile",
       "label": "Compile",
       "description": "Compiles Rust code.",
-      "workingDirectory": ".",
       "checks": ["compile"]
     },
     {
@@ -73,17 +72,20 @@ leaves executes independently in each leaf context.
 }
 ```
 
-Only suites declare `workingDirectory`. An explicit value is relative to
-`workspaceRoot`; otherwise it is inherited transitively. A root without a
-declaration uses the workspace root. A shared suite inheriting different
-directories must declare its own directory. Absolute paths, `..`, missing
-directories, and symlinks escaping the workspace are rejected before preflight.
-Direct check selection always uses the workspace root.
+Only leaf suites may declare `workingDirectory`. An explicit value is resolved
+directly against `workspaceRoot`; a leaf without the field uses the workspace
+root. Composite suites only organize references and never own or propagate an
+execution directory. A shared leaf therefore has one stable directory and one
+result regardless of the parent path used to reach it. Absolute paths, `..`,
+missing paths, files, and symlinks escaping the workspace are rejected before
+preflight. Direct check selection always uses the workspace root.
 
 Suite levels are derived from descendants: leaves are level 0 and composites
 are one plus their highest child level. Human terminals show one progress bar
 per active suite path. JSON mode is silent and reports normalized suites,
 contextual check results, portable structural paths, and `workspaceRoot: "."`.
+Leaf results include their effective relative `workingDirectory`; composite
+results have no directory field.
 
 ## Repository and reports
 
@@ -92,7 +94,7 @@ every Git-visible path before and after execution. Its synthetic integrity
 result is stored under `repository.integrity`, never as a declared check, and
 contributes once to the overall summary.
 
-`schema config` and `schema report` print the checked-in version 2 contracts.
+`schema config` and `schema report` print the checked-in version 3 contracts.
 Breaking changes require a new schema version.
 
 | Code | Meaning |

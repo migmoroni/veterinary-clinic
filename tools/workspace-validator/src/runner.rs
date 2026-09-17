@@ -309,18 +309,22 @@ fn run_suites(
                 stack.pop();
                 continue;
             }
-            let total = if matches!(suite.kind, PlannedSuiteKind::Leaf) {
-                suite.check_ids.len()
-            } else {
-                suite.suite_ids.len()
+            let total = match &suite.kind {
+                PlannedSuiteKind::Leaf { check_ids, .. } => check_ids.len(),
+                PlannedSuiteKind::Composite { suite_ids } => suite_ids.len(),
             };
             progress.suite_started(&frame.path, suite, total);
             frame.started = true;
-            if matches!(suite.kind, PlannedSuiteKind::Leaf) {
+            if let PlannedSuiteKind::Leaf {
+                check_ids,
+                working_directory,
+                ..
+            } = &suite.kind
+            {
                 let mut local = BTreeMap::new();
-                for (index, check_id) in suite.check_ids.iter().enumerate() {
+                for (index, check_id) in check_ids.iter().enumerate() {
                     let check = &validated.checks[check_id];
-                    progress.check_started(&frame.path, index + 1, suite.check_ids.len(), check);
+                    progress.check_started(&frame.path, index + 1, check_ids.len(), check);
                     let context = CheckContext::Suite {
                         suite_id: suite.id.clone(),
                     };
@@ -328,7 +332,7 @@ fn run_suites(
                         validated,
                         check,
                         context,
-                        &suite.working_directory,
+                        working_directory,
                         &local,
                         tools,
                         cancelled,
@@ -340,7 +344,7 @@ fn run_suites(
                     };
                     collections.check_results.insert(key, result.clone());
                     collections.ordered_results.push(result.clone());
-                    progress.check_finished(&frame.path, index + 1, suite.check_ids.len(), &result);
+                    progress.check_finished(&frame.path, index + 1, check_ids.len(), &result);
                 }
                 let result = build_suite_result(suite, plan, &collections.check_results);
                 progress.suite_finished(&frame.path, suite, &result);
@@ -349,8 +353,11 @@ fn run_suites(
             }
             continue;
         }
-        if frame.next < suite.suite_ids.len() {
-            let child = suite.suite_ids[frame.next].clone();
+        let PlannedSuiteKind::Composite { suite_ids } = &suite.kind else {
+            unreachable!("leaf suites finish when started")
+        };
+        if frame.next < suite_ids.len() {
+            let child = suite_ids[frame.next].clone();
             frame.next += 1;
             let mut path = frame.path.clone();
             path.push(child.clone());
@@ -494,28 +501,31 @@ fn build_suite_result(
         .collect::<Vec<_>>();
     let summary = Summary::from_statuses(concrete.iter().map(|result| result.status));
     let duration = concrete.iter().map(|result| result.duration_ms).sum();
-    match suite.kind {
-        PlannedSuiteKind::Leaf => SuiteResult::Leaf(LeafSuiteResult {
+    match &suite.kind {
+        PlannedSuiteKind::Leaf {
+            check_ids,
+            relative_working_directory,
+            ..
+        } => SuiteResult::Leaf(LeafSuiteResult {
             id: suite.id.clone(),
             label: suite.label.clone(),
             description: suite.description.clone(),
             kind: LeafKind::Leaf,
             level: suite.level,
-            working_directory: suite.relative_working_directory.clone(),
+            working_directory: relative_working_directory.clone(),
             check_duration_ms: duration,
             summary,
-            check_ids: suite.check_ids.clone(),
+            check_ids: check_ids.clone(),
         }),
-        PlannedSuiteKind::Composite => SuiteResult::Composite(CompositeSuiteResult {
+        PlannedSuiteKind::Composite { suite_ids } => SuiteResult::Composite(CompositeSuiteResult {
             id: suite.id.clone(),
             label: suite.label.clone(),
             description: suite.description.clone(),
             kind: CompositeKind::Composite,
             level: suite.level,
-            working_directory: suite.relative_working_directory.clone(),
             check_duration_ms: duration,
             summary,
-            suite_ids: suite.suite_ids.clone(),
+            suite_ids: suite_ids.clone(),
         }),
     }
 }

@@ -1,8 +1,9 @@
 use crate::{
     error::ValidatorError,
-    health::{self, DirectoryOrigin, ValidatedConfig},
-    model::{Config, ValidationReport},
-    plan, report, runner,
+    health::{self, ValidatedConfig},
+    model::{Config, SuiteConfig, ValidationReport},
+    plan::{self, PlannedSuiteKind},
+    report, runner,
 };
 use clap::{Parser, Subcommand, ValueEnum};
 use schemars::schema_for;
@@ -140,12 +141,12 @@ fn execute(cli: Cli) -> Result<i32, (ValidatorError, u8)> {
     match cli.command {
         Command::Config { .. } => {
             let distinct = validated
-                .directories
+                .leaf_directories
                 .values()
                 .map(|v| &v.absolute)
                 .collect::<BTreeSet<_>>()
                 .len();
-            println!("Configuration: {}\nworkspaceRoot: {}\nTools: {}\nChecks: {}\nSuites: {}\nEffective directories: {}",validated.path.display(),validated.workspace_root.display(),validated.tools.len(),validated.checks.len(),validated.suites.len(),distinct);
+            println!("Configuration: {}\nworkspaceRoot: {}\nTools: {}\nChecks: {}\nSuites: {}\nLeaf suites: {}\nEffective leaf directories: {}",validated.path.display(),validated.workspace_root.display(),validated.tools.len(),validated.checks.len(),validated.suites.len(),validated.leaf_directories.len(),distinct);
             Ok(0)
         }
         Command::List { tree, .. } => {
@@ -218,13 +219,21 @@ fn list(validated: &ValidatedConfig, tree: bool) {
     for suite in validated.suites.values() {
         let plan = plan::suite(validated, Some(suite.id())).expect("healthy suite");
         let own = plan.suites.iter().find(|v| v.id == suite.id()).unwrap();
-        println!(
-            "  N{} {} - {} [{}]",
-            own.level,
-            suite.id(),
-            suite.label(),
-            own.relative_working_directory
-        )
+        match &own.kind {
+            PlannedSuiteKind::Leaf {
+                relative_working_directory,
+                ..
+            } => println!(
+                "  N{} {} - {} [{}]",
+                own.level,
+                suite.id(),
+                suite.label(),
+                relative_working_directory
+            ),
+            PlannedSuiteKind::Composite { .. } => {
+                println!("  N{} {} - {}", own.level, suite.id(), suite.label())
+            }
+        }
     }
     if tree {
         println!("Tree:");
@@ -248,23 +257,33 @@ fn list(validated: &ValidatedConfig, tree: bool) {
 fn print_tree(plan: &plan::ValidationPlan, id: &str, depth: usize, seen: &mut BTreeSet<String>) {
     let suite = plan.suites.iter().find(|v| v.id == id).unwrap();
     let reused = !seen.insert(id.into());
+    let directory = match &suite.kind {
+        PlannedSuiteKind::Leaf {
+            relative_working_directory,
+            ..
+        } => format!(" [{relative_working_directory}]"),
+        PlannedSuiteKind::Composite { .. } => String::new(),
+    };
     println!(
-        "{}N{} {}{}",
+        "{}N{} {}{}{}",
         "  ".repeat(depth),
         suite.level,
         id,
+        directory,
         if reused { " (shared)" } else { "" }
     );
     if !reused {
-        for child in &suite.suite_ids {
-            print_tree(plan, child, depth + 1, seen)
-        }
-        for check in &suite.check_ids {
-            println!(
-                "{}- {check} @ {}",
-                "  ".repeat(depth + 1),
-                suite.relative_working_directory
-            )
+        match &suite.kind {
+            PlannedSuiteKind::Composite { suite_ids } => {
+                for child in suite_ids {
+                    print_tree(plan, child, depth + 1, seen)
+                }
+            }
+            PlannedSuiteKind::Leaf { check_ids, .. } => {
+                for check in check_ids {
+                    println!("{}- {check}", "  ".repeat(depth + 1))
+                }
+            }
         }
     }
 }
@@ -272,20 +291,48 @@ fn explain_suite(validated: &ValidatedConfig, id: &str) -> Result<(), String> {
     let plan = plan::suite(validated, Some(id))?;
     let suite = plan.suites.iter().find(|v| v.id == id).unwrap();
     let definition = &validated.suites[id];
-    let origin = match &validated.directories[id].origin {
-        DirectoryOrigin::Declared => "declared".into(),
-        DirectoryOrigin::WorkspaceRoot => "workspace root".into(),
-        DirectoryOrigin::Inherited(p) => format!("inherited from {}", p.join(", ")),
-    };
-    println!("{} - {}\n{}\nKind: {:?}\nLevel: {}\nDeclared directory: {}\nEffective directory: {} ({})\nPaths: {:?}\nCommands:",id,suite.label,suite.description,suite.kind,suite.level,definition.working_directory().map_or("<none>".into(),|v|v.display().to_string()),suite.relative_working_directory,origin,plan.paths.get(id));
-    for execution in &plan.check_executions {
-        let check = &validated.checks[&execution.check_id];
-        println!(
-            "  {}: {} {}",
-            execution.check_id,
-            validated.tools[&check.tool_id].program,
-            check.args.join(" ")
-        )
+    println!(
+        "{} - {}\n{}\nLevel: {}\nPaths: {:?}",
+        id,
+        suite.label,
+        suite.description,
+        suite.level,
+        plan.paths.get(id)
+    );
+    match (definition, &suite.kind) {
+        (
+            SuiteConfig::Leaf(leaf),
+            PlannedSuiteKind::Leaf {
+                check_ids,
+                relative_working_directory,
+                ..
+            },
+        ) => {
+            println!(
+                "Kind: leaf\nDeclared directory: {}\nEffective directory: {}\nCommands:",
+                leaf.working_directory
+                    .as_ref()
+                    .map_or("<workspace root>".into(), |v| v.display().to_string()),
+                relative_working_directory
+            );
+            for check_id in check_ids {
+                let check = &validated.checks[check_id];
+                println!(
+                    "  {} @ {}: {} {}",
+                    check_id,
+                    relative_working_directory,
+                    validated.tools[&check.tool_id].program,
+                    check.args.join(" ")
+                )
+            }
+        }
+        (SuiteConfig::Composite(_), PlannedSuiteKind::Composite { suite_ids }) => {
+            println!("Kind: composite\nSuites:");
+            for child in suite_ids {
+                println!("  {child}");
+            }
+        }
+        _ => unreachable!("validated suite form and plan kind agree"),
     }
     Ok(())
 }
@@ -304,7 +351,7 @@ fn explain_check(validated: &ValidatedConfig, id: &str) -> Result<(), String> {
         println!(
             "  {} @ {}",
             suite.id(),
-            validated.directories[suite.id()].relative
+            validated.leaf_directories[suite.id()].relative
         )
     }
     Ok(())

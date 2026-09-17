@@ -1,22 +1,14 @@
 use crate::{config::ParsedConfig, error::ValidatorError, graph::validate_graph, model::*};
 use semver::VersionReq;
 use std::{
-    collections::{BTreeMap, BTreeSet, VecDeque},
+    collections::{BTreeMap, BTreeSet},
     path::{Component, Path, PathBuf},
 };
 
 #[derive(Clone, Debug)]
-pub struct EffectiveDirectory {
+pub struct ResolvedLeafDirectory {
     pub absolute: PathBuf,
     pub relative: String,
-    pub origin: DirectoryOrigin,
-}
-
-#[derive(Clone, Debug)]
-pub enum DirectoryOrigin {
-    Declared,
-    Inherited(Vec<String>),
-    WorkspaceRoot,
 }
 
 #[derive(Debug)]
@@ -27,7 +19,7 @@ pub struct ValidatedConfig {
     pub tools: BTreeMap<String, ToolConfig>,
     pub checks: BTreeMap<String, CheckConfig>,
     pub suites: BTreeMap<String, SuiteConfig>,
-    pub directories: BTreeMap<String, EffectiveDirectory>,
+    pub leaf_directories: BTreeMap<String, ResolvedLeafDirectory>,
 }
 
 pub fn load(explicit: Option<&Path>, current: &Path) -> Result<ValidatedConfig, ValidatorError> {
@@ -190,9 +182,11 @@ pub fn validate(parsed: ParsedConfig) -> Result<ValidatedConfig, ValidatorError>
                 }
             }
         }
-        if let Some(directory) = suite.working_directory() {
-            if let Err(error) = validate_relative_path(directory) {
-                errors.push(format!("suite {}: {error}", suite.id()));
+        if let SuiteConfig::Leaf(leaf) = suite {
+            if let Some(directory) = &leaf.working_directory {
+                if let Err(error) = validate_relative_path(directory) {
+                    errors.push(format!("suite {}: {error}", suite.id()));
+                }
             }
         }
     }
@@ -222,8 +216,7 @@ pub fn validate(parsed: ParsedConfig) -> Result<ValidatedConfig, ValidatorError>
     if !errors.is_empty() {
         return Err(invalid(errors));
     }
-    let directories = resolve_directories(&suites, &suite_graph, &workspace_root)
-        .map_err(|e| invalid(vec![e]))?;
+    let leaf_directories = resolve_leaf_directories(&suites, &workspace_root).map_err(invalid)?;
     Ok(ValidatedConfig {
         config,
         path,
@@ -231,91 +224,53 @@ pub fn validate(parsed: ParsedConfig) -> Result<ValidatedConfig, ValidatorError>
         tools,
         checks,
         suites,
-        directories,
+        leaf_directories,
     })
 }
 
-fn resolve_directories(
+fn resolve_leaf_directories(
     suites: &BTreeMap<String, SuiteConfig>,
-    graph: &BTreeMap<String, Vec<String>>,
     root: &Path,
-) -> Result<BTreeMap<String, EffectiveDirectory>, String> {
-    let mut parents: BTreeMap<String, Vec<String>> =
-        suites.keys().map(|id| (id.clone(), vec![])).collect();
-    let mut indegree: BTreeMap<String, usize> = suites.keys().map(|id| (id.clone(), 0)).collect();
-    for (parent, children) in graph {
-        for child in children {
-            parents.get_mut(child).unwrap().push(parent.clone());
-            *indegree.get_mut(child).unwrap() += 1;
-        }
-    }
-    let mut queue: VecDeque<_> = indegree
-        .iter()
-        .filter(|(_, degree)| **degree == 0)
-        .map(|(id, _)| id.clone())
-        .collect();
+) -> Result<BTreeMap<String, ResolvedLeafDirectory>, Vec<String>> {
     let mut result = BTreeMap::new();
-    while let Some(id) = queue.pop_front() {
-        let suite = &suites[&id];
-        let effective = if let Some(declared) = suite.working_directory() {
-            let absolute = root.join(declared).canonicalize().map_err(|e| {
-                format!(
-                    "suite {id} has invalid workingDirectory {}: {e}",
-                    declared.display()
-                )
-            })?;
-            if !absolute.is_dir() || !absolute.starts_with(root) {
-                return Err(format!("suite {id} workingDirectory escapes workspaceRoot"));
-            }
-            EffectiveDirectory {
-                relative: relative_path(root, &absolute),
-                absolute,
-                origin: DirectoryOrigin::Declared,
-            }
-        } else {
-            let inherited: BTreeSet<_> = parents[&id]
-                .iter()
-                .filter_map(|p| {
-                    result
-                        .get(p)
-                        .map(|v: &EffectiveDirectory| v.absolute.clone())
-                })
-                .collect();
-            if inherited.len() > 1 {
-                return Err(format!(
-                    "suite {id} inherits conflicting working directories: {}",
-                    inherited
-                        .iter()
-                        .map(|p| relative_path(root, p))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ));
-            }
-            let absolute = inherited
-                .into_iter()
-                .next()
-                .unwrap_or_else(|| root.to_path_buf());
-            let origin = if parents[&id].is_empty() {
-                DirectoryOrigin::WorkspaceRoot
-            } else {
-                DirectoryOrigin::Inherited(parents[&id].clone())
-            };
-            EffectiveDirectory {
-                relative: relative_path(root, &absolute),
-                absolute,
-                origin,
-            }
+    let mut errors = Vec::new();
+    for (id, suite) in suites {
+        let SuiteConfig::Leaf(leaf) = suite else {
+            continue;
         };
-        result.insert(id.clone(), effective);
-        for child in &graph[&id] {
-            let degree = indegree.get_mut(child).unwrap();
-            *degree -= 1;
-            if *degree == 0 {
-                queue.push_back(child.clone());
+        let declared = leaf
+            .working_directory
+            .as_deref()
+            .unwrap_or_else(|| Path::new("."));
+        match root.join(declared).canonicalize() {
+            Ok(absolute) if !absolute.starts_with(root) => errors.push(format!(
+                "suite {id} workingDirectory {} escapes workspaceRoot",
+                declared.display()
+            )),
+            Ok(absolute) if !absolute.is_dir() => errors.push(format!(
+                "suite {id} workingDirectory {} is not a directory",
+                declared.display()
+            )),
+            Ok(absolute) => {
+                result.insert(
+                    id.clone(),
+                    ResolvedLeafDirectory {
+                        relative: relative_path(root, &absolute),
+                        absolute,
+                    },
+                );
             }
+            Err(error) => errors.push(format!(
+                "suite {id} has invalid workingDirectory {}: {error}",
+                declared.display()
+            )),
         }
     }
-    Ok(result)
+    if errors.is_empty() {
+        Ok(result)
+    } else {
+        Err(errors)
+    }
 }
 
 fn validate_suite_dag(graph: &BTreeMap<String, Vec<String>>) -> Result<(), String> {

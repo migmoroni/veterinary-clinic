@@ -1,39 +1,60 @@
 mod common;
 use serde_json::json;
-use std::fs;
+use std::{fs, path::Path};
 use tempfile::TempDir;
 use workspace_validator::health;
 
 #[test]
-fn validates_leaf_composite_inheritance_and_levels() {
+fn resolves_only_leaf_directories_directly_from_workspace_root() {
     let temp = TempDir::new().unwrap();
     fs::create_dir(temp.path().join("child")).unwrap();
     let mut value = common::base_config("rustc");
     value["suites"] = json!([
-        {"id":"leaf","label":"Leaf","description":"Leaf suite.","checks":["fixture.check"]},
-        {"id":"all","label":"All","description":"Composite suite.","workingDirectory":"child","suites":["leaf"]}
+        {"id":"root.leaf","label":"Root leaf","description":"Root leaf suite.","checks":["fixture.check"]},
+        {"id":"child.leaf","label":"Child leaf","description":"Child leaf suite.","workingDirectory":"child","checks":["fixture.check"]},
+        {"id":"nested","label":"Nested","description":"Nested composite.","suites":["child.leaf"]},
+        {"id":"all","label":"All","description":"Composite suite.","suites":["root.leaf","nested"]}
     ]);
     let loaded = health::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path(),
     )
     .unwrap();
-    assert_eq!(loaded.directories["leaf"].relative, "child");
+    assert_eq!(loaded.leaf_directories["root.leaf"].relative, ".");
+    assert_eq!(loaded.leaf_directories["child.leaf"].relative, "child");
+    assert_eq!(loaded.leaf_directories.len(), 2);
     let plan = workspace_validator::plan::suite(&loaded, None).unwrap();
     assert_eq!(
-        plan.suites.iter().find(|v| v.id == "leaf").unwrap().level,
+        plan.suites
+            .iter()
+            .find(|v| v.id == "child.leaf")
+            .unwrap()
+            .level,
         0
     );
-    assert_eq!(plan.suites.iter().find(|v| v.id == "all").unwrap().level, 1);
+    assert_eq!(plan.suites.iter().find(|v| v.id == "all").unwrap().level, 2);
 }
 
 #[test]
-fn rejects_v1_check_directories_invalid_shapes_and_cycles() {
+fn rejects_v2_directories_outside_leaf_invalid_shapes_and_cycles() {
     let temp = TempDir::new().unwrap();
+    let mut v2 = common::base_config("rustc");
+    v2["schemaVersion"] = json!(2);
+    assert!(health::load(Some(&common::write_config(temp.path(), &v2)), temp.path()).is_err());
     let mut check_dir = common::base_config("rustc");
     check_dir["checks"][0]["workingDirectory"] = json!(".");
     assert!(health::load(
         Some(&common::write_config(temp.path(), &check_dir)),
+        temp.path()
+    )
+    .is_err());
+    let mut composite_dir = common::base_config("rustc");
+    composite_dir["suites"] = json!([
+        {"id":"leaf","label":"Leaf","description":"Leaf.","checks":["fixture.check"]},
+        {"id":"all","label":"All","description":"All.","workingDirectory":".","suites":["leaf"]}
+    ]);
+    assert!(health::load(
+        Some(&common::write_config(temp.path(), &composite_dir)),
         temp.path()
     )
     .is_err());
@@ -76,26 +97,63 @@ fn rejects_missing_or_late_leaf_dependency_and_reserved_id() {
 }
 
 #[test]
-fn rejects_conflicting_inheritance_but_accepts_explicit_shared_directory() {
+fn allows_different_leaf_contexts_and_shared_leaf_without_parent_conflicts() {
     let temp = TempDir::new().unwrap();
     fs::create_dir(temp.path().join("a")).unwrap();
     fs::create_dir(temp.path().join("b")).unwrap();
     let mut value = common::base_config("rustc");
     value["suites"] = json!([
         {"id":"shared","label":"Shared","description":"Shared.","checks":["fixture.check"]},
-        {"id":"a","label":"A","description":"A.","workingDirectory":"a","suites":["shared"]},
-        {"id":"b","label":"B","description":"B.","workingDirectory":"b","suites":["shared"]},
+        {"id":"leaf.a","label":"Leaf A","description":"Leaf A.","workingDirectory":"a","checks":["fixture.check"]},
+        {"id":"leaf.b","label":"Leaf B","description":"Leaf B.","workingDirectory":"b","checks":["fixture.check"]},
+        {"id":"a","label":"A","description":"A.","suites":["shared","leaf.a"]},
+        {"id":"b","label":"B","description":"B.","suites":["shared","leaf.b"]},
         {"id":"all","label":"All","description":"All.","suites":["a","b"]}
     ]);
+    let loaded = health::load(
+        Some(&common::write_config(temp.path(), &value)),
+        temp.path(),
+    )
+    .unwrap();
+    assert_eq!(loaded.leaf_directories["shared"].relative, ".");
+    assert_eq!(loaded.leaf_directories["leaf.a"].relative, "a");
+    assert_eq!(loaded.leaf_directories["leaf.b"].relative, "b");
+}
+
+#[test]
+fn rejects_unsafe_missing_and_non_directory_leaf_paths() {
+    let temp = TempDir::new().unwrap();
+    fs::write(temp.path().join("file"), "not a directory").unwrap();
+    for invalid in [
+        json!(""),
+        json!("missing"),
+        json!("file"),
+        json!("../outside"),
+        json!(temp.path()),
+    ] {
+        let mut value = common::base_config("rustc");
+        value["suites"][0]["workingDirectory"] = invalid;
+        assert!(health::load(
+            Some(&common::write_config(temp.path(), &value)),
+            temp.path()
+        )
+        .is_err());
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn rejects_leaf_symlink_that_escapes_workspace_root() {
+    use std::os::unix::fs::symlink;
+
+    let temp = TempDir::new().unwrap();
+    let outside = TempDir::new().unwrap();
+    symlink(outside.path(), temp.path().join("outside-link")).unwrap();
+    let mut value = common::base_config("rustc");
+    value["suites"][0]["workingDirectory"] = json!(Path::new("outside-link"));
     assert!(health::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path()
     )
     .is_err());
-    value["suites"][0]["workingDirectory"] = json!(".");
-    assert!(health::load(
-        Some(&common::write_config(temp.path(), &value)),
-        temp.path()
-    )
-    .is_ok());
 }

@@ -2,8 +2,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
 
-pub const CONFIG_SCHEMA_VERSION: u32 = 2;
-pub const REPORT_SCHEMA_VERSION: u32 = 2;
+pub const CONFIG_SCHEMA_VERSION: u32 = 3;
+pub const REPORT_SCHEMA_VERSION: u32 = 3;
 const ID_PATTERN: &str = r"^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$";
 
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
@@ -11,7 +11,7 @@ const ID_PATTERN: &str = r"^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$";
 pub struct Config {
     #[serde(rename = "$schema", default)]
     pub schema: Option<String>,
-    #[schemars(range(min = 2, max = 2))]
+    #[schemars(range(min = 3, max = 3))]
     pub schema_version: u32,
     pub workspace_root: PathBuf,
     #[schemars(regex(pattern = ID_PATTERN))]
@@ -123,8 +123,6 @@ pub struct CompositeSuiteConfig {
     pub label: String,
     #[schemars(regex(pattern = r"\S"))]
     pub description: String,
-    #[serde(default)]
-    pub working_directory: Option<PathBuf>,
     #[schemars(length(min = 1), inner(regex(pattern = ID_PATTERN)))]
     pub suites: Vec<String>,
 }
@@ -146,12 +144,6 @@ impl SuiteConfig {
         match self {
             Self::Leaf(v) => &v.description,
             Self::Composite(v) => &v.description,
-        }
-    }
-    pub fn working_directory(&self) -> Option<&PathBuf> {
-        match self {
-            Self::Leaf(v) => v.working_directory.as_ref(),
-            Self::Composite(v) => v.working_directory.as_ref(),
         }
     }
     pub fn checks(&self) -> &[String] {
@@ -278,7 +270,6 @@ pub struct CompositeSuiteResult {
     pub description: String,
     pub kind: CompositeKind,
     pub level: usize,
-    pub working_directory: String,
     pub check_duration_ms: u64,
     pub summary: Summary,
     pub suite_ids: Vec<String>,
@@ -359,6 +350,7 @@ pub struct Summary {
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ValidationReport {
+    #[schemars(range(min = 3, max = 3))]
     pub schema_version: u32,
     pub selection: ValidationSelection,
     #[schemars(schema_with = "dot_schema")]

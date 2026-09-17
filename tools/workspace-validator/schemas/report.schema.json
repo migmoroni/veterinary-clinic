@@ -27,7 +27,8 @@
     "schemaVersion": {
       "type": "integer",
       "format": "uint32",
-      "minimum": 0
+      "maximum": 3,
+      "minimum": 3
     },
     "selection": {
       "$ref": "#/$defs/ValidationSelection"
@@ -218,9 +219,6 @@
         },
         "summary": {
           "$ref": "#/$defs/Summary"
-        },
-        "workingDirectory": {
-          "type": "string"
         }
       },
       "additionalProperties": false,
@@ -230,7 +228,6 @@
         "description",
         "kind",
         "level",
-        "workingDirectory",
         "checkDurationMs",
         "summary",
         "suiteIds"

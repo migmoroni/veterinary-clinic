@@ -3,7 +3,7 @@ use crate::{
     model::{
         CheckConfig, CheckExecutionResult, OverallResult, Status, SuiteResult, ValidationSelection,
     },
-    plan::PlannedSuite,
+    plan::{PlannedSuite, PlannedSuiteKind},
     progress::{ProgressPhase, ProgressReporter},
 };
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
@@ -62,7 +62,14 @@ impl ProgressReporter for TerminalProgress {
                 .progress_chars("##-"),
         );
         bar.set_prefix(format!("N{}", suite.level));
-        bar.set_message(suite.label.clone());
+        let message = match &suite.kind {
+            PlannedSuiteKind::Leaf {
+                relative_working_directory,
+                ..
+            } => format!("{} [{}]", suite.label, relative_working_directory),
+            PlannedSuiteKind::Composite { .. } => suite.label.clone(),
+        };
+        bar.set_message(message);
         self.bars.insert(Self::key(path), bar);
     }
     fn suite_reused(&mut self, path: &[String], _suite: &PlannedSuite, _result: &SuiteResult) {
