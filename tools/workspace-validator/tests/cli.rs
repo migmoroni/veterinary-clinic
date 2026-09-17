@@ -1,23 +1,21 @@
-use serde_json::{json, Value};
+mod common;
+use serde_json::Value;
 use std::{fs, process::Command};
 use tempfile::TempDir;
 
 #[test]
-fn runs_portably_and_discovers_configuration_from_a_child_directory() {
+fn discovers_v2_config_and_emits_portable_json() {
     let temp = TempDir::new().unwrap();
     let validation = temp.path().join(".validation");
-    let child = temp.path().join("nested/child");
+    let child = temp.path().join("nested");
     fs::create_dir_all(&validation).unwrap();
     fs::create_dir_all(&child).unwrap();
-    let config = json!({
-        "schemaVersion":1, "workspaceRoot":"..", "defaultSuite":"all", "outputLimitBytes":4096,
-        "tools":[{"id":"rustc", "program":"rustc", "requiresTools":[], "versionArgs":["--version"], "versionParser":"firstSemver"}],
-        "checks":[{"id":"portable.check", "label":"Portable", "toolId":"rustc", "args":["--version"], "workingDirectory":".", "requiresTools":[], "dependsOn":[], "timeoutSeconds":10}],
-        "suites":[{"id":"all", "label":"All", "checks":["portable.check"]}]
-    });
+    let mut value = common::base_config("rustc");
+    value["workspaceRoot"] = "..".into();
+    value["checks"][0]["args"] = serde_json::json!(["--version"]);
     fs::write(
         validation.join("config.json"),
-        serde_json::to_vec(&config).unwrap(),
+        serde_json::to_vec(&value).unwrap(),
     )
     .unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_workspace-validator"))
@@ -32,12 +30,45 @@ fn runs_portably_and_discovers_configuration_from_a_child_directory() {
     );
     assert!(output.stderr.is_empty());
     let report: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(report["summary"]["result"], "pass");
-    assert_eq!(report["checks"][0]["id"], "portable.check");
+    assert_eq!(report["schemaVersion"], 2);
+    assert_eq!(report["workspaceRoot"], ".");
+    assert_eq!(report["selection"]["kind"], "suite");
+    assert!(report["checks"][0].get("workingDirectory").is_none());
 }
 
 #[test]
-fn invalid_usage_returns_three() {
+fn config_validate_and_inspection_do_not_run_declared_tools() {
+    let temp = TempDir::new().unwrap();
+    let value = common::base_config("definitely-missing");
+    let path = common::write_config(temp.path(), &value);
+    let bin = env!("CARGO_BIN_EXE_workspace-validator");
+    for args in [
+        vec!["config", "validate", "--config"],
+        vec!["list", "--tree", "--config"],
+        vec!["explain", "suite", "all", "--config"],
+        vec!["explain", "check", "fixture.check", "--config"],
+    ] {
+        let output = Command::new(bin).args(args).arg(&path).output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}
+
+#[test]
+fn invalid_configuration_and_usage_return_three() {
+    let temp = TempDir::new().unwrap();
+    let mut value = common::base_config("rustc");
+    value["schemaVersion"] = 1.into();
+    let path = common::write_config(temp.path(), &value);
+    let status = Command::new(env!("CARGO_BIN_EXE_workspace-validator"))
+        .args(["config", "validate", "--config"])
+        .arg(path)
+        .status()
+        .unwrap();
+    assert_eq!(status.code(), Some(3));
     let status = Command::new(env!("CARGO_BIN_EXE_workspace-validator"))
         .arg("unknown")
         .status()

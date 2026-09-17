@@ -123,9 +123,11 @@ pnpm validate
 ```
 
 Para executar perfis menores ou obter um relatório estruturado, use
-`pnpm validate:fast`, `pnpm validate:web`, `pnpm validate:rust`,
-`pnpm validate:knowledge` ou `pnpm validate:json`. A composição das suítes fica
-em `.validation/config.json`.
+`pnpm validate fast`, `pnpm validate frontend`, `pnpm validate rust` ou
+`pnpm validate knowledge`. Consumidores automatizados usam
+`pnpm --silent validate --format json`, mantendo o stdout como um único
+documento JSON. A composição hierárquica das suítes fica exclusivamente em
+`.validation/config.json`.
 
 ## Executar em desenvolvimento
 

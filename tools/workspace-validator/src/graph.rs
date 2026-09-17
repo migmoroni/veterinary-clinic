@@ -14,50 +14,86 @@ pub fn validate_graph(
             }
         }
     }
-    fn visit(
-        id: &str,
-        dependencies: &BTreeMap<String, Vec<String>>,
-        visiting: &mut BTreeSet<String>,
-        visited: &mut BTreeSet<String>,
-        label: &str,
-    ) -> Result<(), String> {
-        if visited.contains(id) {
-            return Ok(());
+    let mut state: BTreeMap<String, u8> = ids.iter().map(|id| (id.clone(), 0)).collect();
+    for start in ids {
+        if state[start] != 0 {
+            continue;
         }
-        if !visiting.insert(id.to_string()) {
-            return Err(format!("cycle in {label} graph at {id}"));
+        let mut stack = vec![(start.clone(), 0usize)];
+        let mut path = Vec::new();
+        while let Some((id, index)) = stack.pop() {
+            if index == 0 {
+                state.insert(id.clone(), 1);
+                path.push(id.clone());
+            }
+            let children = dependencies.get(&id).map(Vec::as_slice).unwrap_or(&[]);
+            if index < children.len() {
+                stack.push((id.clone(), index + 1));
+                let child = &children[index];
+                match state[child] {
+                    0 => stack.push((child.clone(), 0)),
+                    1 => {
+                        let at = path.iter().position(|v| v == child).unwrap_or(0);
+                        let mut cycle = path[at..].to_vec();
+                        cycle.push(child.clone());
+                        return Err(format!("cycle in {label} graph: {}", cycle.join(" -> ")));
+                    }
+                    _ => {}
+                }
+            } else {
+                state.insert(id.clone(), 2);
+                path.pop();
+            }
         }
-        for dependency in dependencies.get(id).into_iter().flatten() {
-            visit(dependency, dependencies, visiting, visited, label)?;
-        }
-        visiting.remove(id);
-        visited.insert(id.to_string());
-        Ok(())
-    }
-    let mut visiting = BTreeSet::new();
-    let mut visited = BTreeSet::new();
-    for id in ids {
-        visit(id, dependencies, &mut visiting, &mut visited, label)?;
     }
     Ok(())
 }
 
 pub fn dependency_order(target: &str, dependencies: &BTreeMap<String, Vec<String>>) -> Vec<String> {
-    fn add(
-        id: &str,
-        dependencies: &BTreeMap<String, Vec<String>>,
-        seen: &mut BTreeSet<String>,
-        result: &mut Vec<String>,
-    ) {
-        if !seen.insert(id.to_string()) {
-            return;
-        }
-        for dependency in dependencies.get(id).into_iter().flatten() {
-            add(dependency, dependencies, seen, result);
-        }
-        result.push(id.to_string());
-    }
     let mut result = Vec::new();
-    add(target, dependencies, &mut BTreeSet::new(), &mut result);
+    let mut seen = BTreeSet::new();
+    let mut stack = vec![(target.to_string(), false)];
+    while let Some((id, expanded)) = stack.pop() {
+        if expanded {
+            result.push(id);
+            continue;
+        }
+        if !seen.insert(id.clone()) {
+            continue;
+        }
+        stack.push((id.clone(), true));
+        if let Some(children) = dependencies.get(&id) {
+            for child in children.iter().rev() {
+                stack.push((child.clone(), false));
+            }
+        }
+    }
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{dependency_order, validate_graph};
+    use std::collections::{BTreeMap, BTreeSet};
+
+    #[test]
+    fn deeply_nested_graphs_are_stack_safe() {
+        let count = 10_000;
+        let ids: BTreeSet<_> = (0..count).map(|index| format!("n{index}")).collect();
+        let dependencies: BTreeMap<_, _> = (0..count)
+            .map(|index| {
+                let values = if index == 0 {
+                    vec![]
+                } else {
+                    vec![format!("n{}", index - 1)]
+                };
+                (format!("n{index}"), values)
+            })
+            .collect();
+        validate_graph(&ids, &dependencies, "fixture").unwrap();
+        assert_eq!(
+            dependency_order(&format!("n{}", count - 1), &dependencies).len(),
+            count
+        );
+    }
 }

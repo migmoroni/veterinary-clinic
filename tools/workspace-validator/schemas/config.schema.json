@@ -39,8 +39,8 @@
     "schemaVersion": {
       "type": "integer",
       "format": "uint32",
-      "maximum": 1,
-      "minimum": 1
+      "maximum": 2,
+      "minimum": 2
     },
     "suites": {
       "type": "array",
@@ -86,6 +86,10 @@
             "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
           }
         },
+        "description": {
+          "type": "string",
+          "pattern": "\\S"
+        },
         "id": {
           "type": "string",
           "maxLength": 96,
@@ -112,21 +116,100 @@
         "toolId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
-        },
-        "workingDirectory": {
-          "type": "string"
         }
       },
       "additionalProperties": false,
       "required": [
         "id",
         "label",
+        "description",
         "toolId",
         "args",
-        "workingDirectory",
         "requiresTools",
         "dependsOn",
         "timeoutSeconds"
+      ]
+    },
+    "CompositeSuiteConfig": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+        },
+        "label": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "suites": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+          },
+          "minItems": 1
+        },
+        "workingDirectory": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "description",
+        "suites"
+      ]
+    },
+    "LeafSuiteConfig": {
+      "type": "object",
+      "properties": {
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+          },
+          "minItems": 1
+        },
+        "description": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 96,
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+        },
+        "label": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "workingDirectory": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "description",
+        "checks"
       ]
     },
     "RepositoryConfig": {
@@ -157,32 +240,13 @@
       ]
     },
     "SuiteConfig": {
-      "type": "object",
-      "properties": {
-        "checks": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
-          },
-          "minItems": 1
+      "oneOf": [
+        {
+          "$ref": "#/$defs/LeafSuiteConfig"
         },
-        "id": {
-          "type": "string",
-          "maxLength": 96,
-          "minLength": 1,
-          "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
-        },
-        "label": {
-          "type": "string",
-          "pattern": "\\S"
+        {
+          "$ref": "#/$defs/CompositeSuiteConfig"
         }
-      },
-      "additionalProperties": false,
-      "required": [
-        "id",
-        "label",
-        "checks"
       ]
     },
     "ToolConfig": {

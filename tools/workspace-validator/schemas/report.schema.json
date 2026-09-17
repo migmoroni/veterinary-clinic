@@ -6,7 +6,7 @@
     "checks": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/CheckResult"
+        "$ref": "#/$defs/CheckExecutionResult"
       }
     },
     "durationMs": {
@@ -29,13 +29,19 @@
       "format": "uint32",
       "minimum": 0
     },
+    "selection": {
+      "$ref": "#/$defs/ValidationSelection"
+    },
     "startedAtUnixMs": {
       "type": "integer",
       "format": "uint64",
       "minimum": 0
     },
-    "suite": {
-      "type": "string"
+    "suites": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SuiteResult"
+      }
     },
     "summary": {
       "$ref": "#/$defs/Summary"
@@ -47,21 +53,54 @@
       }
     },
     "workspaceRoot": {
-      "type": "string"
+      "const": "."
     }
   },
   "required": [
     "schemaVersion",
-    "suite",
+    "selection",
     "workspaceRoot",
     "startedAtUnixMs",
     "durationMs",
     "tools",
+    "suites",
     "checks",
     "summary"
   ],
   "$defs": {
-    "CheckResult": {
+    "CheckContext": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "suite"
+            },
+            "suiteId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "suiteId"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "direct"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        }
+      ]
+    },
+    "CheckExecutionResult": {
       "type": "object",
       "properties": {
         "argv": {
@@ -69,6 +108,15 @@
           "items": {
             "type": "string"
           }
+        },
+        "checkId": {
+          "type": "string"
+        },
+        "context": {
+          "$ref": "#/$defs/CheckContext"
+        },
+        "description": {
+          "type": "string"
         },
         "durationMs": {
           "type": "integer",
@@ -81,9 +129,6 @@
             "null"
           ],
           "format": "int32"
-        },
-        "id": {
-          "type": "string"
         },
         "label": {
           "type": "string"
@@ -116,16 +161,14 @@
           "type": "integer",
           "format": "uint64",
           "minimum": 0
-        },
-        "workingDirectory": {
-          "type": "string"
         }
       },
       "required": [
-        "id",
+        "checkId",
+        "context",
         "label",
+        "description",
         "argv",
-        "workingDirectory",
         "status",
         "durationMs",
         "timeoutSeconds",
@@ -136,6 +179,120 @@
         "stderr"
       ]
     },
+    "CompositeKind": {
+      "type": "string",
+      "enum": [
+        "composite"
+      ]
+    },
+    "CompositeSuiteResult": {
+      "type": "object",
+      "properties": {
+        "checkDurationMs": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/CompositeKind"
+        },
+        "label": {
+          "type": "string"
+        },
+        "level": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "suiteIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "summary": {
+          "$ref": "#/$defs/Summary"
+        },
+        "workingDirectory": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "description",
+        "kind",
+        "level",
+        "workingDirectory",
+        "checkDurationMs",
+        "summary",
+        "suiteIds"
+      ]
+    },
+    "LeafKind": {
+      "type": "string",
+      "enum": [
+        "leaf"
+      ]
+    },
+    "LeafSuiteResult": {
+      "type": "object",
+      "properties": {
+        "checkDurationMs": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "checkIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/LeafKind"
+        },
+        "label": {
+          "type": "string"
+        },
+        "level": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "summary": {
+          "$ref": "#/$defs/Summary"
+        },
+        "workingDirectory": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "description",
+        "kind",
+        "level",
+        "workingDirectory",
+        "checkDurationMs",
+        "summary",
+        "checkIds"
+      ]
+    },
     "OverallResult": {
       "type": "string",
       "enum": [
@@ -144,46 +301,101 @@
         "blocked"
       ]
     },
+    "RepositoryIntegrityResult": {
+      "type": "object",
+      "properties": {
+        "durationMs": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "status",
+        "durationMs"
+      ]
+    },
+    "RepositoryProvider": {
+      "type": "string",
+      "enum": [
+        "git"
+      ]
+    },
     "RepositoryReport": {
       "type": "object",
       "properties": {
         "after": {
-          "type": "array",
+          "type": [
+            "array",
+            "null"
+          ],
           "items": {
             "type": "string"
           }
         },
         "before": {
-          "type": "array",
+          "type": [
+            "array",
+            "null"
+          ],
           "items": {
             "type": "string"
           }
         },
         "changed": {
-          "type": "array",
+          "type": [
+            "array",
+            "null"
+          ],
           "items": {
             "type": "string"
           }
+        },
+        "integrity": {
+          "$ref": "#/$defs/RepositoryIntegrityResult"
         },
         "introduced": {
-          "type": "array",
+          "type": [
+            "array",
+            "null"
+          ],
           "items": {
             "type": "string"
           }
         },
+        "provider": {
+          "$ref": "#/$defs/RepositoryProvider"
+        },
         "removed": {
-          "type": "array",
+          "type": [
+            "array",
+            "null"
+          ],
           "items": {
             "type": "string"
           }
         }
       },
       "required": [
-        "before",
-        "after",
-        "introduced",
-        "removed",
-        "changed"
+        "provider",
+        "integrity"
       ]
     },
     "Status": {
@@ -193,6 +405,16 @@
         "fail",
         "blocked",
         "skipped"
+      ]
+    },
+    "SuiteResult": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/LeafSuiteResult"
+        },
+        {
+          "$ref": "#/$defs/CompositeSuiteResult"
+        }
       ]
     },
     "Summary": {
@@ -266,6 +488,42 @@
         "program",
         "argv",
         "status"
+      ]
+    },
+    "ValidationSelection": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "suite"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "check"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ]
+        }
       ]
     }
   }

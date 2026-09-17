@@ -1,7 +1,7 @@
 mod fingerprint;
 mod status;
 
-use crate::{config::LoadedConfig, process};
+use crate::{health::ValidatedConfig, process};
 use fingerprint::WorktreeState;
 use status::StatusRecord;
 use std::{
@@ -34,7 +34,7 @@ struct EntryState {
 }
 
 pub fn snapshot(
-    loaded: &LoadedConfig,
+    loaded: &ValidatedConfig,
     cancelled: &Arc<AtomicBool>,
 ) -> Result<RepositorySnapshot, String> {
     let status = run_repository_command(
@@ -100,7 +100,7 @@ pub fn compare(
 }
 
 fn run_repository_command(
-    loaded: &LoadedConfig,
+    loaded: &ValidatedConfig,
     args: &[&str],
     cancelled: &Arc<AtomicBool>,
 ) -> Result<String, String> {
@@ -145,7 +145,7 @@ fn run_repository_command(
 }
 
 fn read_index_entries(
-    loaded: &LoadedConfig,
+    loaded: &ValidatedConfig,
     records: &[StatusRecord],
     cancelled: &Arc<AtomicBool>,
 ) -> Result<BTreeMap<String, Vec<String>>, String> {
@@ -182,7 +182,7 @@ fn read_index_entries(
 }
 
 fn append_index_batch(
-    loaded: &LoadedConfig,
+    loaded: &ValidatedConfig,
     paths: &[String],
     cancelled: &Arc<AtomicBool>,
     result: &mut BTreeMap<String, Vec<String>>,

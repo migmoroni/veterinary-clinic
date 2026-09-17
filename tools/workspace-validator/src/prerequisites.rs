@@ -1,6 +1,6 @@
 use crate::{
-    config::LoadedConfig,
     graph::dependency_order,
+    health::ValidatedConfig,
     model::{Status, ToolResult, VersionParser},
     process,
 };
@@ -12,7 +12,7 @@ use std::{
 };
 
 pub fn check_tools(
-    loaded: &LoadedConfig,
+    loaded: &ValidatedConfig,
     check_ids: &[String],
     cancelled: &Arc<AtomicBool>,
 ) -> Vec<ToolResult> {

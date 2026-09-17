@@ -1,89 +1,101 @@
-use serde_json::{json, Value};
+mod common;
+use serde_json::json;
 use std::fs;
 use tempfile::TempDir;
-use workspace_validator::config;
-
-fn valid_config() -> Value {
-    json!({
-        "schemaVersion": 1, "workspaceRoot": ".", "defaultSuite": "all", "outputLimitBytes": 4096,
-        "tools": [{"id":"rustc", "program":"rustc", "requiresTools":[], "versionArgs":["--version"], "versionParser":"firstSemver"}],
-        "checks": [{"id":"check.one", "label":"One", "toolId":"rustc", "args":["--version"], "workingDirectory":".", "requiresTools":[], "dependsOn":[], "timeoutSeconds":10}],
-        "suites": [{"id":"all", "label":"All", "checks":["check.one"]}]
-    })
-}
-
-fn write(temp: &TempDir, value: &Value) -> std::path::PathBuf {
-    let path = temp.path().join("config.json");
-    fs::write(&path, serde_json::to_vec(value).unwrap()).unwrap();
-    path
-}
+use workspace_validator::health;
 
 #[test]
-fn loads_strict_valid_configuration() {
+fn validates_leaf_composite_inheritance_and_levels() {
     let temp = TempDir::new().unwrap();
-    let path = write(&temp, &valid_config());
+    fs::create_dir(temp.path().join("child")).unwrap();
+    let mut value = common::base_config("rustc");
+    value["suites"] = json!([
+        {"id":"leaf","label":"Leaf","description":"Leaf suite.","checks":["fixture.check"]},
+        {"id":"all","label":"All","description":"Composite suite.","workingDirectory":"child","suites":["leaf"]}
+    ]);
+    let loaded = health::load(
+        Some(&common::write_config(temp.path(), &value)),
+        temp.path(),
+    )
+    .unwrap();
+    assert_eq!(loaded.directories["leaf"].relative, "child");
+    let plan = workspace_validator::plan::suite(&loaded, None).unwrap();
     assert_eq!(
-        config::load(Some(&path), temp.path())
-            .unwrap()
-            .workspace_root,
-        temp.path().canonicalize().unwrap()
+        plan.suites.iter().find(|v| v.id == "leaf").unwrap().level,
+        0
     );
+    assert_eq!(plan.suites.iter().find(|v| v.id == "all").unwrap().level, 1);
 }
 
 #[test]
-fn rejects_unknown_property_and_workspace_escape() {
+fn rejects_v1_check_directories_invalid_shapes_and_cycles() {
     let temp = TempDir::new().unwrap();
-    let mut unknown = valid_config();
-    unknown["unexpected"] = json!(true);
-    assert!(config::load(Some(&write(&temp, &unknown)), temp.path()).is_err());
-    let mut escaped = valid_config();
-    escaped["checks"][0]["workingDirectory"] = json!("..");
-    assert!(config::load(Some(&write(&temp, &escaped)), temp.path()).is_err());
-}
-
-#[test]
-fn rejects_invalid_ids() {
-    let temp = TempDir::new().unwrap();
-    let mut value = valid_config();
-    value["checks"][0]["id"] = json!("Bad");
-    value["suites"][0]["checks"] = json!(["Bad"]);
-    assert!(config::load(Some(&write(&temp, &value)), temp.path()).is_err());
-}
-
-#[test]
-fn rejects_check_and_tool_cycles() {
-    let temp = TempDir::new().unwrap();
-    let mut checks = valid_config();
-    checks["checks"] = json!([
-        {"id":"check.one", "label":"One", "toolId":"rustc", "args":["--version"], "workingDirectory":".", "requiresTools":[], "dependsOn":["check.two"], "timeoutSeconds":10},
-        {"id":"check.two", "label":"Two", "toolId":"rustc", "args":["--version"], "workingDirectory":".", "requiresTools":[], "dependsOn":["check.one"], "timeoutSeconds":10}
+    let mut check_dir = common::base_config("rustc");
+    check_dir["checks"][0]["workingDirectory"] = json!(".");
+    assert!(health::load(
+        Some(&common::write_config(temp.path(), &check_dir)),
+        temp.path()
+    )
+    .is_err());
+    let mut both = common::base_config("rustc");
+    both["suites"][0]["suites"] = json!(["all"]);
+    assert!(health::load(Some(&common::write_config(temp.path(), &both)), temp.path()).is_err());
+    let mut cycle = common::base_config("rustc");
+    cycle["suites"] = json!([
+        {"id":"all","label":"All","description":"All.","suites":["other"]},
+        {"id":"other","label":"Other","description":"Other.","suites":["all"]}
     ]);
-    checks["suites"][0]["checks"] = json!(["check.one", "check.two"]);
-    assert!(config::load(Some(&write(&temp, &checks)), temp.path()).is_err());
-
-    let mut tools = valid_config();
-    tools["tools"] = json!([
-        {"id":"rustc", "program":"rustc", "requiresTools":["cargo"], "versionArgs":["--version"], "versionParser":"firstSemver"},
-        {"id":"cargo", "program":"cargo", "requiresTools":["rustc"], "versionArgs":["--version"], "versionParser":"firstSemver"}
-    ]);
-    assert!(config::load(Some(&write(&temp, &tools)), temp.path()).is_err());
+    assert!(health::load(
+        Some(&common::write_config(temp.path(), &cycle)),
+        temp.path()
+    )
+    .is_err());
 }
 
 #[test]
-fn rejects_numeric_bounds_and_duplicate_ids() {
+fn rejects_missing_or_late_leaf_dependency_and_reserved_id() {
     let temp = TempDir::new().unwrap();
-    let mut output_limit = valid_config();
-    output_limit["outputLimitBytes"] = json!(0);
-    assert!(config::load(Some(&write(&temp, &output_limit)), temp.path()).is_err());
-
-    let mut timeout = valid_config();
-    timeout["checks"][0]["timeoutSeconds"] = json!(0);
-    assert!(config::load(Some(&write(&temp, &timeout)), temp.path()).is_err());
-
-    let mut duplicate = valid_config();
-    duplicate["checks"] = json!([
-        duplicate["checks"][0].clone(),
-        duplicate["checks"][0].clone()
+    let mut value = common::base_config("rustc");
+    value["checks"] = json!([
+        {"id":"dependent","label":"Dependent","description":"Depends.","toolId":"fixture","args":[],"requiresTools":[],"dependsOn":["base"],"timeoutSeconds":5},
+        {"id":"base","label":"Base","description":"Base.","toolId":"fixture","args":[],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5}
     ]);
-    assert!(config::load(Some(&write(&temp, &duplicate)), temp.path()).is_err());
+    value["suites"][0]["checks"] = json!(["dependent", "base"]);
+    assert!(health::load(
+        Some(&common::write_config(temp.path(), &value)),
+        temp.path()
+    )
+    .is_err());
+    value["checks"][1]["id"] = json!("repository.integrity");
+    value["suites"][0]["checks"] = json!(["repository.integrity", "dependent"]);
+    assert!(health::load(
+        Some(&common::write_config(temp.path(), &value)),
+        temp.path()
+    )
+    .is_err());
+}
+
+#[test]
+fn rejects_conflicting_inheritance_but_accepts_explicit_shared_directory() {
+    let temp = TempDir::new().unwrap();
+    fs::create_dir(temp.path().join("a")).unwrap();
+    fs::create_dir(temp.path().join("b")).unwrap();
+    let mut value = common::base_config("rustc");
+    value["suites"] = json!([
+        {"id":"shared","label":"Shared","description":"Shared.","checks":["fixture.check"]},
+        {"id":"a","label":"A","description":"A.","workingDirectory":"a","suites":["shared"]},
+        {"id":"b","label":"B","description":"B.","workingDirectory":"b","suites":["shared"]},
+        {"id":"all","label":"All","description":"All.","suites":["a","b"]}
+    ]);
+    assert!(health::load(
+        Some(&common::write_config(temp.path(), &value)),
+        temp.path()
+    )
+    .is_err());
+    value["suites"][0]["workingDirectory"] = json!(".");
+    assert!(health::load(
+        Some(&common::write_config(temp.path(), &value)),
+        temp.path()
+    )
+    .is_ok());
 }

@@ -80,11 +80,11 @@ pnpm tauri:dev:new
 
 ```sh
 pnpm validate
-pnpm validate:fast
-pnpm validate:web
-pnpm validate:rust
-pnpm validate:knowledge
-pnpm validate:json
+pnpm validate fast
+pnpm validate frontend
+pnpm validate rust
+pnpm validate knowledge
+pnpm --silent validate --format json
 ```
 
 The declarative profile lives in `.validation/config.json`. The reusable Rust

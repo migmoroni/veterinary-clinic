@@ -12,7 +12,7 @@ Executar uma auditoria somente de leitura a partir da raiz e seguir o
 ## Executar O Gate
 
 1. Registrar `git status --short`, sem limpar nem restaurar mudanças.
-2. Executar `pnpm validate:json` uma única vez.
+2. Executar `pnpm --silent validate --format json` uma única vez.
 3. Interpretar o documento JSON, incluindo `tools`, `checks`, `repository` e
    `summary`.
 4. Apresentar `FAIL`, `BLOCKED` e `SKIPPED` antes dos resultados `PASS`.
@@ -26,7 +26,8 @@ compartilhem saídas do workspace.
 Se o próprio pnpm, Cargo ou workspace-validator não iniciar, classificar o
 bootstrap como `BLOCKED`, identificar o item ausente e seguir o checkpoint de
 dependências. Quando o usuário solicitar uma categoria, usar o script da suíte
-correspondente ou `workspace-validator check`; declarar o escopo executado.
+correspondente com `pnpm --silent validate <suite> --format json` ou usar
+`workspace-validator check`; declarar o escopo executado.
 
 ## Dependência Ou Ferramenta Ausente
 
@@ -63,7 +64,7 @@ Após autorização:
 - passar novamente pelo checkpoint caso surja uma dependência;
 - repetir com `workspace-validator check <id>` ou com a suíte especializada os
   checks afetados;
-- executar `pnpm validate:json` novamente como gate final.
+- executar `pnpm --silent validate --format json` novamente como gate final.
 
 ## Relatar O Resultado
 

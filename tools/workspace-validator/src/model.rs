@@ -2,8 +2,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
 
-pub const CONFIG_SCHEMA_VERSION: u32 = 1;
-pub const REPORT_SCHEMA_VERSION: u32 = 1;
+pub const CONFIG_SCHEMA_VERSION: u32 = 2;
+pub const REPORT_SCHEMA_VERSION: u32 = 2;
 const ID_PATTERN: &str = r"^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$";
 
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
@@ -11,7 +11,7 @@ const ID_PATTERN: &str = r"^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$";
 pub struct Config {
     #[serde(rename = "$schema", default)]
     pub schema: Option<String>,
-    #[schemars(range(min = 1, max = 1))]
+    #[schemars(range(min = 2, max = 2))]
     pub schema_version: u32,
     pub workspace_root: PathBuf,
     #[schemars(regex(pattern = ID_PATTERN))]
@@ -34,7 +34,7 @@ pub struct RepositoryConfig {
     pub detect_mutations: bool,
 }
 
-#[derive(Clone, Debug, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Deserialize, JsonSchema, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RepositoryProvider {
     Git,
@@ -69,11 +69,12 @@ pub struct CheckConfig {
     pub id: String,
     #[schemars(regex(pattern = r"\S"))]
     pub label: String,
+    #[schemars(regex(pattern = r"\S"))]
+    pub description: String,
     #[schemars(regex(pattern = ID_PATTERN))]
     pub tool_id: String,
     #[schemars(inner(regex(pattern = r"^[^\u0000]*$")))]
     pub args: Vec<String>,
-    pub working_directory: PathBuf,
     #[schemars(inner(regex(pattern = ID_PATTERN)))]
     pub requires_tools: Vec<String>,
     #[schemars(inner(regex(pattern = ID_PATTERN)))]
@@ -82,15 +83,92 @@ pub struct CheckConfig {
     pub timeout_seconds: u64,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+#[serde(untagged)]
+pub enum SuiteConfig {
+    Leaf(LeafSuiteConfig),
+    Composite(CompositeSuiteConfig),
+}
+
+impl JsonSchema for SuiteConfig {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "SuiteConfig".into()
+    }
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({"oneOf": [generator.subschema_for::<LeafSuiteConfig>(), generator.subschema_for::<CompositeSuiteConfig>()]})
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SuiteConfig {
+pub struct LeafSuiteConfig {
     #[schemars(length(min = 1, max = 96), regex(pattern = ID_PATTERN))]
     pub id: String,
     #[schemars(regex(pattern = r"\S"))]
     pub label: String,
+    #[schemars(regex(pattern = r"\S"))]
+    pub description: String,
+    #[serde(default)]
+    pub working_directory: Option<PathBuf>,
     #[schemars(length(min = 1), inner(regex(pattern = ID_PATTERN)))]
     pub checks: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CompositeSuiteConfig {
+    #[schemars(length(min = 1, max = 96), regex(pattern = ID_PATTERN))]
+    pub id: String,
+    #[schemars(regex(pattern = r"\S"))]
+    pub label: String,
+    #[schemars(regex(pattern = r"\S"))]
+    pub description: String,
+    #[serde(default)]
+    pub working_directory: Option<PathBuf>,
+    #[schemars(length(min = 1), inner(regex(pattern = ID_PATTERN)))]
+    pub suites: Vec<String>,
+}
+
+impl SuiteConfig {
+    pub fn id(&self) -> &str {
+        match self {
+            Self::Leaf(v) => &v.id,
+            Self::Composite(v) => &v.id,
+        }
+    }
+    pub fn label(&self) -> &str {
+        match self {
+            Self::Leaf(v) => &v.label,
+            Self::Composite(v) => &v.label,
+        }
+    }
+    pub fn description(&self) -> &str {
+        match self {
+            Self::Leaf(v) => &v.description,
+            Self::Composite(v) => &v.description,
+        }
+    }
+    pub fn working_directory(&self) -> Option<&PathBuf> {
+        match self {
+            Self::Leaf(v) => v.working_directory.as_ref(),
+            Self::Composite(v) => v.working_directory.as_ref(),
+        }
+    }
+    pub fn checks(&self) -> &[String] {
+        match self {
+            Self::Leaf(v) => &v.checks,
+            Self::Composite(_) => &[],
+        }
+    }
+    pub fn suites(&self) -> &[String] {
+        match self {
+            Self::Composite(v) => &v.suites,
+            Self::Leaf(_) => &[],
+        }
+    }
+    pub fn is_leaf(&self) -> bool {
+        matches!(self, Self::Leaf(_))
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize, JsonSchema)]
@@ -115,13 +193,37 @@ pub struct ToolResult {
     pub reason: Option<String>,
 }
 
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum CheckExecutionKey {
+    Suite { suite_id: String, check_id: String },
+    Direct { check_id: String },
+}
+
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum ValidationSelection {
+    Suite { id: String },
+    Check { id: String },
+}
+
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum CheckContext {
+    Suite {
+        #[serde(rename = "suiteId")]
+        suite_id: String,
+    },
+    Direct,
+}
+
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct CheckResult {
-    pub id: String,
+pub struct CheckExecutionResult {
+    pub check_id: String,
+    pub context: CheckContext,
     pub label: String,
+    pub description: String,
     pub argv: Vec<String>,
-    pub working_directory: String,
     pub status: Status,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exit_code: Option<i32>,
@@ -138,14 +240,102 @@ pub struct CheckResult {
     pub reason: Option<String>,
 }
 
-#[derive(Clone, Debug, Default, Serialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize)]
+#[serde(untagged)]
+pub enum SuiteResult {
+    Leaf(LeafSuiteResult),
+    Composite(CompositeSuiteResult),
+}
+
+impl JsonSchema for SuiteResult {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "SuiteResult".into()
+    }
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({"oneOf": [generator.subschema_for::<LeafSuiteResult>(), generator.subschema_for::<CompositeSuiteResult>()]})
+    }
+}
+
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LeafSuiteResult {
+    pub id: String,
+    pub label: String,
+    pub description: String,
+    pub kind: LeafKind,
+    pub level: usize,
+    pub working_directory: String,
+    pub check_duration_ms: u64,
+    pub summary: Summary,
+    pub check_ids: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CompositeSuiteResult {
+    pub id: String,
+    pub label: String,
+    pub description: String,
+    pub kind: CompositeKind,
+    pub level: usize,
+    pub working_directory: String,
+    pub check_duration_ms: u64,
+    pub summary: Summary,
+    pub suite_ids: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub enum LeafKind {
+    #[serde(rename = "leaf")]
+    Leaf,
+}
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub enum CompositeKind {
+    #[serde(rename = "composite")]
+    Composite,
+}
+
+impl SuiteResult {
+    pub fn id(&self) -> &str {
+        match self {
+            Self::Leaf(v) => &v.id,
+            Self::Composite(v) => &v.id,
+        }
+    }
+    pub fn summary(&self) -> &Summary {
+        match self {
+            Self::Leaf(v) => &v.summary,
+            Self::Composite(v) => &v.summary,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RepositoryIntegrityResult {
+    pub id: String,
+    pub label: String,
+    pub status: Status,
+    pub duration_ms: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RepositoryReport {
-    pub before: Vec<String>,
-    pub after: Vec<String>,
-    pub introduced: Vec<String>,
-    pub removed: Vec<String>,
-    pub changed: Vec<String>,
+    pub provider: RepositoryProvider,
+    pub integrity: RepositoryIntegrityResult,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub before: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub after: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub introduced: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub removed: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changed: Option<Vec<String>>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, JsonSchema)]
@@ -170,27 +360,33 @@ pub struct Summary {
 #[serde(rename_all = "camelCase")]
 pub struct ValidationReport {
     pub schema_version: u32,
-    pub suite: String,
+    pub selection: ValidationSelection,
+    #[schemars(schema_with = "dot_schema")]
     pub workspace_root: String,
     pub started_at_unix_ms: u64,
     pub duration_ms: u64,
     pub tools: Vec<ToolResult>,
-    pub checks: Vec<CheckResult>,
+    pub suites: Vec<SuiteResult>,
+    pub checks: Vec<CheckExecutionResult>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub repository: Option<RepositoryReport>,
     pub summary: Summary,
 }
 
+fn dot_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({"const": "."})
+}
+
 impl Summary {
-    pub fn from_checks(checks: &[CheckResult]) -> Self {
+    pub fn from_statuses(statuses: impl IntoIterator<Item = Status>) -> Self {
         let mut counts = BTreeMap::from([
             (Status::Pass, 0),
             (Status::Fail, 0),
             (Status::Blocked, 0),
             (Status::Skipped, 0),
         ]);
-        for check in checks {
-            *counts.get_mut(&check.status).expect("all statuses exist") += 1;
+        for status in statuses {
+            *counts.get_mut(&status).expect("known status") += 1;
         }
         let fail = counts[&Status::Fail];
         let blocked = counts[&Status::Blocked];
@@ -209,43 +405,11 @@ impl Summary {
             },
         }
     }
-
     pub fn exit_code(&self) -> i32 {
         match self.result {
             OverallResult::Pass => 0,
             OverallResult::Fail => 1,
             OverallResult::Blocked => 2,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn result(status: Status) -> CheckResult {
-        CheckResult {
-            id: "check".into(),
-            label: "Check".into(),
-            argv: vec![],
-            working_directory: "/tmp".into(),
-            status,
-            exit_code: None,
-            duration_ms: 0,
-            timeout_seconds: 1,
-            timed_out: false,
-            stdout_truncated: false,
-            stderr_truncated: false,
-            stdout: String::new(),
-            stderr: String::new(),
-            reason: None,
-        }
-    }
-
-    #[test]
-    fn failure_has_precedence_over_blocked() {
-        let summary = Summary::from_checks(&[result(Status::Blocked), result(Status::Fail)]);
-        assert_eq!(summary.result, OverallResult::Fail);
-        assert_eq!(summary.exit_code(), 1);
     }
 }
