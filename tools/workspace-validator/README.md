@@ -11,6 +11,8 @@ files, starts servers, or cleans subprocess output.
 ```sh
 cargo run -p workspace-validator -- config validate
 cargo run -p workspace-validator -- validate [group-or-suite]
+cargo run -p workspace-validator -- validate fast --color
+cargo run -p workspace-validator -- validate fast --color=deuteranopia
 cargo run -p workspace-validator -- check <check-id>
 cargo run -p workspace-validator -- list --tree
 cargo run -p workspace-validator -- explain group <group-id>
@@ -26,6 +28,14 @@ read-only inspections and do not run preflight, repository snapshots, or
 checks. `validate` without an ID selects `defaultGroup`; an explicit ID may
 select either a group or a suite. The `check` command selects a reusable check
 directly at the workspace root.
+
+Human output is plain by default and never enables styling from TTY detection.
+`--color` selects the standard palette, while a named profile requires the
+unambiguous `--color=<profile>` form. The same option is available to
+`validate` and `check`. An explicit color option takes precedence over
+`NO_COLOR`; without the option, output remains plain whether or not that
+environment variable is defined. JSON and `--color` are intentionally
+incompatible because the versioned document contains no presentation state.
 
 ## Groups, suites, and checks
 
@@ -86,9 +96,16 @@ derived for presentation: suites are level zero and a group is one plus the
 highest level among its members. IDs may not collide between groups and suites,
 so `validate <id>` remains unambiguous.
 
-## Reports and progress
+## Reporting lifecycle
 
-Human progress and reports label each semantic layer explicitly:
+Reporting has two explicit lifecycle stages. `reporting::execution` is the
+interactive adapter for `execution::progress::ProgressReporter`: it observes
+typed events from an active run and owns only transient terminal state.
+`reporting::result` renders an immutable `ValidationReport` as human text or
+versioned JSON after execution finishes. Pure text formatting shared by both
+stages remains internal in `reporting::format`.
+
+Human execution and result presentation label each semantic layer explicitly:
 
 ```text
 TOOL   prerequisite
@@ -98,12 +115,38 @@ CHECK  concrete counted validation
 GATE   counted repository integrity result
 ```
 
-The completed execution block remains in terminal scrollback, followed by the
-detailed report. JSON mode emits no transient progress. Version 4 reports keep
+Human mode first leaves the completed `Workspace Validator · Execution` block
+in terminal scrollback and then prints the detailed
+`Workspace Validator · Result` block. JSON mode uses silent progress and emits
+only the completed report. Version 4 reports keep
 `groups`, `suites`, and `checks` in separate collections. Group and suite
 summaries aggregate their unique descendant checks for diagnosis, while the
 overall summary counts only concrete checks and the optional repository gate.
 Portable paths use workspace-relative forms and `workspaceRoot: "."`.
+
+Color is supplementary: statuses (`PASS`, `FAIL`, `BLOCKED`, `SKIPPED`), node
+types (`GROUP`, `SUITE`, `CHECK`, `TOOL`, `GATE`), hierarchy, paths and
+diagnostic labels remain written in every profile.
+
+Structural borders use the terminal's default foreground in ordinary profiles.
+Profiles with a dedicated contrast requirement may override that semantic role;
+`high-contrast`, for example, uses one continuous cyan border around both
+execution and result output.
+
+| Profile | Intended presentation |
+| --- | --- |
+| `standard` | Familiar terminal colors with textual labels |
+| `high-contrast` | Strong weight and attributes without dim text |
+| `protanopia` | Avoids red-green distinctions for reduced red perception |
+| `deuteranopia` | Avoids red-green distinctions for reduced green perception |
+| `tritanopia` | Avoids documented blue-green, purple-red and yellow-pink pairs |
+| `achromatopsia` | Uses typographic attributes without chromatic hues |
+| `low-vision` | Uses high-intensity, non-dim tokens sparingly |
+
+These profiles are presentation aids, not medical certification or a guarantee
+of contrast on every terminal. Terminal palettes, fonts and background colors
+remain controlled by the user's environment; choose the profile that is most
+readable there.
 
 An initially dirty Git tree is accepted. The optional repository provider
 fingerprints every Git-visible path before and after execution. Its synthetic
@@ -117,8 +160,12 @@ JSON, validates references and graphs, and resolves suite directories.
 `planning` converts validated groups, suites, and checks into an immutable
 plan. `execution/groups.rs` traverses groups iteratively,
 `execution/suites.rs` executes suites, and `execution/checks.rs` owns concrete
-check execution. `repository` captures Git state, `reporting` presents results,
-and `cli` composes the public commands and read-only inspections.
+check execution. `repository` captures Git state. Under `reporting`,
+`execution` presents active progress, `result/human` renders themed completed
+reports, `result/json` serializes the isolated versioned document, and `theme`
+owns all semantic palettes. The private `format` module contains shared plain
+text formatting. `cli` selects one theme instance and composes these lifecycle
+stages with the public commands and read-only inspections.
 
 The generic DAG operations, subprocess executor, and error type remain in
 `dag.rs`, `process.rs`, and `error.rs`. Execution publishes typed group and

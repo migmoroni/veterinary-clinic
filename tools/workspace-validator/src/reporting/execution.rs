@@ -1,6 +1,11 @@
-//! Interactive `indicatif` presentation of execution progress events.
+//! Interactive presentation of active validation execution.
+//!
+//! This module observes typed progress events emitted by the operational
+//! executor. It owns only terminal presentation state and never starts tools,
+//! checks, or repository operations.
 
-use super::{format_duration, format_selection, format_summary, frame_rule};
+use super::format::{format_duration, format_selection, format_summary, status_label};
+use super::theme::{Role, Theme};
 use crate::{
     contracts::{
         config::CheckConfig,
@@ -29,7 +34,8 @@ struct NodeLine {
 ///
 /// Bars are keyed by full membership path rather than suite ID so a reused
 /// suite can advance each visible parent while execution remains memoized.
-pub struct TerminalProgress {
+pub struct TerminalExecutionReporter {
+    theme: Theme,
     multi: MultiProgress,
     nodes: BTreeMap<String, NodeLine>,
     header: Option<ProgressBar>,
@@ -38,10 +44,11 @@ pub struct TerminalProgress {
     started: Option<Instant>,
 }
 
-impl TerminalProgress {
-    /// Creates an empty reporter attached to a new `indicatif` multiprogress.
-    pub fn new() -> Self {
+impl TerminalExecutionReporter {
+    /// Creates a reporter using one resolved theme for the complete run.
+    pub fn new(theme: Theme) -> Self {
         Self {
+            theme,
             multi: MultiProgress::new(),
             nodes: BTreeMap::new(),
             header: None,
@@ -63,8 +70,8 @@ impl TerminalProgress {
 
     fn spinner(&self, message: String) -> ProgressBar {
         let bar = self.multi.add(ProgressBar::new_spinner());
-        bar.set_style(active_spinner_style());
-        bar.set_prefix("│ ");
+        bar.set_style(active_spinner_style(&self.theme));
+        bar.set_prefix(self.theme.paint(Role::Border, "│ "));
         bar.set_message(message);
         bar.enable_steady_tick(Duration::from_millis(80));
         bar
@@ -99,23 +106,24 @@ impl TerminalProgress {
         }
     }
 }
-impl Default for TerminalProgress {
+impl Default for TerminalExecutionReporter {
     fn default() -> Self {
-        Self::new()
+        Self::new(Theme::plain())
     }
 }
 
-impl ProgressReporter for TerminalProgress {
+impl ProgressReporter for TerminalExecutionReporter {
     fn validation_started(&mut self, selection: &ValidationSelection) {
         self.started = Some(Instant::now());
         let header = self.multi.add(ProgressBar::new_spinner());
-        header.set_style(ProgressStyle::with_template("{wide_msg:.bold}").unwrap());
-        header.set_message(frame_rule(
+        header.set_style(ProgressStyle::with_template("{wide_msg}").unwrap());
+        header.set_message(self.theme.frame_rule(
             '╭',
             &format!(
                 "Workspace Validator · Execution · {}",
                 format_selection(selection)
             ),
+            Role::Heading,
         ));
         header.finish();
         self.header = Some(header);
@@ -130,9 +138,14 @@ impl ProgressReporter for TerminalProgress {
             let duration = format_duration(bar.elapsed().as_millis() as u64);
             finish_line(
                 &bar,
-                "│ ".into(),
+                self.theme.paint(Role::Border, "│ "),
                 status,
-                format!("{}  {duration}", phase_label(phase)),
+                format!(
+                    "{}  {}",
+                    phase_label(phase),
+                    self.theme.paint(Role::Duration, duration)
+                ),
+                &self.theme,
             );
         }
     }
@@ -140,9 +153,13 @@ impl ProgressReporter for TerminalProgress {
     fn group_started(&mut self, path: &[ExecutionNodeRef], group: &PlannedGroup, total: usize) {
         let branches = self.branches_for(path);
         let bar = self.multi.add(ProgressBar::new(total as u64));
-        bar.set_style(active_suite_style());
-        bar.set_prefix(tree_prefix(&branches));
-        bar.set_message(format!("GROUP {}", group.label));
+        bar.set_style(active_suite_style(&self.theme));
+        bar.set_prefix(self.theme.paint(Role::Border, tree_prefix(&branches)));
+        bar.set_message(format!(
+            "{} {}",
+            self.theme.paint(Role::Group, "GROUP"),
+            group.label
+        ));
         bar.enable_steady_tick(Duration::from_millis(80));
         self.nodes.insert(
             Self::key(path),
@@ -164,13 +181,16 @@ impl ProgressReporter for TerminalProgress {
         let bar = self.multi.add(ProgressBar::new_spinner());
         finish_line(
             &bar,
-            tree_prefix(&branches),
+            self.theme.paint(Role::Border, tree_prefix(&branches)),
             summary_status(result.summary.result),
             format!(
-                "GROUP {}  reused · {}",
+                "{} {}  {} · {}",
+                self.theme.paint(Role::Group, "GROUP"),
                 group.label,
+                self.theme.paint(Role::Shared, "reused"),
                 format_summary(&result.summary)
             ),
+            &self.theme,
         );
         self.advance_parent(path);
     }
@@ -184,14 +204,17 @@ impl ProgressReporter for TerminalProgress {
         if let Some(line) = self.nodes.remove(&Self::key(path)) {
             finish_line(
                 &line.bar,
-                tree_prefix(&line.branches),
+                self.theme.paint(Role::Border, tree_prefix(&line.branches)),
                 summary_status(result.summary.result),
                 format!(
-                    "GROUP {}  {} · {}",
+                    "{} {}  {} · {}",
+                    self.theme.paint(Role::Group, "GROUP"),
                     group.label,
                     format_summary(&result.summary),
-                    format_duration(result.check_duration_ms)
+                    self.theme
+                        .paint(Role::Duration, format_duration(result.check_duration_ms))
                 ),
+                &self.theme,
             );
         }
         self.advance_parent(path);
@@ -200,9 +223,13 @@ impl ProgressReporter for TerminalProgress {
     fn suite_started(&mut self, path: &[ExecutionNodeRef], suite: &PlannedSuite, total: usize) {
         let branches = self.branches_for(path);
         let bar = self.multi.add(ProgressBar::new(total as u64));
-        bar.set_style(active_suite_style());
-        bar.set_prefix(tree_prefix(&branches));
-        bar.set_message(format!("SUITE {}", suite.label));
+        bar.set_style(active_suite_style(&self.theme));
+        bar.set_prefix(self.theme.paint(Role::Border, tree_prefix(&branches)));
+        bar.set_message(format!(
+            "{} {}",
+            self.theme.paint(Role::Suite, "SUITE"),
+            suite.label
+        ));
         bar.enable_steady_tick(Duration::from_millis(80));
         self.nodes.insert(
             Self::key(path),
@@ -225,13 +252,16 @@ impl ProgressReporter for TerminalProgress {
         let bar = self.multi.add(ProgressBar::new_spinner());
         finish_line(
             &bar,
-            tree_prefix(&branches),
+            self.theme.paint(Role::Border, tree_prefix(&branches)),
             summary_status(summary.result),
             format!(
-                "SUITE {}  reused · {}",
+                "{} {}  {} · {}",
+                self.theme.paint(Role::Suite, "SUITE"),
                 suite.label,
+                self.theme.paint(Role::Shared, "reused"),
                 format_summary(summary)
             ),
+            &self.theme,
         );
         // Reused suites do not create another bar, but they still complete one
         // unit of work in the parent path that referenced them.
@@ -247,7 +277,7 @@ impl ProgressReporter for TerminalProgress {
     ) {
         if let Some(line) = self.nodes.get(&Self::key(path)) {
             line.bar
-                .set_message(active_check_message(&line.label, &check.label));
+                .set_message(active_check_message(&line.label, &check.label, &self.theme));
         }
     }
 
@@ -274,14 +304,16 @@ impl ProgressReporter for TerminalProgress {
             let duration = result.check_duration_ms;
             finish_line(
                 &line.bar,
-                tree_prefix(&line.branches),
+                self.theme.paint(Role::Border, tree_prefix(&line.branches)),
                 summary_status(summary.result),
                 format!(
-                    "SUITE {}  {} · {}",
+                    "{} {}  {} · {}",
+                    self.theme.paint(Role::Suite, "SUITE"),
                     suite.label,
                     format_summary(summary),
-                    format_duration(duration)
+                    self.theme.paint(Role::Duration, format_duration(duration))
                 ),
+                &self.theme,
             );
         }
         // A child suite advances its parent only after its final aggregate is
@@ -290,7 +322,10 @@ impl ProgressReporter for TerminalProgress {
     }
 
     fn direct_check_started(&mut self, position: usize, total: usize, check: &CheckConfig) {
-        self.direct = Some(self.spinner(format!("[{position}/{total}] {}", check.label)));
+        self.direct = Some(self.spinner(format!(
+            "[{position}/{total}] {}",
+            self.theme.paint(Role::Check, &check.label)
+        )));
     }
 
     fn direct_check_finished(
@@ -302,9 +337,15 @@ impl ProgressReporter for TerminalProgress {
         if let Some(bar) = self.direct.take() {
             finish_line(
                 &bar,
-                "│ ".into(),
+                self.theme.paint(Role::Border, "│ "),
                 result.status,
-                format!("{}  {}", result.label, format_duration(result.duration_ms)),
+                format!(
+                    "{}  {}",
+                    self.theme.paint(Role::Check, &result.label),
+                    self.theme
+                        .paint(Role::Duration, format_duration(result.duration_ms))
+                ),
+                &self.theme,
             );
         }
     }
@@ -327,10 +368,11 @@ impl ProgressReporter for TerminalProgress {
             .unwrap_or_else(|| "0 ms".into());
         let status = summary_status(result);
         let footer = self.multi.add(ProgressBar::new_spinner());
-        footer.set_style(completed_frame_style(status));
-        footer.set_message(frame_rule(
+        footer.set_style(completed_frame_style());
+        footer.set_message(self.theme.frame_rule(
             '╰',
             &format!("Execution {} · {duration}", status_label(status)),
+            status_role(status),
         ));
         // The completed execution remains in scrollback as a concise run log.
         // The detailed report is printed immediately below by the CLI.
@@ -338,45 +380,62 @@ impl ProgressReporter for TerminalProgress {
     }
 }
 
-fn active_spinner_style() -> ProgressStyle {
-    ProgressStyle::with_template("{prefix:.dim}{spinner:.cyan} {wide_msg}  {elapsed_precise:.dim}")
-        .unwrap()
+fn active_spinner_style(theme: &Theme) -> ProgressStyle {
+    ProgressStyle::with_template(&format!(
+        "{{prefix}}{} {{wide_msg}}  {}",
+        styled_placeholder("spinner", &theme.indicatif_modifier(Role::ActiveSpinner)),
+        styled_placeholder("elapsed_precise", &theme.indicatif_modifier(Role::Duration))
+    ))
+    .unwrap()
 }
 
-fn active_suite_style() -> ProgressStyle {
-    ProgressStyle::with_template(
-        "{prefix:.dim}{spinner:.cyan} {bar:14.cyan/blue} {pos:>2}/{len:<2} {wide_msg}  {elapsed_precise:.dim}",
-    )
+fn active_suite_style(theme: &Theme) -> ProgressStyle {
+    let complete = theme.indicatif_modifier(Role::ProgressComplete);
+    let pending = theme.indicatif_modifier(Role::ProgressPending);
+    ProgressStyle::with_template(&format!(
+        "{{prefix}}{} {} {{pos:>2}}/{{len:<2}} {{wide_msg}}  {}",
+        styled_placeholder("spinner", &theme.indicatif_modifier(Role::ActiveSpinner)),
+        bar_placeholder(&complete, &pending),
+        styled_placeholder("elapsed_precise", &theme.indicatif_modifier(Role::Duration))
+    ))
     .unwrap()
     .progress_chars("━╸─")
 }
 
-fn completed_style(status: Status) -> ProgressStyle {
-    let (template, final_tick) = match status {
-        Status::Pass => ("{prefix:.dim}{spinner:.green.bold} {wide_msg}", "PASS"),
-        Status::Fail => ("{prefix:.dim}{spinner:.red.bold} {wide_msg}", "FAIL"),
-        Status::Blocked => ("{prefix:.dim}{spinner:.yellow.bold} {wide_msg}", "BLOCKED"),
-        Status::Skipped => ("{prefix:.dim}{spinner:.yellow.bold} {wide_msg}", "SKIPPED"),
-    };
-    ProgressStyle::with_template(template)
-        .unwrap()
-        .tick_strings(&["", final_tick])
+fn completed_style(theme: &Theme, status: Status) -> ProgressStyle {
+    ProgressStyle::with_template(&format!(
+        "{{prefix}}{} {{wide_msg}}",
+        styled_placeholder("spinner", &theme.indicatif_modifier(status_role(status)))
+    ))
+    .unwrap()
+    .tick_strings(&["", status_label(status)])
 }
 
-fn completed_frame_style(status: Status) -> ProgressStyle {
-    let template = match status {
-        Status::Pass => "{wide_msg:.green.bold}",
-        Status::Fail => "{wide_msg:.red.bold}",
-        Status::Blocked | Status::Skipped => "{wide_msg:.yellow.bold}",
-    };
-    ProgressStyle::with_template(template).unwrap()
+fn styled_placeholder(field: &str, modifier: &str) -> String {
+    if modifier.is_empty() {
+        format!("{{{field}}}")
+    } else {
+        format!("{{{field}:{modifier}}}")
+    }
 }
 
-fn finish_line(bar: &ProgressBar, prefix: String, status: Status, message: String) {
+fn bar_placeholder(complete: &str, pending: &str) -> String {
+    if complete.is_empty() && pending.is_empty() {
+        "{bar:14}".into()
+    } else {
+        format!("{{bar:14{}/{}}}", complete, pending.trim_start_matches('.'))
+    }
+}
+
+fn completed_frame_style() -> ProgressStyle {
+    ProgressStyle::with_template("{wide_msg}").unwrap()
+}
+
+fn finish_line(bar: &ProgressBar, prefix: String, status: Status, message: String, theme: &Theme) {
     bar.disable_steady_tick();
     bar.set_prefix(prefix);
     bar.set_message(message);
-    bar.set_style(completed_style(status));
+    bar.set_style(completed_style(theme, status));
     bar.finish();
 }
 
@@ -393,11 +452,11 @@ fn tree_prefix(branches: &[bool]) -> String {
     prefix
 }
 
-fn active_check_message(suite_label: &str, check_label: &str) -> String {
+fn active_check_message(suite_label: &str, check_label: &str, theme: &Theme) -> String {
     if suite_label.eq_ignore_ascii_case(check_label) {
-        suite_label.to_string()
+        theme.paint(Role::Check, suite_label)
     } else {
-        format!("{suite_label} › {check_label}")
+        format!("{suite_label} › {}", theme.paint(Role::Check, check_label))
     }
 }
 
@@ -417,18 +476,24 @@ fn summary_status(result: OverallResult) -> Status {
     }
 }
 
-fn status_label(status: Status) -> &'static str {
+fn status_role(status: Status) -> Role {
     match status {
-        Status::Pass => "PASS",
-        Status::Fail => "FAIL",
-        Status::Blocked => "BLOCKED",
-        Status::Skipped => "SKIPPED",
+        Status::Pass => Role::Success,
+        Status::Fail => Role::Failure,
+        Status::Blocked => Role::Blocked,
+        Status::Skipped => Role::Skipped,
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{active_check_message, tree_prefix};
+    use super::{
+        active_check_message, active_spinner_style, bar_placeholder, completed_style,
+        styled_placeholder, tree_prefix, TerminalExecutionReporter,
+    };
+    use crate::contracts::report::Status;
+    use crate::reporting::theme::{Theme, ThemeProfile};
+    use console::strip_ansi_codes;
 
     #[test]
     fn tree_prefix_preserves_open_ancestor_branches() {
@@ -441,13 +506,48 @@ mod tests {
 
     #[test]
     fn active_check_message_does_not_repeat_identical_labels() {
+        let plain = Theme::plain();
         assert_eq!(
-            active_check_message("Testes Rust", "Testes Rust"),
+            active_check_message("Testes Rust", "Testes Rust", &plain),
             "Testes Rust"
         );
         assert_eq!(
-            active_check_message("Svelte", "Análise estática Svelte"),
+            active_check_message("Svelte", "Análise estática Svelte", &plain),
             "Svelte › Análise estática Svelte"
         );
+
+        let standard = Theme::for_profile(ThemeProfile::Standard);
+        assert_eq!(
+            strip_ansi_codes(&active_check_message(
+                "Svelte",
+                "Análise estática Svelte",
+                &standard
+            )),
+            "Svelte › Análise estática Svelte"
+        );
+    }
+
+    #[test]
+    fn default_reporter_and_plain_templates_have_no_style_modifiers() {
+        let reporter = TerminalExecutionReporter::default();
+        assert_eq!(reporter.theme.profile(), ThemeProfile::Plain);
+        let standard = TerminalExecutionReporter::new(Theme::for_profile(ThemeProfile::Standard));
+        assert_eq!(standard.theme.profile(), ThemeProfile::Standard);
+        let _ = active_spinner_style(&Theme::plain());
+        assert_eq!(styled_placeholder("spinner", ""), "{spinner}");
+        assert_eq!(bar_placeholder("", ""), "{bar:14}");
+    }
+
+    #[test]
+    fn completed_progress_keeps_explicit_status_labels() {
+        let theme = Theme::for_profile(ThemeProfile::Standard);
+        for (status, label) in [
+            (Status::Pass, "PASS"),
+            (Status::Fail, "FAIL"),
+            (Status::Blocked, "BLOCKED"),
+            (Status::Skipped, "SKIPPED"),
+        ] {
+            assert_eq!(completed_style(&theme, status).get_final_tick_str(), label);
+        }
     }
 }

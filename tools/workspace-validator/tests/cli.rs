@@ -29,6 +29,7 @@ fn discovers_v4_config_and_emits_portable_json() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(output.stderr.is_empty());
+    assert!(!output.stdout.contains(&0x1b));
     let report: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["schemaVersion"], 4);
     assert_eq!(report["workspaceRoot"], ".");
@@ -51,12 +52,137 @@ fn human_report_uses_group_suite_and_check_vocabulary() {
         .unwrap();
     assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(!stdout.contains('\u{1b}'));
     for expected in ["GROUP", "SUITE", "CHECK", "Counted outcomes"] {
         assert!(
             stdout.contains(expected),
             "missing {expected:?} in:\n{stdout}"
         );
     }
+}
+
+#[test]
+fn color_profiles_are_explicit_local_and_preserve_plain_content() {
+    let temp = TempDir::new().unwrap();
+    let mut value = common::base_config("rustc");
+    value["checks"][0]["args"] = serde_json::json!(["--version"]);
+    let path = common::write_config(temp.path(), &value);
+    let bin = env!("CARGO_BIN_EXE_workspace-validator");
+
+    let plain = Command::new(bin)
+        .args(["validate", "fixture", "--config"])
+        .arg(&path)
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+    assert!(plain.status.success());
+    assert!(!plain.stdout.contains(&0x1b));
+    let plain_text = String::from_utf8(plain.stdout).unwrap();
+
+    for profile in [
+        "standard",
+        "high-contrast",
+        "protanopia",
+        "deuteranopia",
+        "tritanopia",
+        "achromatopsia",
+        "low-vision",
+    ] {
+        let output = Command::new(bin)
+            .args(["validate", "fixture"])
+            .arg(format!("--color={profile}"))
+            .arg("--config")
+            .arg(&path)
+            .env("NO_COLOR", "1")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "profile {profile}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(output.stdout.contains(&0x1b), "profile {profile}");
+        let styled = String::from_utf8(output.stdout).unwrap();
+        let stripped = console::strip_ansi_codes(&styled);
+        for token in [
+            "Selection: suite fixture",
+            "SUITE PASS  fixture",
+            "CHECK PASS  fixture.check",
+            "Validation complete",
+        ] {
+            assert!(stripped.contains(token), "profile {profile}: {stripped}");
+            assert!(plain_text.contains(token));
+        }
+    }
+
+    let bare = Command::new(bin)
+        .args(["validate", "fixture", "--color", "--config"])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(bare.status.success());
+    assert!(bare.stdout.contains(&0x1b));
+
+    let check = Command::new(bin)
+        .args(["check", "fixture.check", "--color=deuteranopia", "--config"])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(check.status.success());
+    assert!(check.stdout.contains(&0x1b));
+}
+
+#[test]
+fn color_usage_rejects_ambiguous_unknown_and_json_combinations() {
+    let temp = TempDir::new().unwrap();
+    let path = common::write_config(temp.path(), &common::base_config("rustc"));
+    let bin = env!("CARGO_BIN_EXE_workspace-validator");
+    for args in [
+        vec!["validate", "fixture", "--color", "deuteranopia"],
+        vec!["validate", "fixture", "--color=unknown"],
+        vec!["validate", "fixture", "--format=json", "--color"],
+        vec![
+            "check",
+            "fixture.check",
+            "--format=json",
+            "--color=standard",
+        ],
+    ] {
+        let output = Command::new(bin)
+            .args(args)
+            .arg("--config")
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert_eq!(
+            output.status.code(),
+            Some(3),
+            "stdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}
+
+#[test]
+fn color_help_lists_every_named_profile_but_not_plain() {
+    let output = Command::new(env!("CARGO_BIN_EXE_workspace-validator"))
+        .args(["validate", "--help"])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    for profile in [
+        "standard",
+        "high-contrast",
+        "protanopia",
+        "deuteranopia",
+        "tritanopia",
+        "achromatopsia",
+        "low-vision",
+    ] {
+        assert!(stdout.contains(profile), "missing {profile} in:\n{stdout}");
+    }
+    assert!(!stdout.contains("plain"));
 }
 
 #[test]

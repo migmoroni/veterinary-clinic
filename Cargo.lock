@@ -6090,6 +6090,7 @@ name = "workspace-validator"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "console",
  "ctrlc",
  "indicatif",
  "schemars 1.2.1",

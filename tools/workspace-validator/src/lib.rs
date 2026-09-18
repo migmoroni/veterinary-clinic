@@ -2,7 +2,7 @@
 //!
 //! The crate separates versioned [`contracts`], configuration loading through
 //! [`config`], immutable [`planning`], side-effecting [`execution`], and final
-//! [`reporting`]. Most callers use [`run_cli`]; the public modules remain
+//! lifecycle-aware [`reporting`]. Most callers use [`run_cli`]; the public modules remain
 //! available for integrations and focused tests that need to compose the same
 //! pipeline programmatically.
 

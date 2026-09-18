@@ -35,7 +35,10 @@ fn repository_integrity_is_typed_and_counted_once_outside_checks() {
     let repo = outcome.report.repository.as_ref().unwrap();
     assert_eq!(repo.integrity.status, Status::Fail);
     assert_eq!(repo.introduced.as_ref().unwrap(), &vec!["introduced"]);
-    assert!(reporting::human(&outcome.report).contains("GATE"));
+    assert!(
+        reporting::result::human::render(&outcome.report, &reporting::theme::Theme::plain())
+            .contains("GATE")
+    );
     assert!(outcome
         .report
         .checks

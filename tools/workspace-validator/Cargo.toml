@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 clap = { version = "4.5", features = ["derive"] }
+console = "0.16"
 ctrlc = "3.5"
 indicatif = "0.18"
 schemars = { version = "1.2", features = ["derive"] }
