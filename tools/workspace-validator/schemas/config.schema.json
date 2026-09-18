@@ -16,9 +16,15 @@
         "$ref": "#/$defs/CheckConfig"
       }
     },
-    "defaultSuite": {
+    "defaultGroup": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/GroupConfig"
+      }
     },
     "outputLimitBytes": {
       "type": "integer",
@@ -39,8 +45,8 @@
     "schemaVersion": {
       "type": "integer",
       "format": "uint32",
-      "maximum": 3,
-      "minimum": 3
+      "maximum": 4,
+      "minimum": 4
     },
     "suites": {
       "type": "array",
@@ -62,11 +68,12 @@
   "required": [
     "schemaVersion",
     "workspaceRoot",
-    "defaultSuite",
+    "defaultGroup",
     "outputLimitBytes",
     "tools",
     "checks",
-    "suites"
+    "suites",
+    "groups"
   ],
   "$defs": {
     "CheckConfig": {
@@ -130,7 +137,7 @@
         "timeoutSeconds"
       ]
     },
-    "CompositeSuiteConfig": {
+    "GroupConfig": {
       "type": "object",
       "properties": {
         "description": {
@@ -147,11 +154,10 @@
           "type": "string",
           "pattern": "\\S"
         },
-        "suites": {
+        "members": {
           "type": "array",
           "items": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+            "$ref": "#/$defs/GroupMemberRef"
           },
           "minItems": 1
         }
@@ -161,10 +167,77 @@
         "id",
         "label",
         "description",
-        "suites"
+        "members"
       ]
     },
-    "LeafSuiteConfig": {
+    "GroupMemberRef": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+            },
+            "kind": {
+              "type": "string",
+              "const": "group"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+            },
+            "kind": {
+              "type": "string",
+              "const": "suite"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id"
+          ]
+        }
+      ]
+    },
+    "RepositoryConfig": {
+      "type": "object",
+      "properties": {
+        "detectMutations": {
+          "type": "boolean"
+        },
+        "provider": {
+          "$ref": "#/$defs/RepositoryProvider"
+        },
+        "toolId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "toolId",
+        "detectMutations"
+      ]
+    },
+    "RepositoryProvider": {
+      "type": "string",
+      "enum": [
+        "git"
+      ]
+    },
+    "SuiteConfig": {
       "type": "object",
       "properties": {
         "checks": {
@@ -203,43 +276,6 @@
         "label",
         "description",
         "checks"
-      ]
-    },
-    "RepositoryConfig": {
-      "type": "object",
-      "properties": {
-        "detectMutations": {
-          "type": "boolean"
-        },
-        "provider": {
-          "$ref": "#/$defs/RepositoryProvider"
-        },
-        "toolId": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "provider",
-        "toolId",
-        "detectMutations"
-      ]
-    },
-    "RepositoryProvider": {
-      "type": "string",
-      "enum": [
-        "git"
-      ]
-    },
-    "SuiteConfig": {
-      "oneOf": [
-        {
-          "$ref": "#/$defs/LeafSuiteConfig"
-        },
-        {
-          "$ref": "#/$defs/CompositeSuiteConfig"
-        }
       ]
     },
     "ToolConfig": {

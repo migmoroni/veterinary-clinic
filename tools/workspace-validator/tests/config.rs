@@ -1,80 +1,123 @@
 mod common;
+
 use serde_json::json;
 use std::{fs, path::Path};
 use tempfile::TempDir;
 use workspace_validator::{config, planning};
 
+fn rejects(root: &TempDir, value: &serde_json::Value) -> bool {
+    config::load(Some(&common::write_config(root.path(), value)), root.path()).is_err()
+}
+
 #[test]
-fn resolves_only_leaf_directories_directly_from_workspace_root() {
+fn validates_distinct_groups_suites_order_levels_and_directories() {
     let temp = TempDir::new().unwrap();
     fs::create_dir(temp.path().join("child")).unwrap();
     let mut value = common::base_config("rustc");
+    value["defaultGroup"] = json!("root");
     value["suites"] = json!([
-        {"id":"root.leaf","label":"Root leaf","description":"Root leaf suite.","checks":["fixture.check"]},
-        {"id":"child.leaf","label":"Child leaf","description":"Child leaf suite.","workingDirectory":"child","checks":["fixture.check"]},
-        {"id":"nested","label":"Nested","description":"Nested composite.","suites":["child.leaf"]},
-        {"id":"all","label":"All","description":"Composite suite.","suites":["root.leaf","nested"]}
+        {"id":"root.suite","label":"Root suite","description":"Runs at root.","checks":["fixture.check"]},
+        {"id":"child.suite","label":"Child suite","description":"Runs in child.","workingDirectory":"child","checks":["fixture.check"]}
+    ]);
+    value["groups"] = json!([
+        {"id":"shared","label":"Shared","description":"Shared group.","members":[{"kind":"suite","id":"child.suite"}]},
+        {"id":"branch","label":"Branch","description":"Mixed branch.","members":[{"kind":"suite","id":"root.suite"},{"kind":"group","id":"shared"}]},
+        {"id":"root","label":"Root","description":"Root group.","members":[{"kind":"group","id":"shared"},{"kind":"suite","id":"root.suite"},{"kind":"group","id":"branch"}]}
     ]);
     let loaded = config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path(),
     )
     .unwrap();
-    assert_eq!(loaded.leaf_directories["root.leaf"].relative, ".");
-    assert_eq!(loaded.leaf_directories["child.leaf"].relative, "child");
-    assert_eq!(loaded.leaf_directories.len(), 2);
-    let plan = planning::suite(&loaded, None).unwrap();
+    assert_eq!(loaded.suite_directories["root.suite"].relative, ".");
+    assert_eq!(loaded.suite_directories["child.suite"].relative, "child");
+    assert_eq!(planning::group_levels(&loaded).unwrap()["root"], 3);
+    let plan = planning::target(&loaded, None).unwrap();
+    assert_eq!(
+        plan.groups
+            .iter()
+            .map(|group| group.id.as_str())
+            .collect::<Vec<_>>(),
+        ["root", "shared", "branch"]
+    );
     assert_eq!(
         plan.suites
             .iter()
-            .find(|v| v.id == "child.leaf")
-            .unwrap()
-            .level,
-        0
+            .map(|suite| suite.id.as_str())
+            .collect::<Vec<_>>(),
+        ["child.suite", "root.suite"]
     );
-    assert_eq!(plan.suites.iter().find(|v| v.id == "all").unwrap().level, 2);
+    assert_eq!(plan.check_executions.len(), 2);
 }
 
 #[test]
-fn rejects_v2_directories_outside_leaf_invalid_shapes_and_cycles() {
+fn rejects_v3_collisions_invalid_defaults_and_closed_shapes() {
     let temp = TempDir::new().unwrap();
-    let mut v2 = common::base_config("rustc");
-    v2["schemaVersion"] = json!(2);
-    assert!(config::load(Some(&common::write_config(temp.path(), &v2)), temp.path()).is_err());
-    let mut check_dir = common::base_config("rustc");
-    check_dir["checks"][0]["workingDirectory"] = json!(".");
-    assert!(config::load(
-        Some(&common::write_config(temp.path(), &check_dir)),
-        temp.path()
-    )
-    .is_err());
-    let mut composite_dir = common::base_config("rustc");
-    composite_dir["suites"] = json!([
-        {"id":"leaf","label":"Leaf","description":"Leaf.","checks":["fixture.check"]},
-        {"id":"all","label":"All","description":"All.","workingDirectory":".","suites":["leaf"]}
-    ]);
-    assert!(config::load(
-        Some(&common::write_config(temp.path(), &composite_dir)),
-        temp.path()
-    )
-    .is_err());
-    let mut both = common::base_config("rustc");
-    both["suites"][0]["suites"] = json!(["all"]);
-    assert!(config::load(Some(&common::write_config(temp.path(), &both)), temp.path()).is_err());
-    let mut cycle = common::base_config("rustc");
-    cycle["suites"] = json!([
-        {"id":"all","label":"All","description":"All.","suites":["other"]},
-        {"id":"other","label":"Other","description":"Other.","suites":["all"]}
-    ]);
-    assert!(config::load(
-        Some(&common::write_config(temp.path(), &cycle)),
-        temp.path()
-    )
-    .is_err());
+    let mut v3 = common::base_config("rustc");
+    v3["schemaVersion"] = json!(3);
+    assert!(rejects(&temp, &v3));
+
+    let mut collision = common::base_config("rustc");
+    collision["groups"][0]["id"] = json!("fixture");
+    collision["defaultGroup"] = json!("fixture");
+    assert!(rejects(&temp, &collision));
+
+    let mut suite_default = common::base_config("rustc");
+    suite_default["defaultGroup"] = json!("fixture");
+    assert!(rejects(&temp, &suite_default));
+
+    let mut group_check = common::base_config("rustc");
+    group_check["groups"][0]["checks"] = json!(["fixture.check"]);
+    assert!(rejects(&temp, &group_check));
+
+    let mut group_directory = common::base_config("rustc");
+    group_directory["groups"][0]["workingDirectory"] = json!(".");
+    assert!(rejects(&temp, &group_directory));
+
+    let mut suite_members = common::base_config("rustc");
+    suite_members["suites"][0]["members"] = json!([]);
+    assert!(rejects(&temp, &suite_members));
+
+    let mut invalid_kind = common::base_config("rustc");
+    invalid_kind["groups"][0]["members"][0]["kind"] = json!("check");
+    assert!(rejects(&temp, &invalid_kind));
 }
 
 #[test]
-fn rejects_missing_or_late_leaf_dependency_and_reserved_id() {
+fn rejects_empty_repeated_missing_wrong_namespace_and_cyclic_groups() {
+    let temp = TempDir::new().unwrap();
+    let mut empty = common::base_config("rustc");
+    empty["groups"][0]["members"] = json!([]);
+    assert!(rejects(&temp, &empty));
+    empty = common::base_config("rustc");
+    empty["suites"][0]["checks"] = json!([]);
+    assert!(rejects(&temp, &empty));
+
+    let mut repeated = common::base_config("rustc");
+    repeated["groups"][0]["members"] = json!([
+        {"kind":"suite","id":"fixture"},
+        {"kind":"suite","id":"fixture"}
+    ]);
+    assert!(rejects(&temp, &repeated));
+
+    let mut wrong_namespace = common::base_config("rustc");
+    wrong_namespace["groups"][0]["members"][0] = json!({"kind":"group","id":"fixture"});
+    assert!(rejects(&temp, &wrong_namespace));
+
+    let mut missing = common::base_config("rustc");
+    missing["groups"][0]["members"][0] = json!({"kind":"suite","id":"missing"});
+    assert!(rejects(&temp, &missing));
+
+    let mut cycle = common::base_config("rustc");
+    cycle["groups"] = json!([
+        {"id":"all","label":"All","description":"All.","members":[{"kind":"group","id":"other"}]},
+        {"id":"other","label":"Other","description":"Other.","members":[{"kind":"group","id":"all"}]}
+    ]);
+    assert!(rejects(&temp, &cycle));
+}
+
+#[test]
+fn rejects_missing_late_check_dependency_and_reserved_id() {
     let temp = TempDir::new().unwrap();
     let mut value = common::base_config("rustc");
     value["checks"] = json!([
@@ -82,46 +125,14 @@ fn rejects_missing_or_late_leaf_dependency_and_reserved_id() {
         {"id":"base","label":"Base","description":"Base.","toolId":"fixture","args":[],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5}
     ]);
     value["suites"][0]["checks"] = json!(["dependent", "base"]);
-    assert!(config::load(
-        Some(&common::write_config(temp.path(), &value)),
-        temp.path()
-    )
-    .is_err());
+    assert!(rejects(&temp, &value));
     value["checks"][1]["id"] = json!("repository.integrity");
     value["suites"][0]["checks"] = json!(["repository.integrity", "dependent"]);
-    assert!(config::load(
-        Some(&common::write_config(temp.path(), &value)),
-        temp.path()
-    )
-    .is_err());
+    assert!(rejects(&temp, &value));
 }
 
 #[test]
-fn allows_different_leaf_contexts_and_shared_leaf_without_parent_conflicts() {
-    let temp = TempDir::new().unwrap();
-    fs::create_dir(temp.path().join("a")).unwrap();
-    fs::create_dir(temp.path().join("b")).unwrap();
-    let mut value = common::base_config("rustc");
-    value["suites"] = json!([
-        {"id":"shared","label":"Shared","description":"Shared.","checks":["fixture.check"]},
-        {"id":"leaf.a","label":"Leaf A","description":"Leaf A.","workingDirectory":"a","checks":["fixture.check"]},
-        {"id":"leaf.b","label":"Leaf B","description":"Leaf B.","workingDirectory":"b","checks":["fixture.check"]},
-        {"id":"a","label":"A","description":"A.","suites":["shared","leaf.a"]},
-        {"id":"b","label":"B","description":"B.","suites":["shared","leaf.b"]},
-        {"id":"all","label":"All","description":"All.","suites":["a","b"]}
-    ]);
-    let loaded = config::load(
-        Some(&common::write_config(temp.path(), &value)),
-        temp.path(),
-    )
-    .unwrap();
-    assert_eq!(loaded.leaf_directories["shared"].relative, ".");
-    assert_eq!(loaded.leaf_directories["leaf.a"].relative, "a");
-    assert_eq!(loaded.leaf_directories["leaf.b"].relative, "b");
-}
-
-#[test]
-fn rejects_unsafe_missing_and_non_directory_leaf_paths() {
+fn rejects_unsafe_missing_file_and_external_symlink_suite_directories() {
     let temp = TempDir::new().unwrap();
     fs::write(temp.path().join("file"), "not a directory").unwrap();
     for invalid in [
@@ -133,72 +144,47 @@ fn rejects_unsafe_missing_and_non_directory_leaf_paths() {
     ] {
         let mut value = common::base_config("rustc");
         value["suites"][0]["workingDirectory"] = invalid;
-        assert!(config::load(
-            Some(&common::write_config(temp.path(), &value)),
-            temp.path()
-        )
-        .is_err());
+        assert!(rejects(&temp, &value));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        let outside = TempDir::new().unwrap();
+        symlink(outside.path(), temp.path().join("outside-link")).unwrap();
+        let mut value = common::base_config("rustc");
+        value["suites"][0]["workingDirectory"] = json!(Path::new("outside-link"));
+        assert!(rejects(&temp, &value));
     }
 }
 
-#[cfg(unix)]
 #[test]
-fn rejects_leaf_symlink_that_escapes_workspace_root() {
-    use std::os::unix::fs::symlink;
-
-    let temp = TempDir::new().unwrap();
-    let outside = TempDir::new().unwrap();
-    symlink(outside.path(), temp.path().join("outside-link")).unwrap();
-    let mut value = common::base_config("rustc");
-    value["suites"][0]["workingDirectory"] = json!(Path::new("outside-link"));
-    assert!(config::load(
-        Some(&common::write_config(temp.path(), &value)),
-        temp.path()
-    )
-    .is_err());
-}
-
-#[test]
-fn plans_each_suite_once_in_a_highly_convergent_dag() {
+fn plans_each_group_and_suite_once_in_a_convergent_deep_dag() {
     let temp = TempDir::new().unwrap();
     let mut value = common::base_config("rustc");
-    value["defaultSuite"] = "root".into();
-    let depth = 16;
-    let mut suites = vec![json!({
-        "id":"leaf","label":"Leaf","description":"Shared leaf.","checks":["fixture.check"]
-    })];
+    value["defaultGroup"] = json!("root");
+    let depth = 32;
+    let mut groups = Vec::new();
     for level in (0..depth).rev() {
-        let children = if level + 1 == depth {
-            json!(["leaf"])
+        let members = if level + 1 == depth {
+            json!([{"kind":"suite","id":"fixture"}])
         } else {
             json!([
-                format!("layer{}.a", level + 1),
-                format!("layer{}.b", level + 1)
+                {"kind":"group","id":format!("layer{}.a", level + 1)},
+                {"kind":"group","id":format!("layer{}.b", level + 1)}
             ])
         };
-        suites.push(json!({
-            "id":format!("layer{level}.a"),"label":"Layer A","description":"Convergent branch.","suites":children
-        }));
-        suites.push(json!({
-            "id":format!("layer{level}.b"),"label":"Layer B","description":"Convergent branch.","suites":children
-        }));
+        groups.push(json!({"id":format!("layer{level}.a"),"label":"A","description":"A.","members":members}));
+        groups.push(json!({"id":format!("layer{level}.b"),"label":"B","description":"B.","members":members}));
     }
-    suites.push(json!({
-        "id":"root","label":"Root","description":"Root suite.","suites":["layer0.a","layer0.b"]
-    }));
-    value["suites"] = serde_json::Value::Array(suites);
+    groups.push(json!({"id":"root","label":"Root","description":"Root.","members":[{"kind":"group","id":"layer0.a"},{"kind":"group","id":"layer0.b"}]}));
+    value["groups"] = serde_json::Value::Array(groups);
     let validated = config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path(),
     )
     .unwrap();
-    let plan = planning::suite(&validated, None).unwrap();
-    let ids = plan
-        .suites
-        .iter()
-        .map(|suite| suite.id.as_str())
-        .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(ids.len(), 2 * depth + 2);
-    assert_eq!(plan.suites.len(), ids.len());
+    let plan = planning::target(&validated, None).unwrap();
+    assert_eq!(plan.groups.len(), 2 * depth + 1);
+    assert_eq!(plan.suites.len(), 1);
     assert_eq!(plan.check_executions.len(), 1);
 }

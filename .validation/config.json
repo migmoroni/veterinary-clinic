@@ -1,8 +1,8 @@
 {
   "$schema": "../tools/workspace-validator/schemas/config.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "workspaceRoot": "..",
-  "defaultSuite": "general",
+  "defaultGroup": "general",
   "outputLimitBytes": 1048576,
   "repository": { "provider": "git", "toolId": "git", "detectMutations": true },
   "tools": [
@@ -39,12 +39,14 @@
     { "id": "rust.tests", "label": "Testes Rust", "description": "Executa todos os testes Rust.", "checks": ["rust.workspace.tests"] },
     { "id": "knowledge.editorial", "label": "Fonte editorial", "description": "Audita as fontes editoriais canônicas.", "checks": ["knowledge.editorial.audit"] },
     { "id": "knowledge.domain", "label": "Domínio de conhecimento", "description": "Valida integralmente o domínio de conhecimento.", "checks": ["knowledge.domain.validate"] },
-    { "id": "knowledge.builder", "label": "Knowledge Builder", "description": "Valida o compilador de artefatos de conhecimento.", "workingDirectory": "tools/knowledge-builder", "checks": ["knowledge.builder.lint", "knowledge.builder.tests"] },
-    { "id": "repository", "label": "Repositório", "description": "Agrupa as garantias do repositório.", "suites": ["repository.git"] },
-    { "id": "frontend", "label": "Frontend", "description": "Valida análise estática, testes e build do frontend.", "suites": ["repository.git", "frontend.svelte", "typescript.tests", "frontend.build"] },
-    { "id": "rust", "label": "Rust", "description": "Valida formatação, compilação, lint e testes Rust.", "suites": ["repository.git", "rust.format", "rust.compile", "rust.lint", "rust.tests"] },
-    { "id": "knowledge", "label": "Conhecimento", "description": "Valida fontes e ferramentas do domínio de conhecimento.", "suites": ["repository.git", "knowledge.editorial", "knowledge.domain", "rust.format", "knowledge.builder"] },
-    { "id": "fast", "label": "Validação rápida", "description": "Executa um subconjunto rápido e representativo do workspace.", "suites": ["repository.git", "frontend.svelte", "rust.format", "rust.compile"] },
-    { "id": "general", "label": "Validação geral", "description": "Executa o gate geral completo do workspace.", "suites": ["repository", "frontend", "rust"] }
+    { "id": "knowledge.builder", "label": "Knowledge Builder", "description": "Valida o compilador de artefatos de conhecimento.", "workingDirectory": "tools/knowledge-builder", "checks": ["knowledge.builder.lint", "knowledge.builder.tests"] }
+  ],
+  "groups": [
+    { "id": "repository", "label": "Repositório", "description": "Agrupa as garantias do repositório.", "members": [{ "kind": "suite", "id": "repository.git" }] },
+    { "id": "frontend", "label": "Frontend", "description": "Valida análise estática, testes e build do frontend.", "members": [{ "kind": "suite", "id": "repository.git" }, { "kind": "suite", "id": "frontend.svelte" }, { "kind": "suite", "id": "typescript.tests" }, { "kind": "suite", "id": "frontend.build" }] },
+    { "id": "rust", "label": "Rust", "description": "Valida formatação, compilação, lint e testes Rust.", "members": [{ "kind": "suite", "id": "repository.git" }, { "kind": "suite", "id": "rust.format" }, { "kind": "suite", "id": "rust.compile" }, { "kind": "suite", "id": "rust.lint" }, { "kind": "suite", "id": "rust.tests" }] },
+    { "id": "knowledge", "label": "Conhecimento", "description": "Valida fontes e ferramentas do domínio de conhecimento.", "members": [{ "kind": "suite", "id": "repository.git" }, { "kind": "suite", "id": "knowledge.editorial" }, { "kind": "suite", "id": "knowledge.domain" }, { "kind": "suite", "id": "rust.format" }, { "kind": "suite", "id": "knowledge.builder" }] },
+    { "id": "fast", "label": "Validação rápida", "description": "Executa um subconjunto rápido e representativo do workspace.", "members": [{ "kind": "suite", "id": "repository.git" }, { "kind": "suite", "id": "frontend.svelte" }, { "kind": "suite", "id": "rust.format" }, { "kind": "suite", "id": "rust.compile" }] },
+    { "id": "general", "label": "Validação geral", "description": "Executa o gate geral completo do workspace.", "members": [{ "kind": "group", "id": "repository" }, { "kind": "group", "id": "frontend" }, { "kind": "group", "id": "rust" }] }
   ]
 }

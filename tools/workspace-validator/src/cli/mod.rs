@@ -32,7 +32,8 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     Validate {
-        suite: Option<String>,
+        /// Group or suite ID; defaults to the configured default group.
+        target: Option<String>,
         #[arg(long)]
         config: Option<PathBuf>,
         #[arg(long, value_enum, default_value = "human")]
@@ -75,6 +76,11 @@ enum ConfigCommand {
 
 #[derive(Subcommand)]
 enum ExplainTarget {
+    Group {
+        group_id: String,
+        #[arg(long)]
+        config: Option<PathBuf>,
+    },
     Suite {
         suite_id: String,
         #[arg(long)]
@@ -140,9 +146,9 @@ fn execute(cli: Cli) -> Result<i32, (ValidatorError, u8)> {
             command: ConfigCommand::Validate { config },
         } => config.as_deref(),
         Command::Explain { target } => match target {
-            ExplainTarget::Suite { config, .. } | ExplainTarget::Check { config, .. } => {
-                config.as_deref()
-            }
+            ExplainTarget::Group { config, .. }
+            | ExplainTarget::Suite { config, .. }
+            | ExplainTarget::Check { config, .. } => config.as_deref(),
         },
         Command::Schema { .. } => unreachable!(),
     };
@@ -161,6 +167,10 @@ fn execute(cli: Cli) -> Result<i32, (ValidatorError, u8)> {
         }
         Command::Explain { target } => {
             match target {
+                ExplainTarget::Group { group_id, .. } => {
+                    inspection::explain_group(&validated, &group_id, &mut stdout)
+                        .map_err(|details| (ValidatorError::invalid(&validated.path, details), 3))?
+                }
                 ExplainTarget::Suite { suite_id, .. } => {
                     inspection::explain_suite(&validated, &suite_id, &mut stdout)
                         .map_err(|details| (ValidatorError::invalid(&validated.path, details), 3))?
@@ -172,8 +182,8 @@ fn execute(cli: Cli) -> Result<i32, (ValidatorError, u8)> {
             };
             Ok(0)
         }
-        Command::Validate { suite, format, .. } => {
-            let plan = planning::suite(&validated, suite.as_deref())
+        Command::Validate { target, format, .. } => {
+            let plan = planning::target(&validated, target.as_deref())
                 .map_err(|details| (ValidatorError::invalid(&validated.path, details), 3))?;
             execute_run(&validated, &plan, format)
         }

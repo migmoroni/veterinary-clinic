@@ -4,10 +4,13 @@ use super::{format_duration, format_selection, format_summary, frame_rule};
 use crate::{
     contracts::{
         config::CheckConfig,
-        report::{CheckExecutionResult, OverallResult, Status, SuiteResult, ValidationSelection},
+        report::{
+            CheckExecutionResult, GroupResult, OverallResult, Status, SuiteResult,
+            ValidationSelection,
+        },
     },
     execution::progress::{ProgressPhase, ProgressReporter},
-    planning::PlannedSuite,
+    planning::{ExecutionNodeRef, PlannedGroup, PlannedSuite},
 };
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 use std::{
@@ -15,7 +18,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-struct SuiteLine {
+struct NodeLine {
     bar: ProgressBar,
     label: String,
     /// Whether each visible branch, from the root down, is its parent's last child.
@@ -28,7 +31,7 @@ struct SuiteLine {
 /// suite can advance each visible parent while execution remains memoized.
 pub struct TerminalProgress {
     multi: MultiProgress,
-    suites: BTreeMap<String, SuiteLine>,
+    nodes: BTreeMap<String, NodeLine>,
     header: Option<ProgressBar>,
     phase: Option<ProgressBar>,
     direct: Option<ProgressBar>,
@@ -40,7 +43,7 @@ impl TerminalProgress {
     pub fn new() -> Self {
         Self {
             multi: MultiProgress::new(),
-            suites: BTreeMap::new(),
+            nodes: BTreeMap::new(),
             header: None,
             phase: None,
             direct: None,
@@ -48,8 +51,14 @@ impl TerminalProgress {
         }
     }
 
-    fn key(path: &[String]) -> String {
-        path.join("/")
+    fn key(path: &[ExecutionNodeRef]) -> String {
+        path.iter()
+            .map(|node| match node {
+                ExecutionNodeRef::Group { id } => format!("g:{id}"),
+                ExecutionNodeRef::Suite { id } => format!("s:{id}"),
+            })
+            .collect::<Vec<_>>()
+            .join("/")
     }
 
     fn spinner(&self, message: String) -> ProgressBar {
@@ -64,12 +73,12 @@ impl TerminalProgress {
     /// Derives a tree position from the parent's current progress before the
     /// child advances it. Presentation therefore follows declared suite order
     /// without leaking graph traversal concerns back into execution.
-    fn branches_for(&self, path: &[String]) -> Vec<bool> {
+    fn branches_for(&self, path: &[ExecutionNodeRef]) -> Vec<bool> {
         if path.len() <= 1 {
             return Vec::new();
         }
         let parent_key = Self::key(&path[..path.len() - 1]);
-        let Some(parent) = self.suites.get(&parent_key) else {
+        let Some(parent) = self.nodes.get(&parent_key) else {
             return vec![false; path.len() - 1];
         };
         let mut branches = parent.branches.clone();
@@ -81,11 +90,11 @@ impl TerminalProgress {
         branches
     }
 
-    fn advance_parent(&self, path: &[String]) {
+    fn advance_parent(&self, path: &[ExecutionNodeRef]) {
         if path.len() <= 1 {
             return;
         }
-        if let Some(parent) = self.suites.get(&Self::key(&path[..path.len() - 1])) {
+        if let Some(parent) = self.nodes.get(&Self::key(&path[..path.len() - 1])) {
             parent.bar.inc(1);
         }
     }
@@ -128,16 +137,76 @@ impl ProgressReporter for TerminalProgress {
         }
     }
 
-    fn suite_started(&mut self, path: &[String], suite: &PlannedSuite, total: usize) {
+    fn group_started(&mut self, path: &[ExecutionNodeRef], group: &PlannedGroup, total: usize) {
         let branches = self.branches_for(path);
         let bar = self.multi.add(ProgressBar::new(total as u64));
         bar.set_style(active_suite_style());
         bar.set_prefix(tree_prefix(&branches));
-        bar.set_message(suite.label.clone());
+        bar.set_message(format!("GROUP {}", group.label));
         bar.enable_steady_tick(Duration::from_millis(80));
-        self.suites.insert(
+        self.nodes.insert(
             Self::key(path),
-            SuiteLine {
+            NodeLine {
+                bar,
+                label: group.label.clone(),
+                branches,
+            },
+        );
+    }
+
+    fn group_reused(
+        &mut self,
+        path: &[ExecutionNodeRef],
+        group: &PlannedGroup,
+        result: &GroupResult,
+    ) {
+        let branches = self.branches_for(path);
+        let bar = self.multi.add(ProgressBar::new_spinner());
+        finish_line(
+            &bar,
+            tree_prefix(&branches),
+            summary_status(result.summary.result),
+            format!(
+                "GROUP {}  reused · {}",
+                group.label,
+                format_summary(&result.summary)
+            ),
+        );
+        self.advance_parent(path);
+    }
+
+    fn group_finished(
+        &mut self,
+        path: &[ExecutionNodeRef],
+        group: &PlannedGroup,
+        result: &GroupResult,
+    ) {
+        if let Some(line) = self.nodes.remove(&Self::key(path)) {
+            finish_line(
+                &line.bar,
+                tree_prefix(&line.branches),
+                summary_status(result.summary.result),
+                format!(
+                    "GROUP {}  {} · {}",
+                    group.label,
+                    format_summary(&result.summary),
+                    format_duration(result.check_duration_ms)
+                ),
+            );
+        }
+        self.advance_parent(path);
+    }
+
+    fn suite_started(&mut self, path: &[ExecutionNodeRef], suite: &PlannedSuite, total: usize) {
+        let branches = self.branches_for(path);
+        let bar = self.multi.add(ProgressBar::new(total as u64));
+        bar.set_style(active_suite_style());
+        bar.set_prefix(tree_prefix(&branches));
+        bar.set_message(format!("SUITE {}", suite.label));
+        bar.enable_steady_tick(Duration::from_millis(80));
+        self.nodes.insert(
+            Self::key(path),
+            NodeLine {
                 bar,
                 label: suite.label.clone(),
                 branches,
@@ -145,15 +214,24 @@ impl ProgressReporter for TerminalProgress {
         );
     }
 
-    fn suite_reused(&mut self, path: &[String], suite: &PlannedSuite, result: &SuiteResult) {
+    fn suite_reused(
+        &mut self,
+        path: &[ExecutionNodeRef],
+        suite: &PlannedSuite,
+        result: &SuiteResult,
+    ) {
         let branches = self.branches_for(path);
-        let summary = result.summary();
+        let summary = &result.summary;
         let bar = self.multi.add(ProgressBar::new_spinner());
         finish_line(
             &bar,
             tree_prefix(&branches),
             summary_status(summary.result),
-            format!("{}  reused · {}", suite.label, format_summary(summary)),
+            format!(
+                "SUITE {}  reused · {}",
+                suite.label,
+                format_summary(summary)
+            ),
         );
         // Reused suites do not create another bar, but they still complete one
         // unit of work in the parent path that referenced them.
@@ -162,12 +240,12 @@ impl ProgressReporter for TerminalProgress {
 
     fn check_started(
         &mut self,
-        path: &[String],
+        path: &[ExecutionNodeRef],
         _position: usize,
         _total: usize,
         check: &CheckConfig,
     ) {
-        if let Some(line) = self.suites.get(&Self::key(path)) {
+        if let Some(line) = self.nodes.get(&Self::key(path)) {
             line.bar
                 .set_message(active_check_message(&line.label, &check.label));
         }
@@ -175,29 +253,31 @@ impl ProgressReporter for TerminalProgress {
 
     fn check_finished(
         &mut self,
-        path: &[String],
+        path: &[ExecutionNodeRef],
         _position: usize,
         _total: usize,
         _result: &CheckExecutionResult,
     ) {
-        if let Some(line) = self.suites.get(&Self::key(path)) {
+        if let Some(line) = self.nodes.get(&Self::key(path)) {
             line.bar.inc(1);
         }
     }
 
-    fn suite_finished(&mut self, path: &[String], suite: &PlannedSuite, result: &SuiteResult) {
-        if let Some(line) = self.suites.remove(&Self::key(path)) {
-            let summary = result.summary();
-            let duration = match result {
-                SuiteResult::Leaf(value) => value.check_duration_ms,
-                SuiteResult::Composite(value) => value.check_duration_ms,
-            };
+    fn suite_finished(
+        &mut self,
+        path: &[ExecutionNodeRef],
+        suite: &PlannedSuite,
+        result: &SuiteResult,
+    ) {
+        if let Some(line) = self.nodes.remove(&Self::key(path)) {
+            let summary = &result.summary;
+            let duration = result.check_duration_ms;
             finish_line(
                 &line.bar,
                 tree_prefix(&line.branches),
                 summary_status(summary.result),
                 format!(
-                    "{}  {} · {}",
+                    "SUITE {}  {} · {}",
                     suite.label,
                     format_summary(summary),
                     format_duration(duration)
@@ -236,7 +316,7 @@ impl ProgressReporter for TerminalProgress {
         if let Some(bar) = self.direct.take() {
             bar.finish_and_clear();
         }
-        for (_, line) in std::mem::take(&mut self.suites) {
+        for (_, line) in std::mem::take(&mut self.nodes) {
             line.bar.finish_and_clear();
         }
         self.header = None;

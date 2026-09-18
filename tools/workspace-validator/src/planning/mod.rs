@@ -1,193 +1,249 @@
-//! Immutable planning for suite and direct-check selections.
+//! Immutable planning for group, suite, and direct-check selections.
 
 use crate::{
     config::ValidatedConfig,
-    contracts::{config::SuiteConfig, report::ValidationSelection},
+    contracts::{config::GroupMemberRef, report::ValidationSelection},
     dag::dependency_order,
 };
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::{
+    collections::{BTreeMap, BTreeSet, VecDeque},
+    path::PathBuf,
+};
 
 /// Stable identity for a direct or suite-contextual check execution.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[allow(missing_docs)]
 pub enum CheckExecutionKey {
-    /// A check executed in the working-directory context of a leaf suite.
-    Suite {
-        /// Leaf suite that owns this execution.
-        suite_id: String,
-        /// Reusable check definition being executed.
-        check_id: String,
-    },
-    /// A check executed directly from the workspace root.
-    Direct {
-        /// Reusable check definition being executed.
-        check_id: String,
-    },
+    Suite { suite_id: String, check_id: String },
+    Direct { check_id: String },
 }
 
-/// Immediate work owned by a planned suite.
-#[derive(Clone, Debug)]
-pub enum PlannedSuiteKind {
-    /// Executable suite with checks and a resolved working directory.
-    Leaf {
-        /// Check IDs in declared execution order.
-        check_ids: Vec<String>,
-        /// Canonical directory supplied to subprocesses.
-        working_directory: std::path::PathBuf,
-        /// Portable workspace-relative directory supplied to reports.
-        relative_working_directory: String,
-    },
-    /// Grouping suite whose immediate work consists of child suites.
-    Composite {
-        /// Child suite IDs in declared traversal order.
-        suite_ids: Vec<String>,
-    },
+/// Typed node carried by active execution paths.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(missing_docs)]
+pub enum ExecutionNodeRef {
+    Group { id: String },
+    Suite { id: String },
 }
 
-/// Suite metadata and graph level prepared for execution and presentation.
+impl ExecutionNodeRef {
+    /// Returns the referenced group or suite ID.
+    pub fn id(&self) -> &str {
+        match self {
+            Self::Group { id } | Self::Suite { id } => id,
+        }
+    }
+}
+
+/// Group metadata and ordered members prepared for execution.
 #[derive(Clone, Debug)]
-pub struct PlannedSuite {
-    /// Stable suite ID.
+#[allow(missing_docs)]
+pub struct PlannedGroup {
     pub id: String,
-    /// Human-readable label copied from the validated contract.
     pub label: String,
-    /// Explanation of the suite's validation scope.
     pub description: String,
-    /// Immediate work owned by the suite.
-    pub kind: PlannedSuiteKind,
-    /// Height above leaf level, where leaves are level zero.
+    pub members: Vec<GroupMemberRef>,
     pub level: usize,
+}
+
+/// Executable suite metadata with a resolved working directory.
+#[derive(Clone, Debug)]
+#[allow(missing_docs)]
+pub struct PlannedSuite {
+    pub id: String,
+    pub label: String,
+    pub description: String,
+    pub check_ids: Vec<String>,
+    pub working_directory: PathBuf,
+    pub relative_working_directory: String,
 }
 
 /// One contextual check invocation in a validation plan.
 #[derive(Clone, Debug)]
+#[allow(missing_docs)]
 pub struct PlannedCheckExecution {
-    /// Context-sensitive identity used for memoization and result lookup.
     pub key: CheckExecutionKey,
-    /// Reusable check definition ID.
     pub check_id: String,
-    /// Owning leaf suite, or `None` for a direct check.
     pub suite_id: Option<String>,
 }
 
-/// Immutable closure of suites and checks selected for one validation run.
+/// Immutable closure selected for one validation run.
 #[derive(Clone, Debug)]
+#[allow(missing_docs)]
 pub struct ValidationPlan {
-    /// User selection represented by this plan.
     pub selection: ValidationSelection,
-    /// Reachable suites in stable first-visit order.
+    pub groups: Vec<PlannedGroup>,
     pub suites: Vec<PlannedSuite>,
-    /// Every contextual check execution reachable from the selection.
     pub check_executions: Vec<PlannedCheckExecution>,
-    /// Stable execution ordering of contextual check keys.
     pub check_order: Vec<CheckExecutionKey>,
-    /// Check keys contributing to each suite's aggregate result.
     pub descendant_check_executions: BTreeMap<String, Vec<CheckExecutionKey>>,
+    pub suite_check_executions: BTreeMap<String, Vec<CheckExecutionKey>>,
 }
 
-/// Plans the default or explicitly requested suite and its reachable DAG.
-pub fn suite(
+/// Plans the default group or an explicitly requested group or suite.
+pub fn target(
     validated: &ValidatedConfig,
     requested: Option<&str>,
 ) -> Result<ValidationPlan, String> {
-    let root = requested.unwrap_or(&validated.config.default_suite);
-    if !validated.suites.contains_key(root) {
-        return Err(format!("suite {root} does not exist"));
+    let id = requested.unwrap_or(&validated.config.default_group);
+    if validated.groups.contains_key(id) {
+        group(validated, id)
+    } else if validated.suites.contains_key(id) {
+        suite(validated, id)
+    } else {
+        Err(format!("group or suite {id} does not exist"))
     }
-    let levels = suite_levels(validated)?;
-    // First-visit ordering preserves declaration order while collapsing shared
-    // suite references into one planned and memoized execution.
-    let mut first_order = Vec::new();
-    let mut seen = BTreeSet::new();
-    let mut stack = vec![root.to_string()];
-    while let Some(id) = stack.pop() {
-        if !seen.insert(id.clone()) {
-            continue;
-        }
-        first_order.push(id.clone());
-        for child in validated.suites[&id].suites().iter().rev() {
-            stack.push(child.clone());
+}
+
+/// Plans an explicitly selected group and its reachable members.
+pub fn group(validated: &ValidatedConfig, root: &str) -> Result<ValidationPlan, String> {
+    if !validated.groups.contains_key(root) {
+        return Err(format!("group {root} does not exist"));
+    }
+    let levels = group_levels(validated)?;
+    let mut group_order = Vec::new();
+    let mut suite_order = Vec::new();
+    let mut seen_groups = BTreeSet::new();
+    let mut seen_suites = BTreeSet::new();
+    let mut stack = vec![GroupMemberRef::Group { id: root.into() }];
+    while let Some(member) = stack.pop() {
+        match member {
+            GroupMemberRef::Group { id } => {
+                if !seen_groups.insert(id.clone()) {
+                    continue;
+                }
+                group_order.push(id.clone());
+                for child in validated.groups[&id].members.iter().rev() {
+                    stack.push(child.clone());
+                }
+            }
+            GroupMemberRef::Suite { id } => {
+                if seen_suites.insert(id.clone()) {
+                    suite_order.push(id);
+                }
+            }
         }
     }
-    let suites = first_order
+    build_plan(
+        validated,
+        ValidationSelection::Group { id: root.into() },
+        group_order,
+        suite_order,
+        &levels,
+    )
+}
+
+/// Plans an explicitly selected executable suite without creating a group.
+pub fn suite(validated: &ValidatedConfig, id: &str) -> Result<ValidationPlan, String> {
+    if !validated.suites.contains_key(id) {
+        return Err(format!("suite {id} does not exist"));
+    }
+    build_plan(
+        validated,
+        ValidationSelection::Suite { id: id.into() },
+        Vec::new(),
+        vec![id.into()],
+        &BTreeMap::new(),
+    )
+}
+
+fn build_plan(
+    validated: &ValidatedConfig,
+    selection: ValidationSelection,
+    group_order: Vec<String>,
+    suite_order: Vec<String>,
+    levels: &BTreeMap<String, usize>,
+) -> Result<ValidationPlan, String> {
+    let groups = group_order
+        .iter()
+        .map(|id| {
+            let definition = &validated.groups[id];
+            PlannedGroup {
+                id: id.clone(),
+                label: definition.label.clone(),
+                description: definition.description.clone(),
+                members: definition.members.clone(),
+                level: levels[id],
+            }
+        })
+        .collect();
+    let suites = suite_order
         .iter()
         .map(|id| {
             let definition = &validated.suites[id];
+            let directory = &validated.suite_directories[id];
             PlannedSuite {
                 id: id.clone(),
-                label: definition.label().into(),
-                description: definition.description().into(),
-                kind: match definition {
-                    SuiteConfig::Leaf(leaf) => {
-                        let directory = &validated.leaf_directories[id];
-                        PlannedSuiteKind::Leaf {
-                            check_ids: leaf.checks.clone(),
-                            working_directory: directory.absolute.clone(),
-                            relative_working_directory: directory.relative.clone(),
-                        }
-                    }
-                    SuiteConfig::Composite(composite) => PlannedSuiteKind::Composite {
-                        suite_ids: composite.suites.clone(),
-                    },
-                },
-                level: levels[id],
+                label: definition.label.clone(),
+                description: definition.description.clone(),
+                check_ids: definition.checks.clone(),
+                working_directory: directory.absolute.clone(),
+                relative_working_directory: directory.relative.clone(),
             }
         })
         .collect::<Vec<_>>();
     let mut check_executions = Vec::new();
     let mut check_order = Vec::new();
-    for planned in &suites {
-        if let PlannedSuiteKind::Leaf { check_ids, .. } = &planned.kind {
-            for check_id in check_ids {
-                let key = CheckExecutionKey::Suite {
-                    suite_id: planned.id.clone(),
-                    check_id: check_id.clone(),
-                };
-                check_order.push(key.clone());
-                check_executions.push(PlannedCheckExecution {
-                    key,
-                    check_id: check_id.clone(),
-                    suite_id: Some(planned.id.clone()),
-                });
-            }
+    let mut suite_check_executions = BTreeMap::new();
+    for suite in &suites {
+        let keys = suite
+            .check_ids
+            .iter()
+            .map(|check_id| CheckExecutionKey::Suite {
+                suite_id: suite.id.clone(),
+                check_id: check_id.clone(),
+            })
+            .collect::<Vec<_>>();
+        for (check_id, key) in suite.check_ids.iter().zip(keys.iter().cloned()) {
+            check_order.push(key.clone());
+            check_executions.push(PlannedCheckExecution {
+                key,
+                check_id: check_id.clone(),
+                suite_id: Some(suite.id.clone()),
+            });
         }
+        suite_check_executions.insert(suite.id.clone(), keys);
     }
-    // Aggregation closures are materialized once during planning so execution
-    // never needs to rediscover the graph or double-count shared descendants.
-    let mut descendants = BTreeMap::new();
-    for suite_id in &first_order {
+
+    let mut descendant_check_executions = BTreeMap::new();
+    for group_id in &group_order {
         let mut keys = Vec::new();
-        let mut key_seen = BTreeSet::new();
-        let mut suite_seen = BTreeSet::new();
-        let mut pending = vec![suite_id.clone()];
-        while let Some(id) = pending.pop() {
-            if !suite_seen.insert(id.clone()) {
-                continue;
-            }
-            let definition = &validated.suites[&id];
-            if definition.is_leaf() {
-                for check_id in definition.checks() {
-                    let key = CheckExecutionKey::Suite {
-                        suite_id: id.clone(),
-                        check_id: check_id.clone(),
-                    };
-                    if key_seen.insert(key.clone()) {
-                        keys.push(key);
+        let mut seen_keys = BTreeSet::new();
+        let mut seen_groups = BTreeSet::new();
+        let mut seen_suites = BTreeSet::new();
+        let mut pending = vec![GroupMemberRef::Group {
+            id: group_id.clone(),
+        }];
+        while let Some(member) = pending.pop() {
+            match member {
+                GroupMemberRef::Group { id } => {
+                    if seen_groups.insert(id.clone()) {
+                        for child in validated.groups[&id].members.iter().rev() {
+                            pending.push(child.clone());
+                        }
                     }
                 }
-            } else {
-                for child in definition.suites().iter().rev() {
-                    pending.push(child.clone());
+                GroupMemberRef::Suite { id } => {
+                    if seen_suites.insert(id.clone()) {
+                        for key in &suite_check_executions[&id] {
+                            if seen_keys.insert(key.clone()) {
+                                keys.push(key.clone());
+                            }
+                        }
+                    }
                 }
             }
         }
-        descendants.insert(suite_id.clone(), keys);
+        descendant_check_executions.insert(group_id.clone(), keys);
     }
     Ok(ValidationPlan {
-        selection: ValidationSelection::Suite { id: root.into() },
+        selection,
+        groups,
         suites,
         check_executions,
         check_order,
-        descendant_check_executions: descendants,
+        descendant_check_executions,
+        suite_check_executions,
     })
 }
 
@@ -202,12 +258,12 @@ pub fn check(validated: &ValidatedConfig, id: &str) -> Result<ValidationPlan, St
         .map(|(id, check)| (id.clone(), check.depends_on.clone()))
         .collect();
     let order = dependency_order(id, &graph);
-    let check_order: Vec<_> = order
+    let check_order = order
         .iter()
         .map(|check_id| CheckExecutionKey::Direct {
             check_id: check_id.clone(),
         })
-        .collect();
+        .collect::<Vec<_>>();
     let check_executions = order
         .into_iter()
         .zip(check_order.iter().cloned())
@@ -219,45 +275,49 @@ pub fn check(validated: &ValidatedConfig, id: &str) -> Result<ValidationPlan, St
         .collect();
     Ok(ValidationPlan {
         selection: ValidationSelection::Check { id: id.into() },
-        suites: vec![],
+        groups: Vec::new(),
+        suites: Vec::new(),
         check_executions,
         check_order,
         descendant_check_executions: BTreeMap::new(),
+        suite_check_executions: BTreeMap::new(),
     })
 }
 
-/// Derives each suite level iteratively from its descendants.
-pub fn suite_levels(validated: &ValidatedConfig) -> Result<BTreeMap<String, usize>, String> {
-    // Levels are derived bottom-up from leaves. This avoids recursive depth and
-    // gives a shared child one stable level regardless of how it is reached.
+/// Derives group levels from typed members without recursive traversal.
+pub fn group_levels(validated: &ValidatedConfig) -> Result<BTreeMap<String, usize>, String> {
     let mut parents: BTreeMap<String, Vec<String>> = validated
-        .suites
+        .groups
         .keys()
-        .map(|id| (id.clone(), vec![]))
+        .map(|id| (id.clone(), Vec::new()))
         .collect();
     let mut remaining = BTreeMap::new();
-    let mut max_child = BTreeMap::new();
+    let mut max_member_level = BTreeMap::new();
     let mut queue = VecDeque::new();
-    for (id, suite) in &validated.suites {
-        remaining.insert(id.clone(), suite.suites().len());
-        max_child.insert(id.clone(), 0usize);
-        if suite.is_leaf() {
+    for (id, group) in &validated.groups {
+        let child_groups = group
+            .members
+            .iter()
+            .filter_map(|member| match member {
+                GroupMemberRef::Group { id } => Some(id),
+                GroupMemberRef::Suite { .. } => None,
+            })
+            .collect::<Vec<_>>();
+        remaining.insert(id.clone(), child_groups.len());
+        max_member_level.insert(id.clone(), 0usize);
+        if child_groups.is_empty() {
             queue.push_back(id.clone());
         }
-        for child in suite.suites() {
+        for child in child_groups {
             parents.get_mut(child).unwrap().push(id.clone());
         }
     }
     let mut result = BTreeMap::new();
     while let Some(id) = queue.pop_front() {
-        let level = if validated.suites[&id].is_leaf() {
-            0
-        } else {
-            max_child[&id] + 1
-        };
+        let level = max_member_level[&id] + 1;
         result.insert(id.clone(), level);
         for parent in &parents[&id] {
-            let current = max_child.get_mut(parent).unwrap();
+            let current = max_member_level.get_mut(parent).unwrap();
             *current = (*current).max(level);
             let count = remaining.get_mut(parent).unwrap();
             *count -= 1;
@@ -266,8 +326,8 @@ pub fn suite_levels(validated: &ValidatedConfig) -> Result<BTreeMap<String, usiz
             }
         }
     }
-    if result.len() != validated.suites.len() {
-        return Err("suite levels could not be derived".into());
+    if result.len() != validated.groups.len() {
+        return Err("group levels could not be derived".into());
     }
     Ok(result)
 }

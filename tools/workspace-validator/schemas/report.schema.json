@@ -14,6 +14,12 @@
       "format": "uint64",
       "minimum": 0
     },
+    "groups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/GroupResult"
+      }
+    },
     "repository": {
       "anyOf": [
         {
@@ -27,8 +33,8 @@
     "schemaVersion": {
       "type": "integer",
       "format": "uint32",
-      "maximum": 3,
-      "minimum": 3
+      "maximum": 4,
+      "minimum": 4
     },
     "selection": {
       "$ref": "#/$defs/ValidationSelection"
@@ -64,6 +70,7 @@
     "startedAtUnixMs",
     "durationMs",
     "tools",
+    "groups",
     "suites",
     "checks",
     "summary"
@@ -180,13 +187,47 @@
         "stderr"
       ]
     },
-    "CompositeKind": {
-      "type": "string",
-      "enum": [
-        "composite"
+    "GroupMemberRef": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+            },
+            "kind": {
+              "type": "string",
+              "const": "group"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+            },
+            "kind": {
+              "type": "string",
+              "const": "suite"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id"
+          ]
+        }
       ]
     },
-    "CompositeSuiteResult": {
+    "GroupResult": {
       "type": "object",
       "properties": {
         "checkDurationMs": {
@@ -200,9 +241,6 @@
         "id": {
           "type": "string"
         },
-        "kind": {
-          "$ref": "#/$defs/CompositeKind"
-        },
         "label": {
           "type": "string"
         },
@@ -211,10 +249,10 @@
           "format": "uint",
           "minimum": 0
         },
-        "suiteIds": {
+        "members": {
           "type": "array",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/GroupMemberRef"
           }
         },
         "summary": {
@@ -226,68 +264,10 @@
         "id",
         "label",
         "description",
-        "kind",
         "level",
         "checkDurationMs",
         "summary",
-        "suiteIds"
-      ]
-    },
-    "LeafKind": {
-      "type": "string",
-      "enum": [
-        "leaf"
-      ]
-    },
-    "LeafSuiteResult": {
-      "type": "object",
-      "properties": {
-        "checkDurationMs": {
-          "type": "integer",
-          "format": "uint64",
-          "minimum": 0
-        },
-        "checkIds": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "description": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "kind": {
-          "$ref": "#/$defs/LeafKind"
-        },
-        "label": {
-          "type": "string"
-        },
-        "level": {
-          "type": "integer",
-          "format": "uint",
-          "minimum": 0
-        },
-        "summary": {
-          "$ref": "#/$defs/Summary"
-        },
-        "workingDirectory": {
-          "type": "string"
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "id",
-        "label",
-        "description",
-        "kind",
-        "level",
-        "workingDirectory",
-        "checkDurationMs",
-        "summary",
-        "checkIds"
+        "members"
       ]
     },
     "OverallResult": {
@@ -405,13 +385,44 @@
       ]
     },
     "SuiteResult": {
-      "oneOf": [
-        {
-          "$ref": "#/$defs/LeafSuiteResult"
+      "type": "object",
+      "properties": {
+        "checkDurationMs": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
         },
-        {
-          "$ref": "#/$defs/CompositeSuiteResult"
+        "checkIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "summary": {
+          "$ref": "#/$defs/Summary"
+        },
+        "workingDirectory": {
+          "type": "string"
         }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "description",
+        "workingDirectory",
+        "checkDurationMs",
+        "summary",
+        "checkIds"
       ]
     },
     "Summary": {
@@ -489,6 +500,22 @@
     },
     "ValidationSelection": {
       "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "group"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ]
+        },
         {
           "type": "object",
           "properties": {

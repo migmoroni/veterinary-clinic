@@ -3,13 +3,14 @@
 pub mod progress;
 
 mod checks;
+mod groups;
 mod prerequisites;
 mod suites;
 
 use crate::{
     config::ValidatedConfig,
     contracts::report::*,
-    planning::{CheckExecutionKey, ValidationPlan},
+    planning::{CheckExecutionKey, ExecutionNodeRef, ValidationPlan},
     repository,
 };
 use progress::{ProgressPhase, ProgressReporter, SilentProgress};
@@ -35,6 +36,7 @@ pub struct RunOutcome {
 struct RunCollections {
     check_results: BTreeMap<CheckExecutionKey, CheckExecutionResult>,
     ordered_results: Vec<CheckExecutionResult>,
+    group_results: BTreeMap<String, GroupResult>,
     suite_results: BTreeMap<String, SuiteResult>,
 }
 
@@ -113,6 +115,7 @@ pub fn run_with_progress(
     let mut collections = RunCollections {
         check_results: BTreeMap::new(),
         ordered_results: Vec::new(),
+        group_results: BTreeMap::new(),
         suite_results: BTreeMap::new(),
     };
     match &plan.selection {
@@ -125,12 +128,24 @@ pub fn run_with_progress(
             &mut collections.check_results,
             &mut collections.ordered_results,
         ),
-        ValidationSelection::Suite { id } => suites::run(
+        ValidationSelection::Group { id } => groups::run(
             validated,
             plan,
             id,
             &tool_status,
             &cancelled,
+            progress,
+            &mut collections,
+        ),
+        ValidationSelection::Suite { id } => suites::run(
+            suites::SuiteRunContext {
+                validated,
+                plan,
+                tools: &tool_status,
+                cancelled: &cancelled,
+            },
+            id,
+            &[ExecutionNodeRef::Suite { id: id.clone() }],
             progress,
             &mut collections,
         ),
@@ -245,6 +260,11 @@ pub fn run_with_progress(
         statuses.push(repository.integrity.status);
     }
     let summary = Summary::from_statuses(statuses);
+    let groups = plan
+        .groups
+        .iter()
+        .filter_map(|group| collections.group_results.get(&group.id).cloned())
+        .collect();
     let suites = plan
         .suites
         .iter()
@@ -257,6 +277,7 @@ pub fn run_with_progress(
         started_at_unix_ms,
         duration_ms: started.elapsed().as_millis() as u64,
         tools,
+        groups,
         suites,
         checks: collections.ordered_results,
         repository: repository_report,

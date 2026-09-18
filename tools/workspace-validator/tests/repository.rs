@@ -6,7 +6,7 @@ use std::{
     sync::{atomic::AtomicBool, Arc},
 };
 use tempfile::TempDir;
-use workspace_validator::{config, contracts::report::Status, execution, planning};
+use workspace_validator::{config, contracts::report::Status, execution, planning, reporting};
 
 #[test]
 fn repository_integrity_is_typed_and_counted_once_outside_checks() {
@@ -30,11 +30,12 @@ fn repository_integrity_is_typed_and_counted_once_outside_checks() {
         temp.path(),
     )
     .unwrap();
-    let plan = planning::suite(&validated, None).unwrap();
+    let plan = planning::target(&validated, None).unwrap();
     let outcome = execution::run(&validated, &plan, Arc::new(AtomicBool::new(false)));
-    let repo = outcome.report.repository.unwrap();
+    let repo = outcome.report.repository.as_ref().unwrap();
     assert_eq!(repo.integrity.status, Status::Fail);
-    assert_eq!(repo.introduced.unwrap(), vec!["introduced"]);
+    assert_eq!(repo.introduced.as_ref().unwrap(), &vec!["introduced"]);
+    assert!(reporting::human(&outcome.report).contains("GATE"));
     assert!(outcome
         .report
         .checks
@@ -60,9 +61,9 @@ fn unavailable_repository_tool_still_produces_blocked_report() {
         temp.path(),
     )
     .unwrap();
-    let plan = planning::suite(&validated, None).unwrap();
+    let plan = planning::target(&validated, None).unwrap();
     let outcome = execution::run(&validated, &plan, Arc::new(AtomicBool::new(false)));
-    let repo = outcome.report.repository.unwrap();
+    let repo = outcome.report.repository.as_ref().unwrap();
     assert_eq!(repo.integrity.status, Status::Blocked);
     assert!(repo.before.is_none());
     assert!(repo.integrity.reason.is_some());

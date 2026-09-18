@@ -4,7 +4,7 @@ mod directories;
 mod loader;
 mod validation;
 
-pub use directories::ResolvedLeafDirectory;
+pub use directories::ResolvedSuiteDirectory;
 pub use validation::ValidatedConfig;
 
 use crate::error::ValidatorError;

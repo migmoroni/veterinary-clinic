@@ -2,7 +2,7 @@
 
 use crate::{
     config::{
-        directories::{resolve_leaf_directories, validate_relative_path},
+        directories::{resolve_suite_directories, validate_relative_path},
         loader::ParsedConfig,
     },
     contracts::config::*,
@@ -15,29 +15,20 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use super::ResolvedLeafDirectory;
+use super::ResolvedSuiteDirectory;
 
 /// Fully validated configuration and indexes prepared for planning.
-///
-/// Construction is available only through [`crate::config::load`], which
-/// guarantees that references, dependency graphs, and leaf directories have
-/// already passed validation before any subprocess can start.
 #[derive(Debug)]
+#[allow(missing_docs)]
 pub struct ValidatedConfig {
-    /// Original versioned configuration document.
     pub config: Config,
-    /// Canonical path of the loaded configuration file.
     pub path: PathBuf,
-    /// Canonical root used for path containment and process execution.
     pub workspace_root: PathBuf,
-    /// Tool declarations indexed by validated unique ID.
     pub tools: BTreeMap<String, ToolConfig>,
-    /// Check declarations indexed by validated unique ID.
     pub checks: BTreeMap<String, CheckConfig>,
-    /// Suite declarations indexed by validated unique ID.
     pub suites: BTreeMap<String, SuiteConfig>,
-    /// Canonical execution directory for every leaf suite.
-    pub leaf_directories: BTreeMap<String, ResolvedLeafDirectory>,
+    pub groups: BTreeMap<String, GroupConfig>,
+    pub suite_directories: BTreeMap<String, ResolvedSuiteDirectory>,
 }
 
 /// Validates all semantic contracts and creates indexed runtime state.
@@ -57,38 +48,45 @@ pub(super) fn validate(parsed: ParsedConfig) -> Result<ValidatedConfig, Validato
     let workspace_root = config_dir
         .join(&config.workspace_root)
         .canonicalize()
-        .map_err(|e| invalid(vec![format!("invalid workspaceRoot: {e}")]))?;
+        .map_err(|error| invalid(vec![format!("invalid workspaceRoot: {error}")]))?;
     if !workspace_root.is_dir() {
         return Err(invalid(vec!["workspaceRoot is not a directory".into()]));
     }
-    let tools = collect_unique(config.tools.clone(), |v| &v.id, "tool", &path)?;
-    let checks = collect_unique(config.checks.clone(), |v| &v.id, "check", &path)?;
-    let suites = collect_unique(config.suites.clone(), |v| v.id(), "suite", &path)?;
-    // Independent semantic errors are accumulated so one read-only health
-    // check can report the complete configuration repair set.
+
+    let tools = collect_unique(config.tools.clone(), |value| &value.id, "tool", &path)?;
+    let checks = collect_unique(config.checks.clone(), |value| &value.id, "check", &path)?;
+    let suites = collect_unique(config.suites.clone(), |value| &value.id, "suite", &path)?;
+    let groups = collect_unique(config.groups.clone(), |value| &value.id, "group", &path)?;
     let mut errors = Vec::new();
+
     if !(4096..=16_777_216).contains(&config.output_limit_bytes) {
         errors.push("outputLimitBytes must be between 4096 and 16777216".into());
     }
-    if !suites.contains_key(&config.default_suite) {
+    if !groups.contains_key(&config.default_group) {
         errors.push(format!(
-            "default suite {} does not exist",
-            config.default_suite
+            "default group {} does not exist",
+            config.default_group
         ));
     }
+    for id in suites.keys() {
+        if groups.contains_key(id) {
+            errors.push(format!("group and suite IDs collide at {id}"));
+        }
+    }
+
     for tool in tools.values() {
         valid_id(&tool.id, &mut errors);
         if tool.program.is_empty()
             || has_nul(&tool.program)
-            || tool.version_args.iter().any(|v| has_nul(v))
+            || tool.version_args.iter().any(|value| has_nul(value))
         {
             errors.push(format!(
                 "tool {} has an empty program or NUL argument",
                 tool.id
             ));
         }
-        if let Some(req) = &tool.version_requirement {
-            if let Err(error) = VersionReq::parse(req) {
+        if let Some(requirement) = &tool.version_requirement {
+            if let Err(error) = VersionReq::parse(requirement) {
                 errors.push(format!(
                     "tool {} has invalid version requirement: {error}",
                     tool.id
@@ -96,18 +94,20 @@ pub(super) fn validate(parsed: ParsedConfig) -> Result<ValidatedConfig, Validato
             }
         }
     }
+
     for check in checks.values() {
         valid_id(&check.id, &mut errors);
         if check.id == "repository.integrity" {
             errors.push("repository.integrity is reserved".into());
         }
-        if check.label.trim().is_empty() || check.description.trim().is_empty() {
-            errors.push(format!(
-                "check {} must have non-blank label and description",
-                check.id
-            ));
-        }
-        if check.args.iter().any(|v| has_nul(v)) {
+        validate_text(
+            "check",
+            &check.id,
+            &check.label,
+            &check.description,
+            &mut errors,
+        );
+        if check.args.iter().any(|value| has_nul(value)) {
             errors.push(format!("check {} has a NUL argument", check.id));
         }
         if !(1..=86_400).contains(&check.timeout_seconds) {
@@ -133,86 +133,103 @@ pub(super) fn validate(parsed: ParsedConfig) -> Result<ValidatedConfig, Validato
             ));
         }
     }
+
     for suite in suites.values() {
-        valid_id(suite.id(), &mut errors);
-        if suite.label().trim().is_empty() || suite.description().trim().is_empty() {
+        valid_id(&suite.id, &mut errors);
+        validate_text(
+            "suite",
+            &suite.id,
+            &suite.label,
+            &suite.description,
+            &mut errors,
+        );
+        if suite.checks.is_empty() {
             errors.push(format!(
-                "suite {} must have non-blank label and description",
-                suite.id()
-            ));
-        }
-        let members = if suite.is_leaf() {
-            suite.checks()
-        } else {
-            suite.suites()
-        };
-        if members.is_empty() {
-            errors.push(format!(
-                "suite {} must contain at least one member",
-                suite.id()
+                "suite {} must contain at least one check",
+                suite.id
             ));
         }
         let mut seen = BTreeSet::new();
-        for member in members {
-            if !seen.insert(member) {
-                errors.push(format!(
-                    "suite {} repeats child {member} in its immediate array",
-                    suite.id()
-                ));
+        for check_id in &suite.checks {
+            if !seen.insert(check_id) {
+                errors.push(format!("suite {} repeats check {check_id}", suite.id));
             }
         }
-        if suite.is_leaf() {
-            let positions: BTreeMap<_, _> = suite
-                .checks()
-                .iter()
-                .enumerate()
-                .map(|(i, id)| (id, i))
-                .collect();
-            for (id, index) in &positions {
-                match checks.get(*id) {
-                    None => errors.push(format!(
-                        "suite {} references missing check {id}",
-                        suite.id()
-                    )),
-                    Some(check) => {
-                        for dependency in &check.depends_on {
-                            if positions
-                                .get(dependency)
-                                .is_none_or(|dep_index| dep_index >= index)
-                            {
-                                errors.push(format!(
-                                    "suite {} does not include dependency {dependency} before {id}",
-                                    suite.id()
-                                ));
-                            }
+        let positions: BTreeMap<_, _> = suite
+            .checks
+            .iter()
+            .enumerate()
+            .map(|(index, id)| (id, index))
+            .collect();
+        for (check_id, index) in &positions {
+            match checks.get(*check_id) {
+                None => errors.push(format!(
+                    "suite {} references missing check {check_id}",
+                    suite.id
+                )),
+                Some(check) => {
+                    for dependency in &check.depends_on {
+                        if positions
+                            .get(dependency)
+                            .is_none_or(|dependency_index| dependency_index >= index)
+                        {
+                            errors.push(format!(
+                                "suite {} does not include dependency {dependency} before {check_id}",
+                                suite.id
+                            ));
                         }
                     }
                 }
             }
-        } else {
-            for child in suite.suites() {
-                if !suites.contains_key(child) {
-                    errors.push(format!(
-                        "suite {} references missing suite {child}",
-                        suite.id()
-                    ));
-                }
-            }
         }
-        if let SuiteConfig::Leaf(leaf) = suite {
-            if let Some(directory) = &leaf.working_directory {
-                if let Err(error) = validate_relative_path(directory) {
-                    errors.push(format!("suite {}: {error}", suite.id()));
-                }
+        if let Some(directory) = &suite.working_directory {
+            if let Err(error) = validate_relative_path(directory) {
+                errors.push(format!("suite {}: {error}", suite.id));
             }
         }
     }
-    // Graph validation remains separate from local reference checks because it
-    // must reason about complete dependency paths and cycles.
+
+    for group in groups.values() {
+        valid_id(&group.id, &mut errors);
+        validate_text(
+            "group",
+            &group.id,
+            &group.label,
+            &group.description,
+            &mut errors,
+        );
+        if group.members.is_empty() {
+            errors.push(format!(
+                "group {} must contain at least one member",
+                group.id
+            ));
+        }
+        let mut seen = BTreeSet::new();
+        for member in &group.members {
+            if !seen.insert(member.clone()) {
+                errors.push(format!(
+                    "group {} repeats {} member {}",
+                    group.id,
+                    member_kind(member),
+                    member.id()
+                ));
+            }
+            match member {
+                GroupMemberRef::Group { id } if !groups.contains_key(id) => {
+                    errors.push(format!("group {} references missing group {id}", group.id))
+                }
+                GroupMemberRef::Suite { id } if !suites.contains_key(id) => {
+                    errors.push(format!("group {} references missing suite {id}", group.id))
+                }
+                _ => {}
+            }
+        }
+    }
+
     let tool_ids = tools.keys().cloned().collect();
     let tool_graph = tools
         .iter()
-        .map(|(id, v)| (id.clone(), v.requires_tools.clone()))
+        .map(|(id, value)| (id.clone(), value.requires_tools.clone()))
         .collect();
     if let Err(error) = validate_graph(&tool_ids, &tool_graph, "tool") {
         errors.push(error);
@@ -220,22 +237,36 @@ pub(super) fn validate(parsed: ParsedConfig) -> Result<ValidatedConfig, Validato
     let check_ids = checks.keys().cloned().collect();
     let check_graph = checks
         .iter()
-        .map(|(id, v)| (id.clone(), v.depends_on.clone()))
+        .map(|(id, value)| (id.clone(), value.depends_on.clone()))
         .collect();
     if let Err(error) = validate_graph(&check_ids, &check_graph, "check") {
         errors.push(error);
     }
-    let suite_graph: BTreeMap<_, _> = suites
+    let group_ids = groups.keys().cloned().collect();
+    let group_graph = groups
         .iter()
-        .map(|(id, v)| (id.clone(), v.suites().to_vec()))
+        .map(|(id, value)| {
+            (
+                id.clone(),
+                value
+                    .members
+                    .iter()
+                    .filter_map(|member| match member {
+                        GroupMemberRef::Group { id } => Some(id.clone()),
+                        GroupMemberRef::Suite { .. } => None,
+                    })
+                    .collect(),
+            )
+        })
         .collect();
-    if let Err(error) = validate_suite_dag(&suite_graph) {
+    if let Err(error) = validate_graph(&group_ids, &group_graph, "group") {
         errors.push(error);
     }
     if !errors.is_empty() {
         return Err(invalid(errors));
     }
-    let leaf_directories = resolve_leaf_directories(&suites, &workspace_root).map_err(invalid)?;
+
+    let suite_directories = resolve_suite_directories(&suites, &workspace_root).map_err(invalid)?;
     Ok(ValidatedConfig {
         config,
         path,
@@ -243,49 +274,24 @@ pub(super) fn validate(parsed: ParsedConfig) -> Result<ValidatedConfig, Validato
         tools,
         checks,
         suites,
-        leaf_directories,
+        groups,
+        suite_directories,
     })
 }
 
-fn validate_suite_dag(graph: &BTreeMap<String, Vec<String>>) -> Result<(), String> {
-    // The iterative DFS uses 0/1/2 for unseen, active, and complete nodes. An
-    // edge to an active node identifies the exact cycle without risking stack
-    // overflow on user-defined deep suite hierarchies.
-    let mut state: BTreeMap<String, u8> = graph.keys().map(|id| (id.clone(), 0)).collect();
-    for start in graph.keys() {
-        if state[start] != 0 {
-            continue;
-        }
-        let mut stack = vec![(start.clone(), 0usize)];
-        let mut path = Vec::new();
-        while let Some((id, index)) = stack.pop() {
-            if index == 0 {
-                state.insert(id.clone(), 1);
-                path.push(id.clone());
-            }
-            if index < graph[&id].len() {
-                stack.push((id.clone(), index + 1));
-                let child = &graph[&id][index];
-                let Some(child_state) = state.get(child).copied() else {
-                    continue;
-                };
-                match child_state {
-                    0 => stack.push((child.clone(), 0)),
-                    1 => {
-                        let at = path.iter().position(|v| v == child).unwrap_or(0);
-                        let mut cycle = path[at..].to_vec();
-                        cycle.push(child.clone());
-                        return Err(format!("suite cycle detected: {}", cycle.join(" -> ")));
-                    }
-                    _ => {}
-                }
-            } else {
-                state.insert(id.clone(), 2);
-                path.pop();
-            }
-        }
+fn validate_text(kind: &str, id: &str, label: &str, description: &str, errors: &mut Vec<String>) {
+    if label.trim().is_empty() || description.trim().is_empty() {
+        errors.push(format!(
+            "{kind} {id} must have non-blank label and description"
+        ));
     }
-    Ok(())
+}
+
+fn member_kind(member: &GroupMemberRef) -> &'static str {
+    match member {
+        GroupMemberRef::Group { .. } => "group",
+        GroupMemberRef::Suite { .. } => "suite",
+    }
 }
 
 fn collect_unique<T: Clone>(
@@ -306,22 +312,25 @@ fn collect_unique<T: Clone>(
     }
     Ok(result)
 }
+
 fn valid_id(id: &str, errors: &mut Vec<String>) {
     if id.is_empty()
         || id.len() > 96
-        || !id.bytes().enumerate().all(|(i, b)| {
-            (i > 0 || b.is_ascii_lowercase())
-                && (b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-'))
+        || !id.bytes().enumerate().all(|(index, byte)| {
+            (index > 0 || byte.is_ascii_lowercase())
+                && (byte.is_ascii_lowercase()
+                    || byte.is_ascii_digit()
+                    || matches!(byte, b'.' | b'_' | b'-'))
         })
         || id.ends_with(['.', '_', '-'])
-        || id
-            .as_bytes()
-            .windows(2)
-            .any(|w| matches!(w[0], b'.' | b'_' | b'-') && matches!(w[1], b'.' | b'_' | b'-'))
+        || id.as_bytes().windows(2).any(|window| {
+            matches!(window[0], b'.' | b'_' | b'-') && matches!(window[1], b'.' | b'_' | b'-')
+        })
     {
         errors.push(format!("invalid id {id:?}"));
     }
 }
+
 fn has_nul(value: &str) -> bool {
     value.as_bytes().contains(&0)
 }

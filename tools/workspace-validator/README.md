@@ -1,8 +1,8 @@
 # Workspace Validator
 
-`workspace-validator` is a synchronous, reusable Rust CLI for declarative
-validation DAGs. It validates the complete configuration before any process,
-checks tool versions, executes checks without a shell, applies timeouts, and
+`workspace-validator` is a synchronous Rust CLI for declarative validation
+graphs. It validates the complete configuration before starting processes,
+checks tool versions, executes commands without a shell, applies timeouts, and
 emits human or versioned JSON reports. It never installs dependencies, fixes
 files, starts servers, or cleans subprocess output.
 
@@ -10,9 +10,10 @@ files, starts servers, or cleans subprocess output.
 
 ```sh
 cargo run -p workspace-validator -- config validate
-cargo run -p workspace-validator -- validate [suite]
+cargo run -p workspace-validator -- validate [group-or-suite]
 cargo run -p workspace-validator -- check <check-id>
 cargo run -p workspace-validator -- list --tree
+cargo run -p workspace-validator -- explain group <group-id>
 cargo run -p workspace-validator -- explain suite <suite-id>
 cargo run -p workspace-validator -- explain check <check-id>
 cargo run -p workspace-validator -- schema config
@@ -20,29 +21,26 @@ cargo run -p workspace-validator -- schema report
 ```
 
 The CLI discovers `.validation/config.json` from the current directory upward;
-`--config` selects it explicitly. `config validate`, `list`, and `explain` do
-not run preflight, repository snapshots, or checks.
+`--config` selects it explicitly. `config validate`, `list`, and `explain` are
+read-only inspections and do not run preflight, repository snapshots, or
+checks. `validate` without an ID selects `defaultGroup`; an explicit ID may
+select either a group or a suite. The `check` command selects a reusable check
+directly at the workspace root.
 
-`list --tree` projects the default suite and marks reused references.
-`explain suite` shows every membership path from a graph root to the selected
-suite, its reachable hierarchy, contextual commands, execution directories,
-and required tools. Membership paths are reconstructed only for inspection;
-normal validation plans visit each reachable suite once.
+## Groups, suites, and checks
 
-## Hierarchical suites
+Schema version 4 separates the three concepts:
 
-Schema version 3 has two exclusive suite forms. A leaf owns one or more checks;
-a composite owns one or more child suites. References form an acyclic graph,
-so a suite may be shared by several parents. Shared suites execute once per
-validation and reuse their result. A check definition referenced by different
-leaves executes independently in each leaf context.
+- a group composes typed group and suite references in deterministic order;
+- a suite executes one or more checks in one resolved working directory;
+- a check describes one reusable command without knowing its suite or group.
 
 ```json
 {
   "$schema": "../tools/workspace-validator/schemas/config.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "workspaceRoot": "..",
-  "defaultSuite": "all",
+  "defaultGroup": "all",
   "outputLimitBytes": 4096,
   "tools": [{
     "id": "rustc",
@@ -54,87 +52,84 @@ leaves executes independently in each leaf context.
   "checks": [{
     "id": "compile",
     "label": "Compile",
-    "description": "Checks that the selected Rust source compiles.",
+    "description": "Checks that Rust source compiles.",
     "toolId": "rustc",
     "args": ["--version"],
     "requiresTools": [],
     "dependsOn": [],
     "timeoutSeconds": 30
   }],
-  "suites": [
-    {
-      "id": "rust.compile",
-      "label": "Compile",
-      "description": "Compiles Rust code.",
-      "checks": ["compile"]
-    },
-    {
-      "id": "all",
-      "label": "All",
-      "description": "Runs the complete validation.",
-      "suites": ["rust.compile"]
-    }
-  ]
+  "suites": [{
+    "id": "rust.compile",
+    "label": "Compile",
+    "description": "Compiles Rust code.",
+    "checks": ["compile"]
+  }],
+  "groups": [{
+    "id": "all",
+    "label": "All",
+    "description": "Runs the complete validation.",
+    "members": [{ "kind": "suite", "id": "rust.compile" }]
+  }]
 }
 ```
 
-Only leaf suites may declare `workingDirectory`. An explicit value is resolved
-directly against `workspaceRoot`; a leaf without the field uses the workspace
-root. Composite suites only organize references and never own or propagate an
-execution directory. A shared leaf therefore has one stable directory and one
-result regardless of the parent path used to reach it. Absolute paths, `..`,
-missing paths, files, and symlinks escaping the workspace are rejected before
-preflight. Direct check selection always uses the workspace root.
+Only suites accept `workingDirectory`. An explicit directory resolves directly
+against `workspaceRoot`; omission uses the workspace root. Absolute paths,
+`..`, missing paths, files, and symlinks escaping the workspace are rejected
+before preflight. A check used by multiple suites executes independently in
+each suite context.
 
-Suite levels are derived from descendants: leaves are level 0 and composites
-are one plus their highest child level. Human terminals present active suite
-paths as an indented tree. Only active work retains a progress bar; completed
-nodes collapse into compact status, count, and duration lines. The final
-execution tree remains in terminal scrollback as a closed run log. A detailed
-result frame is then printed below it, nests checks beneath their owning leaf
-suites, and labels every result layer as `TOOL`, `GROUP`, `SUITE`, `CHECK`, or
-`GATE`. Its counted-outcomes section states how many concrete checks and
-repository gates contribute to the final status. The explicit closing boundary
-keeps consecutive runs distinct. JSON mode is silent and reports normalized
-suites, contextual check results, relative leaf execution directories, and
-`workspaceRoot: "."`. Leaf results include their effective relative
-`workingDirectory`; composite results have no directory field.
+Group references form a DAG. Groups and suites shared through convergent paths
+execute once and subsequent references reuse their results. Group levels are
+derived for presentation: suites are level zero and a group is one plus the
+highest level among its members. IDs may not collide between groups and suites,
+so `validate <id>` remains unambiguous.
 
-## Repository and reports
+## Reports and progress
 
-An initially dirty Git tree is accepted. The optional provider fingerprints
-every Git-visible path before and after execution. Its synthetic integrity
-result is stored under `repository.integrity`, never as a declared check, and
-contributes once to the overall summary.
+Human progress and reports label each semantic layer explicitly:
 
-`schema config` and `schema report` print the checked-in version 3 contracts.
-Breaking changes require a new schema version.
+```text
+TOOL   prerequisite
+GROUP  ordered composition
+SUITE  executable check unit
+CHECK  concrete counted validation
+GATE   counted repository integrity result
+```
+
+The completed execution block remains in terminal scrollback, followed by the
+detailed report. JSON mode emits no transient progress. Version 4 reports keep
+`groups`, `suites`, and `checks` in separate collections. Group and suite
+summaries aggregate their unique descendant checks for diagnosis, while the
+overall summary counts only concrete checks and the optional repository gate.
+Portable paths use workspace-relative forms and `workspaceRoot: "."`.
+
+An initially dirty Git tree is accepted. The optional repository provider
+fingerprints every Git-visible path before and after execution. Its synthetic
+result is stored under `repository.integrity` and contributes exactly once to
+the overall summary.
 
 ## Source architecture
 
-The crate follows a one-way dependency structure. `contracts` defines the
-versioned configuration and report documents. `config` loads JSON, validates
-the complete graph, and resolves leaf directories. `planning` converts a
-validated configuration into an immutable execution plan. `repository`
-captures and compares Git state, while `execution` owns preflight, checks,
-suite traversal, cancellation, and final report assembly. `reporting` renders
-results and implements terminal progress. `cli` is the top-level composition
-layer and keeps read-only inspection commands in `cli/inspection.rs`.
+`contracts` owns versioned configuration and report documents. `config` loads
+JSON, validates references and graphs, and resolves suite directories.
+`planning` converts validated groups, suites, and checks into an immutable
+plan. `execution/groups.rs` traverses groups iteratively,
+`execution/suites.rs` executes suites, and `execution/checks.rs` owns concrete
+check execution. `repository` captures Git state, `reporting` presents results,
+and `cli` composes the public commands and read-only inspections.
 
-The generic DAG operations, subprocess executor, and error type remain small
-cross-cutting primitives in `dag.rs`, `process.rs`, and `error.rs`. Operational
-modules depend on contracts, never the reverse. Execution emits progress only
-through `execution::progress::ProgressReporter`; terminal presentation supplies
-its implementation.
+The generic DAG operations, subprocess executor, and error type remain in
+`dag.rs`, `process.rs`, and `error.rs`. Execution publishes typed group and
+suite events through `execution::progress::ProgressReporter`; terminal
+presentation implements that interface without controlling execution.
 
-To add a check or suite, extend the versioned types in `contracts/config.rs`,
-their semantic rules in `config`, and the immutable representation in
-`planning` when needed. Runtime behavior belongs in `execution/checks.rs` or
-`execution/suites.rs`. New report fields start in `contracts/report.rs` and
-must be reflected by the checked-in schema. A new presentation consumes report
-contracts from `contracts::report` and progress events from
-`execution::progress`; its implementation belongs in `reporting` and does not
-start processes or query the repository.
+To add a check, suite, or group field, update `contracts/config.rs`, semantic
+validation, planning, and the checked-in configuration schema. Report changes
+start in `contracts/report.rs` and require regenerating the report schema. New
+presentations consume contracts and progress events without starting processes
+or querying the repository.
 
 | Code | Meaning |
 | ---: | --- |

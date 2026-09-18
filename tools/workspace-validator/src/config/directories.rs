@@ -1,4 +1,4 @@
-//! Secure resolution of leaf-suite working directories.
+//! Secure resolution of suite working directories.
 
 use crate::contracts::config::SuiteConfig;
 use std::{
@@ -6,27 +6,24 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-/// Canonical directory for a leaf suite and its portable workspace-relative form.
+/// Canonical directory for a suite and its portable workspace-relative form.
 #[derive(Clone, Debug)]
-pub struct ResolvedLeafDirectory {
+pub struct ResolvedSuiteDirectory {
     /// Canonical absolute path used as the subprocess working directory.
     pub absolute: PathBuf,
     /// Portable path relative to the workspace root, or `.` for the root itself.
     pub relative: String,
 }
 
-/// Resolves every leaf directory and aggregates path diagnostics.
-pub(super) fn resolve_leaf_directories(
+/// Resolves every suite directory and aggregates path diagnostics.
+pub(super) fn resolve_suite_directories(
     suites: &BTreeMap<String, SuiteConfig>,
     root: &Path,
-) -> Result<BTreeMap<String, ResolvedLeafDirectory>, Vec<String>> {
+) -> Result<BTreeMap<String, ResolvedSuiteDirectory>, Vec<String>> {
     let mut result = BTreeMap::new();
     let mut errors = Vec::new();
     for (id, suite) in suites {
-        let SuiteConfig::Leaf(leaf) = suite else {
-            continue;
-        };
-        let declared = leaf
+        let declared = suite
             .working_directory
             .as_deref()
             .unwrap_or_else(|| Path::new("."));
@@ -44,7 +41,7 @@ pub(super) fn resolve_leaf_directories(
             Ok(absolute) => {
                 result.insert(
                     id.clone(),
-                    ResolvedLeafDirectory {
+                    ResolvedSuiteDirectory {
                         relative: relative_path(root, &absolute),
                         absolute,
                     },

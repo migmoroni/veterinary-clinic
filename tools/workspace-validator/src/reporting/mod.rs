@@ -20,6 +20,7 @@ pub fn json(report: &ValidationReport) -> Result<String, serde_json::Error> {
 
 pub(crate) fn format_selection(selection: &ValidationSelection) -> String {
     match selection {
+        ValidationSelection::Group { id } => format!("group {id}"),
         ValidationSelection::Suite { id } => format!("suite {id}"),
         ValidationSelection::Check { id } => format!("check {id}"),
     }

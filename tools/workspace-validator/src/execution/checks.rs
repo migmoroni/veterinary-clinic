@@ -27,7 +27,7 @@ pub(super) fn run_direct(
     ordered: &mut Vec<CheckExecutionResult>,
 ) {
     // Dependency status is local to this direct closure; contextual runs in a
-    // different leaf must never suppress one another.
+    // different suites must never suppress one another.
     let mut local = BTreeMap::new();
     let total = plan.check_executions.len();
     for (index, execution) in plan.check_executions.iter().enumerate() {

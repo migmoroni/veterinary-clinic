@@ -11,10 +11,11 @@ use tempfile::TempDir;
 use workspace_validator::{
     config,
     contracts::report::{
-        CheckContext, CheckExecutionResult, OverallResult, Status, SuiteResult, ValidationSelection,
+        CheckContext, CheckExecutionResult, GroupResult, OverallResult, Status, SuiteResult,
+        ValidationSelection,
     },
     execution::{self, progress::ProgressReporter},
-    planning::{self, PlannedSuite},
+    planning::{self, ExecutionNodeRef, PlannedGroup, PlannedSuite},
 };
 
 #[derive(Default)]
@@ -24,16 +25,28 @@ impl ProgressReporter for Recorder {
     fn validation_started(&mut self, _: &ValidationSelection) {
         self.0.push("validation".into());
     }
-    fn suite_started(&mut self, _: &[String], suite: &PlannedSuite, _: usize) {
+    fn group_started(&mut self, _: &[ExecutionNodeRef], group: &PlannedGroup, _: usize) {
+        self.0.push(format!("group-start:{}", group.id));
+    }
+    fn group_reused(&mut self, _: &[ExecutionNodeRef], group: &PlannedGroup, _: &GroupResult) {
+        self.0.push(format!("group-reuse:{}", group.id));
+    }
+    fn suite_started(&mut self, _: &[ExecutionNodeRef], suite: &PlannedSuite, _: usize) {
         self.0.push(format!("start:{}", suite.id));
     }
-    fn suite_reused(&mut self, _: &[String], suite: &PlannedSuite, _: &SuiteResult) {
+    fn suite_reused(&mut self, _: &[ExecutionNodeRef], suite: &PlannedSuite, _: &SuiteResult) {
         self.0.push(format!("reuse:{}", suite.id));
     }
-    fn check_finished(&mut self, _: &[String], _: usize, _: usize, result: &CheckExecutionResult) {
+    fn check_finished(
+        &mut self,
+        _: &[ExecutionNodeRef],
+        _: usize,
+        _: usize,
+        result: &CheckExecutionResult,
+    ) {
         self.0.push(format!("check:{}", result.check_id));
     }
-    fn suite_finished(&mut self, _: &[String], suite: &PlannedSuite, _: &SuiteResult) {
+    fn suite_finished(&mut self, _: &[ExecutionNodeRef], suite: &PlannedSuite, _: &SuiteResult) {
         self.0.push(format!("finish:{}", suite.id));
     }
     fn validation_finished(&mut self, _: OverallResult) {
@@ -42,7 +55,7 @@ impl ProgressReporter for Recorder {
 }
 
 #[test]
-fn memoizes_suites_but_executes_shared_check_definition_per_leaf_context() {
+fn memoizes_groups_and_suites_but_executes_checks_per_suite_context() {
     let temp = TempDir::new().unwrap();
     let validator_cwd = std::env::current_dir().unwrap();
     for d in ["one", "two"] {
@@ -52,24 +65,26 @@ fn memoizes_suites_but_executes_shared_check_definition_per_leaf_context() {
     let tool = temp.path().join("tool");
     common::executable(&tool,"#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; else printf '%s:%s\\n' \"$1\" \"$PWD\" >> \"$2\"; fi\n");
     let value = json!({
-      "schemaVersion":3,"workspaceRoot":".","defaultSuite":"root","outputLimitBytes":4096,
+      "schemaVersion":4,"workspaceRoot":".","defaultGroup":"root","outputLimitBytes":4096,
       "tools":[{"id":"fixture","program":tool,"requiresTools":[],"versionArgs":["--version"],"versionParser":"firstSemver"}],
       "checks":[
        {"id":"same","label":"Same","description":"Same definition.","toolId":"fixture","args":["same",log],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5},
        {"id":"shared","label":"Shared","description":"Shared suite check.","toolId":"fixture","args":["shared",log],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5}],
       "suites":[
-       {"id":"shared.leaf","label":"Shared","description":"Shared leaf.","workingDirectory":".","checks":["shared"]},
-       {"id":"leaf.one","label":"One","description":"First leaf.","workingDirectory":"one","checks":["same"]},
-       {"id":"leaf.two","label":"Two","description":"Second leaf.","workingDirectory":"two","checks":["same"]},
-       {"id":"branch.one","label":"Branch one","description":"First branch.","suites":["shared.leaf","leaf.one"]},
-       {"id":"branch.two","label":"Branch two","description":"Second branch.","suites":["shared.leaf","leaf.two"]},
-       {"id":"root","label":"Root","description":"Root suite.","suites":["branch.one","branch.two"]}]});
+       {"id":"shared.suite","label":"Shared","description":"Shared suite.","workingDirectory":".","checks":["shared"]},
+       {"id":"suite.one","label":"One","description":"First suite.","workingDirectory":"one","checks":["same"]},
+       {"id":"suite.two","label":"Two","description":"Second suite.","workingDirectory":"two","checks":["same"]}],
+      "groups":[
+       {"id":"shared.group","label":"Shared group","description":"Shared group.","members":[{"kind":"suite","id":"shared.suite"}]},
+       {"id":"branch.one","label":"Branch one","description":"First branch.","members":[{"kind":"group","id":"shared.group"},{"kind":"suite","id":"suite.one"}]},
+       {"id":"branch.two","label":"Branch two","description":"Second branch.","members":[{"kind":"group","id":"shared.group"},{"kind":"suite","id":"shared.suite"},{"kind":"suite","id":"suite.two"}]},
+       {"id":"root","label":"Root","description":"Root group.","members":[{"kind":"group","id":"branch.one"},{"kind":"group","id":"branch.two"}]}]});
     let validated = config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path(),
     )
     .unwrap();
-    let plan = planning::suite(&validated, None).unwrap();
+    let plan = planning::target(&validated, None).unwrap();
     let mut recorder = Recorder::default();
     let outcome = execution::run_with_progress(
         &validated,
@@ -92,7 +107,7 @@ fn memoizes_suites_but_executes_shared_check_definition_per_leaf_context() {
     assert_eq!(same.len(), 2);
     assert!(same
         .iter()
-        .any(|v| matches!(&v.context,CheckContext::Suite{suite_id} if suite_id=="leaf.one")));
+        .any(|v| matches!(&v.context,CheckContext::Suite{suite_id} if suite_id=="suite.one")));
     assert_eq!(fs::read_to_string(log).unwrap().lines().count(), 3);
     let runs = fs::read_to_string(temp.path().join("runs.log")).unwrap();
     assert!(runs.contains(&format!("same:{}", temp.path().join("one").display())));
@@ -103,7 +118,7 @@ fn memoizes_suites_but_executes_shared_check_definition_per_leaf_context() {
             .report
             .suites
             .iter()
-            .filter(|v| v.id() == "shared.leaf")
+            .filter(|v| v.id == "shared.suite")
             .count(),
         1
     );
@@ -111,7 +126,7 @@ fn memoizes_suites_but_executes_shared_check_definition_per_leaf_context() {
         recorder
             .0
             .iter()
-            .filter(|v| *v == "start:shared.leaf")
+            .filter(|v| *v == "start:shared.suite")
             .count(),
         1
     );
@@ -119,7 +134,15 @@ fn memoizes_suites_but_executes_shared_check_definition_per_leaf_context() {
         recorder
             .0
             .iter()
-            .filter(|v| *v == "reuse:shared.leaf")
+            .filter(|value| *value == "group-reuse:shared.group")
+            .count(),
+        1
+    );
+    assert_eq!(
+        recorder
+            .0
+            .iter()
+            .filter(|v| *v == "reuse:shared.suite")
             .count(),
         1
     );
@@ -132,21 +155,56 @@ fn memoizes_suites_but_executes_shared_check_definition_per_leaf_context() {
         3
     );
     assert_eq!(recorder.0.last().map(String::as_str), Some("finished"));
+    let suite_starts = recorder
+        .0
+        .iter()
+        .filter(|event| event.starts_with("start:"))
+        .map(String::as_str)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        suite_starts,
+        ["start:shared.suite", "start:suite.one", "start:suite.two"]
+    );
     let report = serde_json::to_value(&outcome.report).unwrap();
-    let composite = report["suites"]
+    let root_group = report["groups"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|suite| suite["id"] == "root")
+        .find(|group| group["id"] == "root")
         .unwrap();
-    assert!(composite.get("workingDirectory").is_none());
-    let leaf = report["suites"]
+    assert!(root_group.get("workingDirectory").is_none());
+    let suite = report["suites"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|suite| suite["id"] == "leaf.one")
+        .find(|suite| suite["id"] == "suite.one")
         .unwrap();
-    assert_eq!(leaf["workingDirectory"], "one");
+    assert_eq!(suite["workingDirectory"], "one");
+}
+
+#[test]
+fn direct_suite_selection_creates_no_group_result() {
+    let temp = TempDir::new().unwrap();
+    let tool = temp.path().join("tool");
+    common::executable(
+        &tool,
+        "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; else exit 0; fi\n",
+    );
+    let value = common::base_config(&tool);
+    let validated = config::load(
+        Some(&common::write_config(temp.path(), &value)),
+        temp.path(),
+    )
+    .unwrap();
+    let plan = planning::target(&validated, Some("fixture")).unwrap();
+    assert!(matches!(
+        plan.selection,
+        ValidationSelection::Suite { ref id } if id == "fixture"
+    ));
+    let outcome = execution::run(&validated, &plan, Arc::new(AtomicBool::new(false)));
+    assert!(outcome.report.groups.is_empty());
+    assert_eq!(outcome.report.suites.len(), 1);
+    assert_eq!(outcome.report.checks.len(), 1);
 }
 
 #[test]
@@ -167,6 +225,7 @@ fn direct_check_uses_workspace_root_and_structured_selection() {
     .unwrap();
     let plan = planning::check(&validated, "fixture.check").unwrap();
     let outcome = execution::run(&validated, &plan, Arc::new(AtomicBool::new(false)));
+    assert!(outcome.report.groups.is_empty());
     assert!(outcome.report.suites.is_empty());
     assert_eq!(outcome.report.workspace_root, ".");
     assert!(matches!(
@@ -189,20 +248,21 @@ fn failed_check_skips_its_dependency_and_does_not_stop_independent_work() {
         "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; exit 0; fi\nprintf '%s\\n' \"$1\" >> \"$2\"\nif [ \"$1\" = fail ]; then exit 7; fi\n",
     );
     let value = json!({
-      "schemaVersion":3,"workspaceRoot":".","defaultSuite":"all","outputLimitBytes":4096,
+      "schemaVersion":4,"workspaceRoot":".","defaultGroup":"all","outputLimitBytes":4096,
       "tools":[{"id":"fixture","program":tool,"requiresTools":[],"versionArgs":["--version"],"versionParser":"firstSemver"}],
       "checks":[
        {"id":"first","label":"First","description":"Fails.","toolId":"fixture","args":["fail",log],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5},
        {"id":"dependent","label":"Dependent","description":"Depends on first.","toolId":"fixture","args":["dependent",log],"requiresTools":[],"dependsOn":["first"],"timeoutSeconds":5},
        {"id":"independent","label":"Independent","description":"Still runs.","toolId":"fixture","args":["independent",log],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5}],
-      "suites":[{"id":"all","label":"All","description":"All checks.","checks":["first","dependent","independent"]}]
+      "suites":[{"id":"all.suite","label":"All","description":"All checks.","checks":["first","dependent","independent"]}],
+      "groups":[{"id":"all","label":"All","description":"All group.","members":[{"kind":"suite","id":"all.suite"}]}]
     });
     let validated = config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path(),
     )
     .unwrap();
-    let plan = planning::suite(&validated, None).unwrap();
+    let plan = planning::target(&validated, None).unwrap();
     let outcome = execution::run(&validated, &plan, Arc::new(AtomicBool::new(false)));
     let statuses = outcome
         .report
@@ -226,19 +286,20 @@ fn cancellation_interrupts_the_active_check_and_skips_remaining_work() {
         "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; exit 0; fi\nsleep 30\n",
     );
     let value = json!({
-      "schemaVersion":3,"workspaceRoot":".","defaultSuite":"all","outputLimitBytes":4096,
+      "schemaVersion":4,"workspaceRoot":".","defaultGroup":"all","outputLimitBytes":4096,
       "tools":[{"id":"fixture","program":tool,"requiresTools":[],"versionArgs":["--version"],"versionParser":"firstSemver"}],
       "checks":[
        {"id":"active","label":"Active","description":"Is interrupted.","toolId":"fixture","args":["run"],"requiresTools":[],"dependsOn":[],"timeoutSeconds":60},
        {"id":"remaining","label":"Remaining","description":"Is skipped.","toolId":"fixture","args":["run"],"requiresTools":[],"dependsOn":[],"timeoutSeconds":60}],
-      "suites":[{"id":"all","label":"All","description":"All checks.","checks":["active","remaining"]}]
+      "suites":[{"id":"all.suite","label":"All","description":"All checks.","checks":["active","remaining"]}],
+      "groups":[{"id":"all","label":"All","description":"All group.","members":[{"kind":"suite","id":"all.suite"}]}]
     });
     let validated = config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path(),
     )
     .unwrap();
-    let plan = planning::suite(&validated, None).unwrap();
+    let plan = planning::target(&validated, None).unwrap();
     let cancelled = Arc::new(AtomicBool::new(false));
     let signal = cancelled.clone();
     let trigger = thread::spawn(move || {

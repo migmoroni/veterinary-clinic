@@ -23,11 +23,11 @@ fn config_schema_exposes_runtime_bounds_and_id_contracts() {
     let schema = serde_json::to_value(schema_for!(Config)).unwrap();
     assert_eq!(
         schema.pointer("/properties/schemaVersion/minimum"),
-        Some(&json!(3))
+        Some(&json!(4))
     );
     assert_eq!(
         schema.pointer("/properties/schemaVersion/maximum"),
-        Some(&json!(3))
+        Some(&json!(4))
     );
     assert_eq!(
         schema.pointer("/properties/outputLimitBytes/minimum"),
@@ -45,7 +45,9 @@ fn config_schema_exposes_runtime_bounds_and_id_contracts() {
         schema.pointer("/$defs/CheckConfig/properties/timeoutSeconds/maximum"),
         Some(&json!(86_400))
     );
-    assert!(schema.pointer("/$defs/SuiteConfig/oneOf").is_some());
+    assert!(schema.pointer("/$defs/SuiteConfig/oneOf").is_none());
+    assert!(schema.pointer("/properties/groups").is_some());
+    assert!(schema.pointer("/properties/defaultGroup").is_some());
     assert_eq!(
         schema.pointer("/$defs/CheckConfig/properties/id/pattern"),
         Some(&json!(r"^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"))
@@ -54,10 +56,10 @@ fn config_schema_exposes_runtime_bounds_and_id_contracts() {
         .pointer("/$defs/CheckConfig/properties/workingDirectory")
         .is_none());
     assert!(schema
-        .pointer("/$defs/LeafSuiteConfig/properties/workingDirectory")
+        .pointer("/$defs/SuiteConfig/properties/workingDirectory")
         .is_some());
     assert!(schema
-        .pointer("/$defs/CompositeSuiteConfig/properties/workingDirectory")
+        .pointer("/$defs/GroupConfig/properties/workingDirectory")
         .is_none());
     assert_eq!(
         schema.pointer("/$defs/CheckConfig/properties/label/pattern"),
@@ -70,20 +72,28 @@ fn config_schema_exposes_runtime_bounds_and_id_contracts() {
 }
 
 #[test]
-fn report_schema_keeps_working_directory_exclusive_to_leaf_results() {
+fn report_schema_separates_group_suite_and_check_results() {
     let schema = serde_json::to_value(schema_for!(ValidationReport)).unwrap();
     assert_eq!(
         schema.pointer("/properties/schemaVersion/minimum"),
-        Some(&json!(3))
+        Some(&json!(4))
     );
     assert_eq!(
         schema.pointer("/properties/schemaVersion/maximum"),
-        Some(&json!(3))
+        Some(&json!(4))
     );
     assert!(schema
-        .pointer("/$defs/LeafSuiteResult/properties/workingDirectory")
+        .pointer("/$defs/SuiteResult/properties/workingDirectory")
         .is_some());
     assert!(schema
-        .pointer("/$defs/CompositeSuiteResult/properties/workingDirectory")
+        .pointer("/$defs/GroupResult/properties/workingDirectory")
         .is_none());
+    assert!(schema.pointer("/properties/groups").is_some());
+    let suite_result_definitions = schema["$defs"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .filter(|name| name.ends_with("SuiteResult"))
+        .collect::<Vec<_>>();
+    assert_eq!(suite_result_definitions, ["SuiteResult"]);
 }

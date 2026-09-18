@@ -1,13 +1,10 @@
-//! Read-only CLI inspection of validated configuration and execution plans.
-//!
-//! Functions in this module write to an injected destination and never start
-//! tools, capture repository state, or execute checks.
+//! Read-only configuration inspection commands.
 
 use crate::{
     config::ValidatedConfig,
-    contracts::config::SuiteConfig,
+    contracts::config::GroupMemberRef,
     execution,
-    planning::{self, PlannedSuiteKind, ValidationPlan},
+    planning::{self, ExecutionNodeRef, ValidationPlan},
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -20,21 +17,22 @@ pub(super) fn config_validate(
     output: &mut impl Write,
 ) -> Result<(), String> {
     let distinct = validated
-        .leaf_directories
+        .suite_directories
         .values()
         .map(|directory| &directory.absolute)
         .collect::<BTreeSet<_>>()
         .len();
     writeln!(
         output,
-        "Configuration: {}\nworkspaceRoot: {}\nTools: {}\nChecks: {}\nSuites: {}\nLeaf suites: {}\nEffective leaf directories: {}",
+        "Configuration: {}\nworkspaceRoot: {}\nTools: {}\nChecks: {}\nSuites: {}\nGroups: {}\nSuite directories: {}\nDefault group: {}",
         validated.path.display(),
         validated.workspace_root.display(),
         validated.tools.len(),
         validated.checks.len(),
         validated.suites.len(),
-        validated.leaf_directories.len(),
-        distinct
+        validated.groups.len(),
+        distinct,
+        validated.config.default_group,
     )
     .map_err(|error| error.to_string())
 }
@@ -44,44 +42,74 @@ pub(super) fn list(
     tree: bool,
     output: &mut impl Write,
 ) -> Result<(), String> {
-    writeln!(output, "Default suite: {}", validated.config.default_suite)
+    writeln!(output, "Default group: {}", validated.config.default_group)
         .map_err(|error| error.to_string())?;
+    writeln!(output, "Groups:").map_err(|error| error.to_string())?;
+    let levels = planning::group_levels(validated).expect("healthy group graph");
+    for group in validated.groups.values() {
+        writeln!(
+            output,
+            "  GROUP N{} {} - {}",
+            levels[&group.id], group.id, group.label
+        )
+        .map_err(|error| error.to_string())?;
+    }
     writeln!(output, "Suites:").map_err(|error| error.to_string())?;
-    let levels = planning::suite_levels(validated).expect("healthy suite graph");
     for suite in validated.suites.values() {
-        match suite {
-            SuiteConfig::Leaf(_) => writeln!(
-                output,
-                "  N{} {} - {} [{}]",
-                levels[suite.id()],
-                suite.id(),
-                suite.label(),
-                validated.leaf_directories[suite.id()].relative
-            ),
-            SuiteConfig::Composite(_) => writeln!(
-                output,
-                "  N{} {} - {}",
-                levels[suite.id()],
-                suite.id(),
-                suite.label()
-            ),
-        }
+        writeln!(
+            output,
+            "  SUITE {} - {} [{}]",
+            suite.id, suite.label, validated.suite_directories[&suite.id].relative
+        )
         .map_err(|error| error.to_string())?;
     }
     if tree {
         writeln!(output, "Tree:").map_err(|error| error.to_string())?;
-        let plan = planning::suite(validated, None).expect("healthy default suite");
-        print_tree(&plan, &validated.config.default_suite, output)?;
+        let plan = planning::group(validated, &validated.config.default_group)
+            .expect("healthy default group");
+        print_tree(
+            &plan,
+            ExecutionNodeRef::Group {
+                id: validated.config.default_group.clone(),
+            },
+            output,
+        )?;
     }
     writeln!(output, "Checks:").map_err(|error| error.to_string())?;
     for check in validated.checks.values() {
-        writeln!(output, "  {} - {}", check.id, check.label).map_err(|error| error.to_string())?;
+        writeln!(output, "  CHECK {} - {}", check.id, check.label)
+            .map_err(|error| error.to_string())?;
     }
     writeln!(output, "Tools:").map_err(|error| error.to_string())?;
     for tool in validated.tools.values() {
-        writeln!(output, "  {} - {}", tool.id, tool.program).map_err(|error| error.to_string())?;
+        writeln!(output, "  TOOL {} - {}", tool.id, tool.program)
+            .map_err(|error| error.to_string())?;
     }
     Ok(())
+}
+
+pub(super) fn explain_group(
+    validated: &ValidatedConfig,
+    id: &str,
+    output: &mut impl Write,
+) -> Result<(), String> {
+    let plan = planning::group(validated, id)?;
+    let group = plan.groups.iter().find(|group| group.id == id).unwrap();
+    writeln!(
+        output,
+        "GROUP {} - {}\n{}\nLevel: {}\nMembers:",
+        id, group.label, group.description, group.level
+    )
+    .map_err(|error| error.to_string())?;
+    for member in &group.members {
+        writeln!(output, "  {} {}", member_kind(member), member.id())
+            .map_err(|error| error.to_string())?;
+    }
+    writeln!(output, "Membership paths:").map_err(|error| error.to_string())?;
+    print_membership_paths(validated, ExecutionNodeRef::Group { id: id.into() }, output)?;
+    writeln!(output, "Reachable hierarchy:").map_err(|error| error.to_string())?;
+    print_tree(&plan, ExecutionNodeRef::Group { id: id.into() }, output)?;
+    print_commands_and_tools(validated, &plan, output)
 }
 
 pub(super) fn explain_suite(
@@ -89,67 +117,97 @@ pub(super) fn explain_suite(
     id: &str,
     output: &mut impl Write,
 ) -> Result<(), String> {
-    let plan = planning::suite(validated, Some(id))?;
-    let suite = plan.suites.iter().find(|suite| suite.id == id).unwrap();
+    let plan = planning::suite(validated, id)?;
+    let suite = &plan.suites[0];
     let definition = &validated.suites[id];
     writeln!(
         output,
-        "{} - {}\n{}\nLevel: {}",
-        id, suite.label, suite.description, suite.level
+        "SUITE {} - {}\n{}\nDeclared directory: {}\nEffective directory: {}\nChecks:",
+        id,
+        suite.label,
+        suite.description,
+        definition
+            .working_directory
+            .as_ref()
+            .map_or("<workspace root>".into(), |value| value
+                .display()
+                .to_string()),
+        suite.relative_working_directory,
     )
     .map_err(|error| error.to_string())?;
-    match (definition, &suite.kind) {
-        (
-            SuiteConfig::Leaf(leaf),
-            PlannedSuiteKind::Leaf {
-                check_ids,
-                relative_working_directory,
-                ..
-            },
-        ) => {
-            writeln!(
-                output,
-                "Kind: leaf\nDeclared directory: {}\nEffective directory: {}",
-                leaf.working_directory
-                    .as_ref()
-                    .map_or("<workspace root>".into(), |value| value
-                        .display()
-                        .to_string()),
-                relative_working_directory
-            )
-            .map_err(|error| error.to_string())?;
-            debug_assert_eq!(check_ids, leaf.checks.as_slice());
-        }
-        (SuiteConfig::Composite(_), PlannedSuiteKind::Composite { suite_ids }) => {
-            writeln!(output, "Kind: composite\nSuites:").map_err(|error| error.to_string())?;
-            for child in suite_ids {
-                writeln!(output, "  {child}").map_err(|error| error.to_string())?;
-            }
-        }
-        _ => unreachable!("validated suite form and plan kind agree"),
+    for check_id in &suite.check_ids {
+        writeln!(output, "  {check_id}").map_err(|error| error.to_string())?;
     }
     writeln!(output, "Membership paths:").map_err(|error| error.to_string())?;
-    print_membership_paths(validated, id, output)?;
-    writeln!(output, "Reachable hierarchy:").map_err(|error| error.to_string())?;
-    print_tree(&plan, id, output)?;
+    print_membership_paths(validated, ExecutionNodeRef::Suite { id: id.into() }, output)?;
+    print_commands_and_tools(validated, &plan, output)
+}
+
+pub(super) fn explain_check(
+    validated: &ValidatedConfig,
+    id: &str,
+    output: &mut impl Write,
+) -> Result<(), String> {
+    let check = validated
+        .checks
+        .get(id)
+        .ok_or_else(|| format!("check {id} does not exist"))?;
+    let closure = planning::check(validated, id)?;
+    writeln!(
+        output,
+        "CHECK {} - {}\n{}\nTool: {}\nCommand: {} {}\nDirect directory: .\nTimeout: {} s\nDependencies: {:?}\nSuites:",
+        id,
+        check.label,
+        check.description,
+        check.tool_id,
+        validated.tools[&check.tool_id].program,
+        check.args.join(" "),
+        check.timeout_seconds,
+        closure
+            .check_executions
+            .iter()
+            .filter(|execution| execution.check_id != id)
+            .map(|execution| &execution.check_id)
+            .collect::<Vec<_>>()
+    )
+    .map_err(|error| error.to_string())?;
+    for suite in validated
+        .suites
+        .values()
+        .filter(|suite| suite.checks.iter().any(|check_id| check_id == id))
+    {
+        writeln!(
+            output,
+            "  {} @ {}",
+            suite.id, validated.suite_directories[&suite.id].relative
+        )
+        .map_err(|error| error.to_string())?;
+        print_membership_paths(
+            validated,
+            ExecutionNodeRef::Suite {
+                id: suite.id.clone(),
+            },
+            output,
+        )?;
+    }
+    Ok(())
+}
+
+fn print_commands_and_tools(
+    validated: &ValidatedConfig,
+    plan: &ValidationPlan,
+    output: &mut impl Write,
+) -> Result<(), String> {
     writeln!(output, "Commands:").map_err(|error| error.to_string())?;
-    for planned in &plan.suites {
-        let PlannedSuiteKind::Leaf {
-            check_ids,
-            relative_working_directory,
-            ..
-        } = &planned.kind
-        else {
-            continue;
-        };
-        for check_id in check_ids {
+    for suite in &plan.suites {
+        for check_id in &suite.check_ids {
             let check = &validated.checks[check_id];
             writeln!(
                 output,
                 "  {} / {} @ {}: {}",
-                planned.id,
+                suite.id,
                 check_id,
-                relative_working_directory,
+                suite.relative_working_directory,
                 command(&validated.tools[&check.tool_id].program, &check.args)
             )
             .map_err(|error| error.to_string())?;
@@ -173,93 +231,61 @@ pub(super) fn explain_suite(
     Ok(())
 }
 
-pub(super) fn explain_check(
-    validated: &ValidatedConfig,
-    id: &str,
+fn print_tree(
+    plan: &ValidationPlan,
+    root: ExecutionNodeRef,
     output: &mut impl Write,
 ) -> Result<(), String> {
-    let check = validated
-        .checks
-        .get(id)
-        .ok_or_else(|| format!("check {id} does not exist"))?;
-    let closure = planning::check(validated, id)?;
-    writeln!(
-        output,
-        "{} - {}\n{}\nTool: {}\nCommand: {} {}\nDirect directory: .\nTimeout: {} s\nDependencies: {:?}\nLeaf suites:",
-        id,
-        check.label,
-        check.description,
-        check.tool_id,
-        validated.tools[&check.tool_id].program,
-        check.args.join(" "),
-        check.timeout_seconds,
-        closure
-            .check_executions
-            .iter()
-            .filter(|execution| execution.check_id != id)
-            .map(|execution| &execution.check_id)
-            .collect::<Vec<_>>()
-    )
-    .map_err(|error| error.to_string())?;
-    for suite in validated
-        .suites
-        .values()
-        .filter(|suite| suite.is_leaf() && suite.checks().iter().any(|check_id| check_id == id))
-    {
-        writeln!(
-            output,
-            "  {} @ {}",
-            suite.id(),
-            validated.leaf_directories[suite.id()].relative
-        )
-        .map_err(|error| error.to_string())?;
-    }
-    Ok(())
-}
-
-fn print_tree(plan: &ValidationPlan, root: &str, output: &mut impl Write) -> Result<(), String> {
+    let groups: BTreeMap<_, _> = plan
+        .groups
+        .iter()
+        .map(|group| (group.id.as_str(), group))
+        .collect();
     let suites: BTreeMap<_, _> = plan
         .suites
         .iter()
         .map(|suite| (suite.id.as_str(), suite))
         .collect();
-    // The plan is a DAG, not necessarily a tree. First visits expand children;
-    // later paths remain visible and are explicitly marked as shared.
-    let mut seen = BTreeSet::new();
-    let mut stack = vec![(root.to_string(), 0usize)];
-    while let Some((id, depth)) = stack.pop() {
-        let suite = suites[&id.as_str()];
-        let reused = !seen.insert(id.clone());
-        let directory = match &suite.kind {
-            PlannedSuiteKind::Leaf {
-                relative_working_directory,
-                ..
-            } => format!(" [{relative_working_directory}]"),
-            PlannedSuiteKind::Composite { .. } => String::new(),
-        };
-        writeln!(
-            output,
-            "{}N{} {}{}{}",
-            tree_indent(depth),
-            suite.level,
-            id,
-            directory,
-            if reused { " (shared)" } else { "" }
-        )
-        .map_err(|error| error.to_string())?;
-        if reused {
-            continue;
-        }
-        match &suite.kind {
-            PlannedSuiteKind::Composite { suite_ids } => {
-                for child in suite_ids.iter().rev() {
-                    stack.push((child.clone(), depth + 1));
+    let mut seen_groups = BTreeSet::new();
+    let mut seen_suites = BTreeSet::new();
+    let mut stack = vec![(root, 0usize)];
+    while let Some((node, depth)) = stack.pop() {
+        match node {
+            ExecutionNodeRef::Group { id } => {
+                let group = groups[&id.as_str()];
+                let reused = !seen_groups.insert(id.clone());
+                writeln!(
+                    output,
+                    "{}GROUP N{} {}{}",
+                    tree_indent(depth),
+                    group.level,
+                    id,
+                    if reused { " (shared)" } else { "" }
+                )
+                .map_err(|error| error.to_string())?;
+                if !reused {
+                    for member in group.members.iter().rev() {
+                        stack.push((member_node(member), depth + 1));
+                    }
                 }
             }
-            PlannedSuiteKind::Leaf { check_ids, .. } => {
-                for check in check_ids {
-                    writeln!(output, "{}- {check}", tree_indent(depth + 1))
-                        .map_err(|error| error.to_string())?;
+            ExecutionNodeRef::Suite { id } => {
+                let suite = suites[&id.as_str()];
+                let reused = !seen_suites.insert(id.clone());
+                writeln!(
+                    output,
+                    "{}SUITE {} [{}]{}",
+                    tree_indent(depth),
+                    id,
+                    suite.relative_working_directory,
+                    if reused { " (shared)" } else { "" }
+                )
+                .map_err(|error| error.to_string())?;
+                if !reused {
+                    for check in &suite.check_ids {
+                        writeln!(output, "{}CHECK {check}", tree_indent(depth + 1))
+                            .map_err(|error| error.to_string())?;
+                    }
                 }
             }
         }
@@ -269,70 +295,90 @@ fn print_tree(plan: &ValidationPlan, root: &str, output: &mut impl Write) -> Res
 
 fn print_membership_paths(
     validated: &ValidatedConfig,
-    target: &str,
+    target: ExecutionNodeRef,
     output: &mut impl Write,
 ) -> Result<(), String> {
     struct Frame {
-        id: String,
+        parents: Vec<String>,
         next_parent: usize,
         emitted_root: bool,
     }
-
-    // Membership is the reverse of execution reachability. Build parent edges
-    // once, then stream each root-to-target path without retaining all paths.
-    let mut parents: BTreeMap<String, Vec<String>> = validated
-        .suites
-        .keys()
-        .map(|id| (id.clone(), Vec::new()))
-        .collect();
-    for (parent, suite) in &validated.suites {
-        for child in suite.suites() {
-            parents.get_mut(child).unwrap().push(parent.clone());
-        }
-    }
-
-    // Explicit frames preserve each parent's next position while avoiding
-    // recursion on deeply nested user-defined suite graphs.
-    let mut reversed_path = vec![target.to_string()];
+    let mut reversed = vec![target.clone()];
     let mut stack = vec![Frame {
-        id: target.to_string(),
+        parents: parents(validated, &target),
         next_parent: 0,
         emitted_root: false,
     }];
     while let Some(frame) = stack.last_mut() {
-        let node_parents = &parents[&frame.id];
-        if node_parents.is_empty() {
+        if frame.parents.is_empty() {
             if !frame.emitted_root {
-                let path = reversed_path
+                let path = reversed
                     .iter()
                     .rev()
-                    .map(String::as_str)
+                    .map(|node| format!("{} {}", node_kind(node), node.id()))
                     .collect::<Vec<_>>()
                     .join(" -> ");
                 writeln!(output, "  {path}").map_err(|error| error.to_string())?;
                 frame.emitted_root = true;
                 continue;
             }
-        } else if frame.next_parent < node_parents.len() {
-            let parent = node_parents[frame.next_parent].clone();
+        } else if frame.next_parent < frame.parents.len() {
+            let parent = frame.parents[frame.next_parent].clone();
             frame.next_parent += 1;
-            reversed_path.push(parent.clone());
+            let node = ExecutionNodeRef::Group { id: parent };
+            reversed.push(node.clone());
             stack.push(Frame {
-                id: parent,
+                parents: parents(validated, &node),
                 next_parent: 0,
                 emitted_root: false,
             });
             continue;
         }
         stack.pop();
-        reversed_path.pop();
+        reversed.pop();
     }
     Ok(())
 }
 
+fn parents(validated: &ValidatedConfig, target: &ExecutionNodeRef) -> Vec<String> {
+    validated
+        .groups
+        .values()
+        .filter(|group| {
+            group.members.iter().any(|member| match (member, target) {
+                (GroupMemberRef::Group { id }, ExecutionNodeRef::Group { id: target })
+                | (GroupMemberRef::Suite { id }, ExecutionNodeRef::Suite { id: target }) => {
+                    id == target
+                }
+                _ => false,
+            })
+        })
+        .map(|group| group.id.clone())
+        .collect()
+}
+
+fn member_node(member: &GroupMemberRef) -> ExecutionNodeRef {
+    match member {
+        GroupMemberRef::Group { id } => ExecutionNodeRef::Group { id: id.clone() },
+        GroupMemberRef::Suite { id } => ExecutionNodeRef::Suite { id: id.clone() },
+    }
+}
+
+fn member_kind(member: &GroupMemberRef) -> &'static str {
+    match member {
+        GroupMemberRef::Group { .. } => "GROUP",
+        GroupMemberRef::Suite { .. } => "SUITE",
+    }
+}
+
+fn node_kind(node: &ExecutionNodeRef) -> &'static str {
+    match node {
+        ExecutionNodeRef::Group { .. } => "GROUP",
+        ExecutionNodeRef::Suite { .. } => "SUITE",
+    }
+}
+
 fn command(program: &str, args: &[String]) -> String {
-    // Debug string escaping is presentation only; execution still passes the
-    // original argument vector directly to `Command` without a shell.
     let mut rendered = format!("{program:?}");
     for argument in args {
         let _ = write!(rendered, " {argument:?}");
