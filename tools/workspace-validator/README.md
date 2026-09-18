@@ -87,9 +87,16 @@ missing paths, files, and symlinks escaping the workspace are rejected before
 preflight. Direct check selection always uses the workspace root.
 
 Suite levels are derived from descendants: leaves are level 0 and composites
-are one plus their highest child level. Human terminals show one progress bar
-per active suite path. JSON mode is silent and reports normalized suites,
-contextual check results, relative leaf execution directories, and
+are one plus their highest child level. Human terminals present active suite
+paths as an indented tree. Only active work retains a progress bar; completed
+nodes collapse into compact status, count, and duration lines. The final
+execution tree remains in terminal scrollback as a closed run log. A detailed
+result frame is then printed below it, nests checks beneath their owning leaf
+suites, and labels every result layer as `TOOL`, `GROUP`, `SUITE`, `CHECK`, or
+`GATE`. Its counted-outcomes section states how many concrete checks and
+repository gates contribute to the final status. The explicit closing boundary
+keeps consecutive runs distinct. JSON mode is silent and reports normalized
+suites, contextual check results, relative leaf execution directories, and
 `workspaceRoot: "."`. Leaf results include their effective relative
 `workingDirectory`; composite results have no directory field.
 
