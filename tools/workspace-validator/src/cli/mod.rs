@@ -8,7 +8,10 @@ use crate::{
     error::ValidatorError,
     execution,
     planning::{self, ValidationPlan},
-    reporting::{self, theme::ThemeProfile},
+    reporting::{
+        self,
+        theme::{PaletteProfile, PresentationProfile},
+    },
 };
 use clap::{Parser, Subcommand, ValueEnum};
 use schemars::schema_for;
@@ -38,16 +41,19 @@ enum Command {
         config: Option<PathBuf>,
         #[arg(long, value_enum, default_value = "human")]
         format: Format,
-        /// Enables semantic terminal styling, optionally with an accessibility profile.
+        /// Selects a semantic color palette; bare --color selects standard.
         #[arg(
             long,
             value_enum,
             num_args = 0..=1,
             default_missing_value = "standard",
             require_equals = true,
-            value_name = "PROFILE"
+            value_name = "PALETTE"
         )]
-        color: Option<ColorProfileArgument>,
+        color: Option<ColorPaletteArgument>,
+        /// Selects layout and emphasis independently from the color palette.
+        #[arg(long, value_enum, require_equals = true, value_name = "MODE")]
+        presentation: Option<PresentationArgument>,
     },
     Check {
         check_id: String,
@@ -55,16 +61,19 @@ enum Command {
         config: Option<PathBuf>,
         #[arg(long, value_enum, default_value = "human")]
         format: Format,
-        /// Enables semantic terminal styling, optionally with an accessibility profile.
+        /// Selects a semantic color palette; bare --color selects standard.
         #[arg(
             long,
             value_enum,
             num_args = 0..=1,
             default_missing_value = "standard",
             require_equals = true,
-            value_name = "PROFILE"
+            value_name = "PALETTE"
         )]
-        color: Option<ColorProfileArgument>,
+        color: Option<ColorPaletteArgument>,
+        /// Selects layout and emphasis independently from the color palette.
+        #[arg(long, value_enum, require_equals = true, value_name = "MODE")]
+        presentation: Option<PresentationArgument>,
     },
     Config {
         #[command(subcommand)]
@@ -120,26 +129,39 @@ enum Format {
 }
 
 #[derive(Clone, Copy, ValueEnum)]
-enum ColorProfileArgument {
+enum ColorPaletteArgument {
     Standard,
     HighContrast,
     Protanopia,
     Deuteranopia,
     Tritanopia,
     Achromatopsia,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum PresentationArgument {
+    Standard,
     LowVision,
 }
 
-impl From<ColorProfileArgument> for ThemeProfile {
-    fn from(value: ColorProfileArgument) -> Self {
+impl From<ColorPaletteArgument> for PaletteProfile {
+    fn from(value: ColorPaletteArgument) -> Self {
         match value {
-            ColorProfileArgument::Standard => Self::Standard,
-            ColorProfileArgument::HighContrast => Self::HighContrast,
-            ColorProfileArgument::Protanopia => Self::Protanopia,
-            ColorProfileArgument::Deuteranopia => Self::Deuteranopia,
-            ColorProfileArgument::Tritanopia => Self::Tritanopia,
-            ColorProfileArgument::Achromatopsia => Self::Achromatopsia,
-            ColorProfileArgument::LowVision => Self::LowVision,
+            ColorPaletteArgument::Standard => Self::Standard,
+            ColorPaletteArgument::HighContrast => Self::HighContrast,
+            ColorPaletteArgument::Protanopia => Self::Protanopia,
+            ColorPaletteArgument::Deuteranopia => Self::Deuteranopia,
+            ColorPaletteArgument::Tritanopia => Self::Tritanopia,
+            ColorPaletteArgument::Achromatopsia => Self::Achromatopsia,
+        }
+    }
+}
+
+impl From<PresentationArgument> for PresentationProfile {
+    fn from(value: PresentationArgument) -> Self {
+        match value {
+            PresentationArgument::Standard => Self::Standard,
+            PresentationArgument::LowVision => Self::LowVision,
         }
     }
 }
@@ -154,7 +176,11 @@ enum Contract {
 pub fn run_cli() -> ExitCode {
     let arguments = std::env::args_os().collect::<Vec<_>>();
     if color_value_without_equals(&arguments) {
-        eprintln!("error: named --color profiles require --color=<PROFILE>");
+        eprintln!("error: named --color palettes require --color=<PALETTE>");
+        return ExitCode::from(3);
+    }
+    if presentation_value_without_equals(&arguments) {
+        eprintln!("error: named presentation modes require --presentation=<MODE>");
         return ExitCode::from(3);
     }
     let cli = match Cli::try_parse_from(arguments) {
@@ -192,14 +218,24 @@ fn execute(cli: Cli) -> Result<i32, (ValidatorError, u8)> {
             format: Format::Json,
             color: Some(_),
             ..
+        } | Command::Validate {
+            format: Format::Json,
+            presentation: Some(_),
+            ..
         } | Command::Check {
             format: Format::Json,
             color: Some(_),
             ..
+        } | Command::Check {
+            format: Format::Json,
+            presentation: Some(_),
+            ..
         }
     ) {
         return Err((
-            ValidatorError::Usage("--color cannot be combined with --format=json".into()),
+            ValidatorError::Usage(
+                "--color and --presentation cannot be combined with --format=json".into(),
+            ),
             3,
         ));
     }
@@ -253,21 +289,23 @@ fn execute(cli: Cli) -> Result<i32, (ValidatorError, u8)> {
             target,
             format,
             color,
+            presentation,
             ..
         } => {
             let plan = planning::target(&validated, target.as_deref())
                 .map_err(|details| (ValidatorError::invalid(&validated.path, details), 3))?;
-            execute_run(&validated, &plan, format, color)
+            execute_run(&validated, &plan, format, color, presentation)
         }
         Command::Check {
             check_id,
             format,
             color,
+            presentation,
             ..
         } => {
             let plan = planning::check(&validated, &check_id)
                 .map_err(|details| (ValidatorError::invalid(&validated.path, details), 3))?;
-            execute_run(&validated, &plan, format, color)
+            execute_run(&validated, &plan, format, color, presentation)
         }
         Command::Schema { .. } => unreachable!(),
     }
@@ -277,7 +315,8 @@ fn execute_run(
     validated: &ValidatedConfig,
     plan: &ValidationPlan,
     format: Format,
-    color: Option<ColorProfileArgument>,
+    color: Option<ColorPaletteArgument>,
+    presentation: Option<PresentationArgument>,
 ) -> Result<i32, (ValidatorError, u8)> {
     let cancelled = Arc::new(AtomicBool::new(false));
     let signal = cancelled.clone();
@@ -291,18 +330,25 @@ fn execute_run(
             )
         },
     )?;
-    let (outcome, theme) = match format {
+    let (outcome, theme, separate_result) = match format {
         Format::Human => {
-            let theme = reporting::theme::Theme::for_profile(
-                color.map(ThemeProfile::from).unwrap_or(ThemeProfile::Plain),
+            let theme = reporting::theme::Theme::resolve(
+                color
+                    .map(PaletteProfile::from)
+                    .unwrap_or(PaletteProfile::Plain),
+                presentation
+                    .map(PresentationProfile::from)
+                    .unwrap_or(PresentationProfile::Standard),
             );
             let mut reporter = reporting::execution::TerminalExecutionReporter::new(theme.clone());
-            (
-                execution::run_with_progress(validated, plan, cancelled, &mut reporter),
-                Some(theme),
-            )
+            let separate_result = reporter.is_visible();
+            let outcome = execution::run_with_progress(validated, plan, cancelled, &mut reporter);
+            // Drop indicatif before writing the lifecycle separator so no
+            // pending redraw can consume or move the blank terminal row.
+            drop(reporter);
+            (outcome, Some(theme), separate_result)
         }
-        Format::Json => (execution::run(validated, plan, cancelled), None),
+        Format::Json => (execution::run(validated, plan, cancelled), None, false),
     };
     let rendered = match format {
         Format::Human => {
@@ -311,6 +357,11 @@ fn execute_run(
         Format::Json => reporting::result::json::render(&outcome.report)
             .map_err(|error| (ValidatorError::Internal(error.to_string()), 4))?,
     };
+    if separate_result {
+        // Indicatif leaves the cursor at the end of its completed footer. The
+        // first newline closes that row; the second creates the visible gap.
+        eprintln!("\n");
+    }
     println!("{rendered}");
     Ok(if outcome.interrupted {
         130
@@ -324,6 +375,15 @@ fn color_value_without_equals(arguments: &[std::ffi::OsString]) -> bool {
         pair[0] == "--color"
             && pair[1]
                 .to_str()
-                .is_some_and(|value| ColorProfileArgument::from_str(value, true).is_ok())
+                .is_some_and(|value| ColorPaletteArgument::from_str(value, true).is_ok())
+    })
+}
+
+fn presentation_value_without_equals(arguments: &[std::ffi::OsString]) -> bool {
+    arguments.windows(2).any(|pair| {
+        pair[0] == "--presentation"
+            && pair[1]
+                .to_str()
+                .is_some_and(|value| PresentationArgument::from_str(value, true).is_ok())
     })
 }

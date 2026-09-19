@@ -6,6 +6,7 @@ use crate::contracts::{
 };
 use crate::reporting::format::{format_duration, format_selection, format_summary, status_label};
 use crate::reporting::theme::{Role, Theme};
+use crate::reporting::tree;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt::Write,
@@ -20,18 +21,35 @@ pub fn render(report: &ValidationReport, theme: &Theme) -> String {
         "{}",
         theme.frame_rule('╭', "Workspace Validator · Result", Role::Heading)
     );
+    write_section_gap(&mut output, theme);
+    let mut metadata = ItemSpacing::default();
+    metadata.before_item(&mut output, theme);
     let _ = writeln!(
         output,
-        "{border} {} {}\n{border} {} {:?}\n{border} {} {}",
+        "{border} {} {}",
         theme.paint(Role::Metadata, "Selection:"),
-        format_selection(&report.selection),
+        format_selection(&report.selection)
+    );
+    metadata.before_item(&mut output, theme);
+    let _ = writeln!(
+        output,
+        "{border} {} {:?}",
         theme.paint(Role::Metadata, "Result:"),
-        report.summary.result,
+        report.summary.result
+    );
+    metadata.before_item(&mut output, theme);
+    let _ = writeln!(
+        output,
+        "{border} {} {}",
         theme.paint(Role::Metadata, "Duration:"),
         theme.paint(Role::Duration, format_duration(report.duration_ms))
     );
+    write_section_gap(&mut output, theme);
     let _ = writeln!(output, "{}", theme.frame_rule('├', "Tools", Role::Section));
+    write_section_gap(&mut output, theme);
+    let mut tools = ItemSpacing::default();
     for tool in &report.tools {
+        tools.before_item(&mut output, theme);
         let _ = writeln!(
             output,
             "{border} {}  {}  {}{}",
@@ -50,18 +68,24 @@ pub fn render(report: &ValidationReport, theme: &Theme) -> String {
             );
         }
     }
+    write_section_gap(&mut output, theme);
     let _ = writeln!(
         output,
         "{}",
         theme.frame_rule('├', "Execution tree", Role::Section)
     );
+    write_section_gap(&mut output, theme);
     render_tree(report, theme, &mut output);
+    write_section_gap(&mut output, theme);
     let _ = writeln!(
         output,
         "{}",
         theme.frame_rule('├', "Counted outcomes", Role::Section)
     );
+    write_section_gap(&mut output, theme);
+    let mut outcomes = ItemSpacing::default();
     for check in &report.checks {
+        outcomes.before_item(&mut output, theme);
         let _ = writeln!(
             output,
             "{border} {} {}  {}  {}",
@@ -73,6 +97,7 @@ pub fn render(report: &ValidationReport, theme: &Theme) -> String {
         render_failure(check, theme, &mut output);
     }
     if let Some(repository) = &report.repository {
+        outcomes.before_item(&mut output, theme);
         let gate = &repository.integrity;
         let _ = writeln!(
             output,
@@ -90,19 +115,24 @@ pub fn render(report: &ValidationReport, theme: &Theme) -> String {
             );
         }
     }
+    write_section_gap(&mut output, theme);
     let gate_count = usize::from(report.repository.is_some());
+    let mut summary = ItemSpacing::default();
+    summary.before_item(&mut output, theme);
     let _ = writeln!(
         output,
         "{border} Counted: {} checks + {} repository gate",
         report.checks.len(),
         gate_count
     );
+    summary.before_item(&mut output, theme);
     let _ = writeln!(
         output,
         "{border} {} {}",
         theme.paint(Role::Metadata, "Summary:"),
         format_summary(&report.summary)
     );
+    write_section_gap(&mut output, theme);
     let _ = writeln!(
         output,
         "{}",
@@ -112,21 +142,32 @@ pub fn render(report: &ValidationReport, theme: &Theme) -> String {
 }
 
 fn render_tree(report: &ValidationReport, theme: &Theme, output: &mut String) {
+    let mut items = TreeSpacing::default();
     match &report.selection {
         ValidationSelection::Check { id } => {
             if let Some(check) = report.checks.iter().find(|check| check.check_id == *id) {
-                render_check_line(check, 0, theme, output);
+                render_check_line(check, &[], theme, output, &mut items);
             }
         }
-        ValidationSelection::Suite { id } => render_suite(report, id, 0, theme, output),
-        ValidationSelection::Group { id } => render_group_tree(report, id, theme, output),
+        ValidationSelection::Suite { id } => {
+            render_suite(report, id, &[], theme, output, &mut items)
+        }
+        ValidationSelection::Group { id } => {
+            render_group_tree(report, id, theme, output, &mut items)
+        }
     }
 }
 
-fn render_group_tree(report: &ValidationReport, root: &str, theme: &Theme, output: &mut String) {
+fn render_group_tree(
+    report: &ValidationReport,
+    root: &str,
+    theme: &Theme,
+    output: &mut String,
+    items: &mut TreeSpacing,
+) {
     enum Node {
-        Group(String, usize),
-        Suite(String, usize),
+        Group(String, Vec<bool>),
+        Suite(String, Vec<bool>),
     }
     let groups: BTreeMap<_, _> = report
         .groups
@@ -135,17 +176,17 @@ fn render_group_tree(report: &ValidationReport, root: &str, theme: &Theme, outpu
         .collect();
     let mut seen_groups = BTreeSet::new();
     let mut seen_suites = BTreeSet::new();
-    let mut stack = vec![Node::Group(root.into(), 0)];
+    let mut stack = vec![Node::Group(root.into(), Vec::new())];
     while let Some(node) = stack.pop() {
         match node {
-            Node::Group(id, depth) => {
+            Node::Group(id, branches) => {
                 let group = groups[&id.as_str()];
                 let reused = !seen_groups.insert(id.clone());
+                items.before_item(output, theme, &branches);
                 let _ = writeln!(
                     output,
-                    "{} {}{} {}  {}  {}{}",
-                    vertical_border(theme),
-                    indent(depth),
+                    "{}{} {}  {}  {}{}",
+                    theme.paint(Role::Border, tree::prefix(&branches)),
                     theme.paint(Role::Group, "GROUP"),
                     painted_status(theme, status_from_summary(&group.summary)),
                     id,
@@ -157,23 +198,26 @@ fn render_group_tree(report: &ValidationReport, root: &str, theme: &Theme, outpu
                     }
                 );
                 if !reused {
-                    for member in group.members.iter().rev() {
+                    let member_count = group.members.len();
+                    for (position, member) in group.members.iter().enumerate().rev() {
+                        let mut child_branches = branches.clone();
+                        child_branches.push(position + 1 == member_count);
                         match member {
                             GroupMemberRef::Group { id } => {
-                                stack.push(Node::Group(id.clone(), depth + 1))
+                                stack.push(Node::Group(id.clone(), child_branches))
                             }
                             GroupMemberRef::Suite { id } => {
-                                stack.push(Node::Suite(id.clone(), depth + 1))
+                                stack.push(Node::Suite(id.clone(), child_branches))
                             }
                         }
                     }
                 }
             }
-            Node::Suite(id, depth) => {
+            Node::Suite(id, branches) => {
                 let reused = !seen_suites.insert(id.clone());
-                render_suite_header(report, &id, depth, reused, theme, output);
+                render_suite_header(report, &id, &branches, reused, theme, output, items);
                 if !reused {
-                    render_suite_checks(report, &id, depth + 1, theme, output);
+                    render_suite_checks(report, &id, &branches, theme, output, items);
                 }
             }
         }
@@ -183,32 +227,34 @@ fn render_group_tree(report: &ValidationReport, root: &str, theme: &Theme, outpu
 fn render_suite(
     report: &ValidationReport,
     id: &str,
-    depth: usize,
+    branches: &[bool],
     theme: &Theme,
     output: &mut String,
+    items: &mut TreeSpacing,
 ) {
-    render_suite_header(report, id, depth, false, theme, output);
-    render_suite_checks(report, id, depth + 1, theme, output);
+    render_suite_header(report, id, branches, false, theme, output, items);
+    render_suite_checks(report, id, branches, theme, output, items);
 }
 
 fn render_suite_header(
     report: &ValidationReport,
     id: &str,
-    depth: usize,
+    branches: &[bool],
     reused: bool,
     theme: &Theme,
     output: &mut String,
+    items: &mut TreeSpacing,
 ) {
     let suite = report
         .suites
         .iter()
         .find(|suite| suite.id == id)
         .expect("reported suite");
+    items.before_item(output, theme, branches);
     let _ = writeln!(
         output,
-        "{} {}{} {}  {}  {}  [{}]{}",
-        vertical_border(theme),
-        indent(depth),
+        "{}{} {}  {}  {}  [{}]{}",
+        theme.paint(Role::Border, tree::prefix(branches)),
         theme.paint(Role::Suite, "SUITE"),
         painted_status(theme, status_from_summary(&suite.summary)),
         suite.id,
@@ -225,28 +271,38 @@ fn render_suite_header(
 fn render_suite_checks(
     report: &ValidationReport,
     suite_id: &str,
-    depth: usize,
+    parent_branches: &[bool],
     theme: &Theme,
     output: &mut String,
+    items: &mut TreeSpacing,
 ) {
-    for check in report.checks.iter().filter(
-        |check| matches!(&check.context, CheckContext::Suite { suite_id: id } if id == suite_id),
-    ) {
-        render_check_line(check, depth, theme, output);
+    let checks = report
+        .checks
+        .iter()
+        .filter(
+            |check| matches!(&check.context, CheckContext::Suite { suite_id: id } if id == suite_id),
+        )
+        .collect::<Vec<_>>();
+    let check_count = checks.len();
+    for (position, check) in checks.into_iter().enumerate() {
+        let mut branches = parent_branches.to_vec();
+        branches.push(position + 1 == check_count);
+        render_check_line(check, &branches, theme, output, items);
     }
 }
 
 fn render_check_line(
     check: &CheckExecutionResult,
-    depth: usize,
+    branches: &[bool],
     theme: &Theme,
     output: &mut String,
+    items: &mut TreeSpacing,
 ) {
+    items.before_item(output, theme, branches);
     let _ = writeln!(
         output,
-        "{} {}{} {}  {}  {}",
-        vertical_border(theme),
-        indent(depth),
+        "{}{} {}  {}  {}",
+        theme.paint(Role::Border, tree::prefix(branches)),
         theme.paint(Role::Check, "CHECK"),
         painted_status(theme, check.status),
         check.check_id,
@@ -311,26 +367,62 @@ fn vertical_border(theme: &Theme) -> String {
     theme.paint(Role::Border, "│")
 }
 
-fn indent(depth: usize) -> String {
-    const MAX_VISIBLE_DEPTH: usize = 24;
-    if depth <= MAX_VISIBLE_DEPTH {
-        "  ".repeat(depth)
-    } else {
-        format!("{}… ", "  ".repeat(MAX_VISIBLE_DEPTH))
+#[derive(Default)]
+struct ItemSpacing {
+    has_previous: bool,
+}
+
+impl ItemSpacing {
+    fn before_item(&mut self, output: &mut String, theme: &Theme) {
+        if self.has_previous {
+            write_gap(output, theme, theme.item_gap());
+        }
+        self.has_previous = true;
+    }
+}
+
+#[derive(Default)]
+struct TreeSpacing {
+    has_previous: bool,
+}
+
+impl TreeSpacing {
+    fn before_item(&mut self, output: &mut String, theme: &Theme, branches: &[bool]) {
+        if self.has_previous {
+            write_tree_gap(output, theme, theme.item_gap(), branches);
+        }
+        self.has_previous = true;
+    }
+}
+
+fn write_section_gap(output: &mut String, theme: &Theme) {
+    write_gap(output, theme, theme.section_gap());
+}
+
+fn write_gap(output: &mut String, theme: &Theme, size: usize) {
+    for _ in 0..size {
+        let _ = writeln!(output, "{}", vertical_border(theme));
+    }
+}
+
+fn write_tree_gap(output: &mut String, theme: &Theme, size: usize, branches: &[bool]) {
+    let continuation = theme.paint(Role::Border, tree::continuation(branches));
+    for _ in 0..size {
+        let _ = writeln!(output, "{continuation}");
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{indent, render};
+    use super::render;
     use crate::contracts::{
         config::GroupMemberRef,
         report::{
             CheckContext, CheckExecutionResult, GroupResult, Status, SuiteResult, Summary,
-            ValidationReport, ValidationSelection, REPORT_SCHEMA_VERSION,
+            ToolResult, ValidationReport, ValidationSelection, REPORT_SCHEMA_VERSION,
         },
     };
-    use crate::reporting::theme::{Theme, ThemeProfile};
+    use crate::reporting::theme::{PaletteProfile, PresentationProfile, Theme};
     use console::{measure_text_width, strip_ansi_codes};
 
     #[test]
@@ -351,7 +443,14 @@ mod tests {
             workspace_root: ".".into(),
             started_at_unix_ms: 1,
             duration_ms: 25,
-            tools: Vec::new(),
+            tools: vec![ToolResult {
+                id: "tool".into(),
+                program: "tool".into(),
+                argv: vec!["--version".into()],
+                status: Status::Pass,
+                version: Some("1.0.0".into()),
+                reason: None,
+            }],
             groups: vec![
                 group(
                     "root",
@@ -411,8 +510,24 @@ mod tests {
         assert_eq!(rendered.matches("(shared)").count(), 1);
         assert!(rendered.contains("Counted: 1 checks + 0 repository gate"));
         assert!(rendered.contains("╰─ Validation complete"));
+        for tree_line in [
+            "│ GROUP PASS  root",
+            "│ ├─ GROUP PASS  left",
+            "│ │  └─ SUITE PASS  shared",
+            "│ │     └─ CHECK PASS  shared.check",
+            "│ └─ GROUP PASS  right",
+            "│    └─ SUITE PASS  shared",
+        ] {
+            assert!(
+                rendered.contains(tree_line),
+                "missing tree line: {tree_line}"
+            );
+        }
 
-        let styled = render(&report, &Theme::for_profile(ThemeProfile::Standard));
+        let styled = render(
+            &report,
+            &Theme::resolve(PaletteProfile::Standard, PresentationProfile::Standard),
+        );
         assert!(styled.contains('\u{1b}'));
         assert_eq!(strip_ansi_codes(&styled), rendered);
         assert_eq!(
@@ -428,33 +543,104 @@ mod tests {
         failed.checks[0].reason = Some("command failed".into());
         failed.checks[0].stderr = "diagnostic stderr".into();
         failed.checks[0].stdout = "diagnostic stdout".into();
-        for profile in [
-            ThemeProfile::Plain,
-            ThemeProfile::Standard,
-            ThemeProfile::HighContrast,
-            ThemeProfile::Protanopia,
-            ThemeProfile::Deuteranopia,
-            ThemeProfile::Tritanopia,
-            ThemeProfile::Achromatopsia,
-            ThemeProfile::LowVision,
+        for palette in [
+            PaletteProfile::Plain,
+            PaletteProfile::Standard,
+            PaletteProfile::HighContrast,
+            PaletteProfile::Protanopia,
+            PaletteProfile::Deuteranopia,
+            PaletteProfile::Tritanopia,
+            PaletteProfile::Achromatopsia,
         ] {
-            let rendered = render(&failed, &Theme::for_profile(profile));
-            let stripped = strip_ansi_codes(&rendered);
-            for diagnostic in [
-                "FAIL",
-                "Reason: command failed",
-                "stderr: diagnostic stderr",
-                "stdout: diagnostic stdout",
+            for presentation in [
+                PresentationProfile::Standard,
+                PresentationProfile::LowVision,
             ] {
-                assert!(stripped.contains(diagnostic), "{profile:?}: {stripped}");
+                let rendered = render(&failed, &Theme::resolve(palette, presentation));
+                let stripped = strip_ansi_codes(&rendered);
+                for diagnostic in [
+                    "FAIL",
+                    "Reason: command failed",
+                    "stderr: diagnostic stderr",
+                    "stdout: diagnostic stdout",
+                ] {
+                    assert!(
+                        stripped.contains(diagnostic),
+                        "{palette:?} + {presentation:?}: {stripped}"
+                    );
+                }
             }
+        }
+
+        let regular = render(&report, &Theme::plain());
+        let low_vision = render(
+            &report,
+            &Theme::resolve(PaletteProfile::Plain, PresentationProfile::LowVision),
+        );
+        assert_eq!(
+            console::strip_ansi_codes(&low_vision).lines().count(),
+            regular.lines().count() + 26
+        );
+        assert!(low_vision.contains("\u{1b}"));
+        let regular_without_gaps = regular
+            .lines()
+            .filter(|line| !is_tree_gap(line))
+            .collect::<Vec<_>>();
+        let stripped_low_vision = strip_ansi_codes(&low_vision);
+        let low_vision_without_gaps = stripped_low_vision
+            .lines()
+            .filter(|line| !is_tree_gap(line))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            low_vision_without_gaps, regular_without_gaps,
+            "presentation spacing must not change result content"
+        );
+
+        let lines = stripped_low_vision.lines().collect::<Vec<_>>();
+        for heading in [
+            "Workspace Validator · Result",
+            "Tools",
+            "Execution tree",
+            "Counted outcomes",
+        ] {
+            let heading_index = lines
+                .iter()
+                .position(|line| line.contains(heading))
+                .expect("result heading");
+            assert_eq!(&lines[heading_index + 1..heading_index + 3], &["│", "│"]);
+            assert_ne!(lines[heading_index + 3], "│");
+        }
+        for heading in ["Tools", "Execution tree", "Counted outcomes"] {
+            let heading_index = lines
+                .iter()
+                .position(|line| line.contains(heading))
+                .expect("result section heading");
+            assert_eq!(&lines[heading_index - 2..heading_index], &["│", "│"]);
+            assert_ne!(lines[heading_index - 3], "│");
+        }
+        let footer_index = lines
+            .iter()
+            .position(|line| line.contains("Validation complete"))
+            .expect("result footer");
+        assert_eq!(&lines[footer_index - 2..footer_index], &["│", "│"]);
+        assert_ne!(lines[footer_index - 3], "│");
+
+        for (node, expected_gap) in [
+            ("│ ├─ GROUP PASS  left", "│ │"),
+            ("│ │  └─ SUITE PASS  shared", "│ │  │"),
+            ("│ │     └─ CHECK PASS  shared.check", "│ │     │"),
+            ("│ └─ GROUP PASS  right", "│ │"),
+            ("│    └─ SUITE PASS  shared", "│    │"),
+        ] {
+            let node_index = lines
+                .iter()
+                .position(|line| line.contains(node))
+                .expect("result tree node");
+            assert_eq!(lines[node_index - 1], expected_gap);
         }
     }
 
-    #[test]
-    fn result_tree_indentation_has_a_visible_depth_limit() {
-        assert_eq!(indent(2), "    ");
-        assert_eq!(indent(24), "  ".repeat(24));
-        assert_eq!(indent(25), format!("{}… ", "  ".repeat(24)));
+    fn is_tree_gap(line: &&str) -> bool {
+        line.chars().all(|character| matches!(character, '│' | ' '))
     }
 }

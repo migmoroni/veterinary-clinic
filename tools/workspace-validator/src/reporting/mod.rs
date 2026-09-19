@@ -8,7 +8,8 @@
 pub mod execution;
 /// Rendering of an immutable completed validation report.
 pub mod result;
-/// Accessible visual profiles shared by human presentation stages.
+/// Composable palettes and presentations shared by human reporting stages.
 pub mod theme;
 
 mod format;
+mod tree;

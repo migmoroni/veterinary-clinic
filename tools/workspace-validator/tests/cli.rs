@@ -53,6 +53,7 @@ fn human_report_uses_group_suite_and_check_vocabulary() {
     assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert!(!stdout.contains('\u{1b}'));
+    assert!(stdout.starts_with("╭─ Workspace Validator · Result"));
     for expected in ["GROUP", "SUITE", "CHECK", "Counted outcomes"] {
         assert!(
             stdout.contains(expected),
@@ -62,7 +63,7 @@ fn human_report_uses_group_suite_and_check_vocabulary() {
 }
 
 #[test]
-fn color_profiles_are_explicit_local_and_preserve_plain_content() {
+fn palettes_and_presentations_compose_locally_and_preserve_semantics() {
     let temp = TempDir::new().unwrap();
     let mut value = common::base_config("rustc");
     value["checks"][0]["args"] = serde_json::json!(["--version"]);
@@ -79,18 +80,17 @@ fn color_profiles_are_explicit_local_and_preserve_plain_content() {
     assert!(!plain.stdout.contains(&0x1b));
     let plain_text = String::from_utf8(plain.stdout).unwrap();
 
-    for profile in [
+    for palette in [
         "standard",
         "high-contrast",
         "protanopia",
         "deuteranopia",
         "tritanopia",
         "achromatopsia",
-        "low-vision",
     ] {
         let output = Command::new(bin)
             .args(["validate", "fixture"])
-            .arg(format!("--color={profile}"))
+            .arg(format!("--color={palette}"))
             .arg("--config")
             .arg(&path)
             .env("NO_COLOR", "1")
@@ -98,10 +98,10 @@ fn color_profiles_are_explicit_local_and_preserve_plain_content() {
             .unwrap();
         assert!(
             output.status.success(),
-            "profile {profile}: {}",
+            "palette {palette}: {}",
             String::from_utf8_lossy(&output.stderr)
         );
-        assert!(output.stdout.contains(&0x1b), "profile {profile}");
+        assert!(output.stdout.contains(&0x1b), "palette {palette}");
         let styled = String::from_utf8(output.stdout).unwrap();
         let stripped = console::strip_ansi_codes(&styled);
         for token in [
@@ -110,10 +110,45 @@ fn color_profiles_are_explicit_local_and_preserve_plain_content() {
             "CHECK PASS  fixture.check",
             "Validation complete",
         ] {
-            assert!(stripped.contains(token), "profile {profile}: {stripped}");
+            assert!(stripped.contains(token), "palette {palette}: {stripped}");
             assert!(plain_text.contains(token));
         }
     }
+
+    for presentation in ["standard", "low-vision"] {
+        let output = Command::new(bin)
+            .args(["validate", "fixture"])
+            .arg(format!("--presentation={presentation}"))
+            .arg("--config")
+            .arg(&path)
+            .env("NO_COLOR", "1")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "presentation {presentation}");
+        if presentation == "standard" {
+            assert!(!output.stdout.contains(&0x1b));
+        } else {
+            assert!(output.stdout.contains(&0x1b));
+        }
+        let styled = String::from_utf8(output.stdout).unwrap();
+        let stripped = console::strip_ansi_codes(&styled);
+        assert!(stripped.contains("CHECK PASS  fixture.check"));
+    }
+
+    let composed = Command::new(bin)
+        .args([
+            "validate",
+            "fixture",
+            "--color=deuteranopia",
+            "--presentation=low-vision",
+            "--config",
+        ])
+        .arg(&path)
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+    assert!(composed.status.success());
+    assert!(composed.stdout.contains(&0x1b));
 
     let bare = Command::new(bin)
         .args(["validate", "fixture", "--color", "--config"])
@@ -124,7 +159,13 @@ fn color_profiles_are_explicit_local_and_preserve_plain_content() {
     assert!(bare.stdout.contains(&0x1b));
 
     let check = Command::new(bin)
-        .args(["check", "fixture.check", "--color=deuteranopia", "--config"])
+        .args([
+            "check",
+            "fixture.check",
+            "--color=high-contrast",
+            "--presentation=low-vision",
+            "--config",
+        ])
         .arg(&path)
         .output()
         .unwrap();
@@ -133,19 +174,31 @@ fn color_profiles_are_explicit_local_and_preserve_plain_content() {
 }
 
 #[test]
-fn color_usage_rejects_ambiguous_unknown_and_json_combinations() {
+fn visual_usage_rejects_ambiguous_unknown_and_json_combinations() {
     let temp = TempDir::new().unwrap();
     let path = common::write_config(temp.path(), &common::base_config("rustc"));
     let bin = env!("CARGO_BIN_EXE_workspace-validator");
     for args in [
         vec!["validate", "fixture", "--color", "deuteranopia"],
         vec!["validate", "fixture", "--color=unknown"],
+        vec!["validate", "fixture", "--color=low-vision"],
+        vec!["validate", "fixture", "--presentation"],
+        vec!["validate", "fixture", "--presentation", "low-vision"],
+        vec!["validate", "fixture", "--presentation=high-contrast"],
+        vec!["validate", "fixture", "--presentation=unknown"],
         vec!["validate", "fixture", "--format=json", "--color"],
+        vec![
+            "validate",
+            "fixture",
+            "--format=json",
+            "--presentation=standard",
+        ],
         vec![
             "check",
             "fixture.check",
             "--format=json",
             "--color=standard",
+            "--presentation=low-vision",
         ],
     ] {
         let output = Command::new(bin)
@@ -165,23 +218,33 @@ fn color_usage_rejects_ambiguous_unknown_and_json_combinations() {
 }
 
 #[test]
-fn color_help_lists_every_named_profile_but_not_plain() {
+fn help_lists_palettes_and_presentations_as_distinct_options() {
     let output = Command::new(env!("CARGO_BIN_EXE_workspace-validator"))
         .args(["validate", "--help"])
         .output()
         .unwrap();
     let stdout = String::from_utf8(output.stdout).unwrap();
-    for profile in [
+    for palette in [
         "standard",
         "high-contrast",
         "protanopia",
         "deuteranopia",
         "tritanopia",
         "achromatopsia",
-        "low-vision",
     ] {
-        assert!(stdout.contains(profile), "missing {profile} in:\n{stdout}");
+        assert!(stdout.contains(palette), "missing {palette} in:\n{stdout}");
     }
+    assert!(stdout.contains("--color[=<PALETTE>]"), "{stdout}");
+    assert!(stdout.contains("--presentation=<MODE>"), "{stdout}");
+    assert!(
+        stdout.contains("[possible values: standard, high-contrast, protanopia, deuteranopia, tritanopia, achromatopsia]"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("[possible values: standard, low-vision]"),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("[possible values: standard, high-contrast, low-vision]"));
     assert!(!stdout.contains("plain"));
 }
 

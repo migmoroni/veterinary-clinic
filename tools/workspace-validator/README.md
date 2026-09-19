@@ -13,6 +13,8 @@ cargo run -p workspace-validator -- config validate
 cargo run -p workspace-validator -- validate [group-or-suite]
 cargo run -p workspace-validator -- validate fast --color
 cargo run -p workspace-validator -- validate fast --color=deuteranopia
+cargo run -p workspace-validator -- validate fast --presentation=low-vision
+cargo run -p workspace-validator -- validate fast --color=deuteranopia --presentation=low-vision
 cargo run -p workspace-validator -- check <check-id>
 cargo run -p workspace-validator -- list --tree
 cargo run -p workspace-validator -- explain group <group-id>
@@ -30,12 +32,20 @@ select either a group or a suite. The `check` command selects a reusable check
 directly at the workspace root.
 
 Human output is plain by default and never enables styling from TTY detection.
-`--color` selects the standard palette, while a named profile requires the
-unambiguous `--color=<profile>` form. The same option is available to
-`validate` and `check`. An explicit color option takes precedence over
-`NO_COLOR`; without the option, output remains plain whether or not that
-environment variable is defined. JSON and `--color` are intentionally
-incompatible because the versioned document contains no presentation state.
+Visual accessibility is composed from two independent axes: `--color` chooses
+only a palette, while `--presentation=<mode>` chooses only layout and emphasis.
+Both options are available to `validate` and `check` and may be combined.
+`--color` without a value selects the standard palette; a named palette
+requires the unambiguous `--color=<palette>` form. A presentation always
+requires `=` and a value. Neither option changes report data.
+
+`NO_COLOR` controls only the implicit chromatic choice. Without `--color`, the
+palette remains plain whether or not `NO_COLOR` exists; an explicit `--color`
+selects the requested palette even when `NO_COLOR` is set. Consequently,
+`--presentation=low-vision` can provide expanded, non-chromatic output, while
+`--color=deuteranopia --presentation=low-vision` combines that layout with a
+specific palette. JSON is intentionally incompatible with either visual option
+because the versioned document contains no theme or presentation state.
 
 ## Groups, suites, and checks
 
@@ -128,25 +138,48 @@ Color is supplementary: statuses (`PASS`, `FAIL`, `BLOCKED`, `SKIPPED`), node
 types (`GROUP`, `SUITE`, `CHECK`, `TOOL`, `GATE`), hierarchy, paths and
 diagnostic labels remain written in every profile.
 
-Structural borders use the terminal's default foreground in ordinary profiles.
-Profiles with a dedicated contrast requirement may override that semantic role;
-`high-contrast`, for example, uses one continuous cyan border around both
-execution and result output.
+Structural borders use the foreground defined by the active palette. The
+`high-contrast` palette gives them its own high-visibility color, while a plain
+palette keeps the terminal's default foreground.
 
-| Profile | Intended presentation |
+| Palette | Color policy |
 | --- | --- |
 | `standard` | Familiar terminal colors with textual labels |
-| `high-contrast` | Strong weight and attributes without dim text |
+| `high-contrast` | Bright terminal colors and strongly differentiated structural borders |
 | `protanopia` | Avoids red-green distinctions for reduced red perception |
 | `deuteranopia` | Avoids red-green distinctions for reduced green perception |
 | `tritanopia` | Avoids documented blue-green, purple-red and yellow-pink pairs |
 | `achromatopsia` | Uses typographic attributes without chromatic hues |
-| `low-vision` | Uses high-intensity, non-dim tokens sparingly |
 
-These profiles are presentation aids, not medical certification or a guarantee
-of contrast on every terminal. Terminal palettes, fonts and background colors
-remain controlled by the user's environment; choose the profile that is most
-readable there.
+| Presentation | Layout and emphasis policy |
+| --- | --- |
+| `standard` | Regular density, spacing and progress width |
+| `low-vision` | Removes dim styling, widens progress, adds two lines between major sections and one line between individual entries |
+
+Execution and result trees use the same explicit connectors for groups, suites,
+and checks in every presentation. In `low-vision`, spacing inside those
+hierarchies preserves their vertical connectors, so related nodes remain
+visually continuous. Execution stages use the two-line section gap, while nodes
+within a stage use the one-line item gap. In the result, every major division
+receives the two-line section gap above and below, while individual entries
+retain the one-line item gap. Human output always leaves one blank line between
+the completed execution block and its detailed result.
+
+For example:
+
+```sh
+workspace-validator validate fast --presentation=low-vision
+workspace-validator validate fast --color=high-contrast --presentation=low-vision
+workspace-validator validate fast --color=achromatopsia --presentation=low-vision
+workspace-validator check rust.workspace.compile --color=protanopia --presentation=low-vision
+```
+
+These options are presentation aids, not medical certification or a guarantee
+of contrast on every terminal. The application cannot change font family,
+font size, zoom, DPI, background, or the terminal's configured color values.
+Use the terminal's own font and zoom controls alongside the mode that is most
+readable there. Color never carries exclusive meaning: statuses, node types,
+hierarchy, paths, counts, and diagnostic labels remain explicit text.
 
 An initially dirty Git tree is accepted. The optional repository provider
 fingerprints every Git-visible path before and after execution. Its synthetic
@@ -162,10 +195,13 @@ plan. `execution/groups.rs` traverses groups iteratively,
 `execution/suites.rs` executes suites, and `execution/checks.rs` owns concrete
 check execution. `repository` captures Git state. Under `reporting`,
 `execution` presents active progress, `result/human` renders themed completed
-reports, `result/json` serializes the isolated versioned document, and `theme`
-owns all semantic palettes. The private `format` module contains shared plain
-text formatting. `cli` selects one theme instance and composes these lifecycle
-stages with the public commands and read-only inspections.
+reports, and `result/json` serializes the isolated versioned document. The
+private `theme/palette` module owns colors, `theme/presentation` owns metrics
+and emphasis, `theme/style` owns deterministic merge primitives, and
+`theme/mod` resolves one immutable combination for both human lifecycle stages.
+The private `format` module contains shared plain text formatting. `cli` selects
+the two independent axes and composes these lifecycle stages with the public
+commands and read-only inspections.
 
 The generic DAG operations, subprocess executor, and error type remain in
 `dag.rs`, `process.rs`, and `error.rs`. Execution publishes typed group and
