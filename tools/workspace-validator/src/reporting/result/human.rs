@@ -315,31 +315,75 @@ fn render_failure(check: &CheckExecutionResult, theme: &Theme, output: &mut Stri
         return;
     }
     if let Some(reason) = &check.reason {
-        let _ = writeln!(
-            output,
-            "{}       {} {}",
-            vertical_border(theme),
-            theme.paint(Role::DiagnosticLabel, "Reason:"),
-            theme.paint(Role::DiagnosticContent, reason)
-        );
+        render_diagnostic("Reason:", reason, theme, output);
     }
     if !check.stderr.is_empty() {
-        let _ = writeln!(
+        render_diagnostic(
+            if check.stderr_truncated {
+                "stderr (tail, truncated):"
+            } else {
+                "stderr:"
+            },
+            &check.stderr,
+            theme,
             output,
-            "{}       {} {}",
-            vertical_border(theme),
-            theme.paint(Role::DiagnosticLabel, "stderr:"),
-            theme.paint(Role::DiagnosticContent, check.stderr.trim_end())
         );
     }
     if !check.stdout.is_empty() {
+        render_diagnostic(
+            if check.stdout_truncated {
+                "stdout (tail, truncated):"
+            } else {
+                "stdout:"
+            },
+            &check.stdout,
+            theme,
+            output,
+        );
+    }
+}
+
+/// Keeps arbitrary subprocess output inside the report frame. Compact values
+/// stay beside their label, while multiline values receive a nested guide so
+/// embedded line breaks cannot escape the surrounding result structure.
+fn render_diagnostic(label: &str, content: &str, theme: &Theme, output: &mut String) {
+    let content = content.trim_end_matches(['\r', '\n']);
+    let mut lines = content
+        .split('\n')
+        .map(|line| line.strip_suffix('\r').unwrap_or(line));
+    let first = lines.next().unwrap_or_default();
+    let Some(second) = lines.next() else {
         let _ = writeln!(
             output,
             "{}       {} {}",
             vertical_border(theme),
-            theme.paint(Role::DiagnosticLabel, "stdout:"),
-            theme.paint(Role::DiagnosticContent, check.stdout.trim_end())
+            theme.paint(Role::DiagnosticLabel, label),
+            theme.paint(Role::DiagnosticContent, first)
         );
+        return;
+    };
+
+    let _ = writeln!(
+        output,
+        "{}       {}",
+        vertical_border(theme),
+        theme.paint(Role::DiagnosticLabel, label)
+    );
+    for line in std::iter::once(first)
+        .chain(std::iter::once(second))
+        .chain(lines)
+    {
+        let border = vertical_border(theme);
+        let guide = theme.paint(Role::Border, "│");
+        if line.is_empty() {
+            let _ = writeln!(output, "{border}       {guide}");
+        } else {
+            let _ = writeln!(
+                output,
+                "{border}       {guide} {}",
+                theme.paint(Role::DiagnosticContent, line)
+            );
+        }
     }
 }
 
@@ -541,8 +585,8 @@ mod tests {
         let mut failed = report.clone();
         failed.checks[0].status = Status::Fail;
         failed.checks[0].reason = Some("command failed".into());
-        failed.checks[0].stderr = "diagnostic stderr".into();
-        failed.checks[0].stdout = "diagnostic stdout".into();
+        failed.checks[0].stderr = "diagnostic stderr\nsecond stderr line\n".into();
+        failed.checks[0].stdout = "diagnostic stdout\n\nlast stdout line\n".into();
         for palette in [
             PaletteProfile::Plain,
             PaletteProfile::Standard,
@@ -561,8 +605,8 @@ mod tests {
                 for diagnostic in [
                     "FAIL",
                     "Reason: command failed",
-                    "stderr: diagnostic stderr",
-                    "stdout: diagnostic stdout",
+                    "stderr:\n│       │ diagnostic stderr\n│       │ second stderr line",
+                    "stdout:\n│       │ diagnostic stdout\n│       │\n│       │ last stdout line",
                 ] {
                     assert!(
                         stripped.contains(diagnostic),

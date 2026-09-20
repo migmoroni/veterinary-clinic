@@ -134,6 +134,11 @@ summaries aggregate their unique descendant checks for diagnosis, while the
 overall summary counts only concrete checks and the optional repository gate.
 Portable paths use workspace-relative forms and `workspaceRoot: "."`.
 
+Multiline `stdout` and `stderr` diagnostics render as nested blocks. Every
+content line, including an empty one, retains the outer report border and an
+inner guide; truncated streams identify themselves as tails. The JSON report
+continues to preserve the captured stream values and truncation flags directly.
+
 Color is supplementary: statuses (`PASS`, `FAIL`, `BLOCKED`, `SKIPPED`), node
 types (`GROUP`, `SUITE`, `CHECK`, `TOOL`, `GATE`), hierarchy, paths and
 diagnostic labels remain written in every profile.
@@ -222,3 +227,25 @@ or querying the repository.
 | 3 | invalid CLI usage or configuration |
 | 4 | internal executor/report failure |
 | 130 | interrupted by the user |
+
+## Outcome fixtures
+
+The opt-in fixture workspace under [`fixtures/outcomes`](fixtures/outcomes)
+exercises successful, failed, blocked, and skipped checks with real subprocess
+execution and diagnostics. Its local `.validation/config.json` is discovered
+only when validation starts inside that fixture tree or when `--config` names
+it explicitly. Validation started elsewhere never traverses child directories
+looking for additional configurations.
+
+The fixture crates are also listed in the root Cargo workspace `exclude`
+contract. Consequently, root checks using `--workspace` do not compile or run
+the intentional failure. Their integration assertions use Rust's `#[ignore]`
+and run only through the documented `--ignored` command. The validator has no
+generic source ignore file:
+source discovery belongs to each invoked tool, whose native include/exclude
+rules remain authoritative. Explicit configuration selection and workspace
+boundaries provide isolation without claiming to override Cargo, Svelte, Git,
+or another check implementation.
+
+See the [fixture README](fixtures/outcomes/README.md) for commands and expected
+exit codes.

@@ -6,3 +6,7 @@ members = [
 	"tools/knowledge-builder",
 	"tools/workspace-validator"
 ]
+exclude = [
+	"tools/workspace-validator/fixtures/outcomes/pass",
+	"tools/workspace-validator/fixtures/outcomes/fail"
+]
