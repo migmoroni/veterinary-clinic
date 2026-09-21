@@ -35,32 +35,36 @@ pub(super) fn run(
         progress.suite_reused(path, suite, result);
         return;
     }
-    progress.suite_started(path, suite, suite.check_ids.len());
+    progress.suite_started(path, suite, suite.checks.len());
     let mut local = BTreeMap::new();
-    for (index, check_id) in suite.check_ids.iter().enumerate() {
-        let check = &context.validated.checks[check_id];
-        progress.check_started(path, index + 1, suite.check_ids.len(), check);
+    for (index, invocation) in suite.checks.iter().enumerate() {
+        let check = &context.validated.checks[&invocation.check_id];
+        progress.check_started(path, index + 1, suite.checks.len(), check);
         let result = checks::execute(
             context.validated,
             check,
-            CheckContext::Suite {
-                suite_id: suite.id.clone(),
+            checks::CheckRunContext {
+                arguments: &invocation.arguments,
+                depends_on: &invocation.depends_on,
+                report_context: CheckContext::Suite {
+                    suite_id: suite.id.clone(),
+                },
+                cwd: &suite.working_directory,
+                local: &local,
+                tools: context.tools,
+                cancelled: context.cancelled,
             },
-            &suite.working_directory,
-            &local,
-            context.tools,
-            context.cancelled,
         );
-        local.insert(check_id.clone(), result.status);
+        local.insert(invocation.check_id.clone(), result.status);
         collections.check_results.insert(
             CheckExecutionKey::Suite {
                 suite_id: suite.id.clone(),
-                check_id: check_id.clone(),
+                check_id: invocation.check_id.clone(),
             },
             result.clone(),
         );
         collections.ordered_results.push(result.clone());
-        progress.check_finished(path, index + 1, suite.check_ids.len(), &result);
+        progress.check_finished(path, index + 1, suite.checks.len(), &result);
     }
     let result = build_result(suite, context.plan, &collections.check_results);
     progress.suite_finished(path, suite, &result);
@@ -83,6 +87,10 @@ fn build_result(
         working_directory: suite.relative_working_directory.clone(),
         check_duration_ms: concrete.iter().map(|result| result.duration_ms).sum(),
         summary: Summary::from_statuses(concrete.iter().map(|result| result.status)),
-        check_ids: suite.check_ids.clone(),
+        check_ids: suite
+            .checks
+            .iter()
+            .map(|invocation| invocation.check_id.clone())
+            .collect(),
     }
 }

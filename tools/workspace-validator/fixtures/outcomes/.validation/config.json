@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schemas/config.schema.json",
-  "schemaVersion": 4,
+  "schemaVersion": 6,
   "workspaceRoot": "..",
   "defaultGroup": "outcomes.all",
   "outputLimitBytes": 1048576,
@@ -26,9 +26,8 @@
       "label": "Passing code",
       "description": "Runs a passing Rust test fixture.",
       "toolId": "cargo",
-      "args": ["test", "--quiet", "--locked", "-p", "workspace-validator-pass-fixture"],
+      "args": ["test", "--quiet", "--locked", "{target}"],
       "requiresTools": [],
-      "dependsOn": [],
       "timeoutSeconds": 120
     },
     {
@@ -36,9 +35,8 @@
       "label": "Failing code",
       "description": "Runs an intentionally failing Rust test fixture.",
       "toolId": "cargo",
-      "args": ["test", "--quiet", "--locked", "-p", "workspace-validator-fail-fixture"],
+      "args": ["test", "--quiet", "--locked", "{target}"],
       "requiresTools": [],
-      "dependsOn": [],
       "timeoutSeconds": 120
     },
     {
@@ -46,9 +44,8 @@
       "label": "Skipped after failure",
       "description": "Demonstrates a check skipped because its dependency did not pass.",
       "toolId": "cargo",
-      "args": ["test", "--quiet", "--locked", "-p", "workspace-validator-pass-fixture"],
+      "args": ["test", "--quiet", "--locked", "{target}"],
       "requiresTools": [],
-      "dependsOn": ["outcome.fail"],
       "timeoutSeconds": 120
     },
     {
@@ -58,7 +55,6 @@
       "toolId": "intentionally-unavailable",
       "args": ["run"],
       "requiresTools": [],
-      "dependsOn": [],
       "timeoutSeconds": 120
     }
   ],
@@ -67,19 +63,44 @@
       "id": "outcomes.pass.suite",
       "label": "Passing outcome",
       "description": "Contains code that passes validation.",
-      "checks": ["outcome.pass"]
+      "checks": [
+        {
+          "checkId": "outcome.pass",
+          "parameters": {
+            "target": ["-p", "workspace-validator-pass-fixture"]
+          },
+          "dependsOn": []
+        }
+      ]
     },
     {
       "id": "outcomes.fail.suite",
       "label": "Failure and skip outcomes",
       "description": "Contains a failure and its skipped dependent check.",
-      "checks": ["outcome.fail", "outcome.skipped"]
+      "checks": [
+        {
+          "checkId": "outcome.fail",
+          "parameters": {
+            "target": ["-p", "workspace-validator-fail-fixture"]
+          },
+          "dependsOn": []
+        },
+        {
+          "checkId": "outcome.skipped",
+          "parameters": {
+            "target": ["-p", "workspace-validator-pass-fixture"]
+          },
+          "dependsOn": ["outcome.fail"]
+        }
+      ]
     },
     {
       "id": "outcomes.blocked.suite",
       "label": "Blocked outcome",
       "description": "Contains a check whose required tool is unavailable.",
-      "checks": ["outcome.blocked"]
+      "checks": [
+        { "checkId": "outcome.blocked", "dependsOn": [] }
+      ]
     }
   ],
   "groups": [

@@ -3,10 +3,10 @@ use std::{fs, path::Path};
 
 pub fn base_config(program: impl AsRef<Path>) -> Value {
     json!({
-        "schemaVersion":4,"workspaceRoot":".","defaultGroup":"all","outputLimitBytes":4096,
+        "schemaVersion":6,"workspaceRoot":".","defaultGroup":"all","outputLimitBytes":4096,
         "tools":[{"id":"fixture","program":program.as_ref(),"requiresTools":[],"versionArgs":["--version"],"versionParser":"firstSemver"}],
-        "checks":[{"id":"fixture.check","label":"Fixture","description":"Runs the fixture.","toolId":"fixture","args":["run"],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5}],
-        "suites":[{"id":"fixture","label":"Fixture","description":"All checks.","checks":["fixture.check"]}],
+        "checks":[{"id":"fixture.check","label":"Fixture","description":"Runs the fixture.","toolId":"fixture","args":["run"],"requiresTools":[],"timeoutSeconds":5}],
+        "suites":[{"id":"fixture","label":"Fixture","description":"All checks.","checks":[{"checkId":"fixture.check","dependsOn":[]}]}],
         "groups":[{"id":"all","label":"All","description":"All validation.","members":[{"kind":"suite","id":"fixture"}]}]
     })
 }

@@ -45,8 +45,8 @@
     "schemaVersion": {
       "type": "integer",
       "format": "uint32",
-      "maximum": 4,
-      "minimum": 4
+      "maximum": 6,
+      "minimum": 6
     },
     "suites": {
       "type": "array",
@@ -84,13 +84,6 @@
           "items": {
             "type": "string",
             "pattern": "^[^\\u0000]*$"
-          }
-        },
-        "dependsOn": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
           }
         },
         "description": {
@@ -133,7 +126,6 @@
         "toolId",
         "args",
         "requiresTools",
-        "dependsOn",
         "timeoutSeconds"
       ]
     },
@@ -210,6 +202,19 @@
         }
       ]
     },
+    "ParameterValue": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
     "RepositoryConfig": {
       "type": "object",
       "properties": {
@@ -237,14 +242,41 @@
         "git"
       ]
     },
+    "SuiteCheckConfig": {
+      "type": "object",
+      "properties": {
+        "checkId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+          }
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ParameterValue"
+          },
+          "default": {}
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "checkId",
+        "dependsOn"
+      ]
+    },
     "SuiteConfig": {
       "type": "object",
       "properties": {
         "checks": {
           "type": "array",
           "items": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+            "$ref": "#/$defs/SuiteCheckConfig"
           },
           "minItems": 1
         },

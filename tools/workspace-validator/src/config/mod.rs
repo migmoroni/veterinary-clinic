@@ -2,6 +2,7 @@
 
 mod directories;
 mod loader;
+pub(crate) mod parameters;
 mod validation;
 
 pub use directories::ResolvedSuiteDirectory;

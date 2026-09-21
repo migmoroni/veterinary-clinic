@@ -16,8 +16,8 @@ fn validates_distinct_groups_suites_order_levels_and_directories() {
     let mut value = common::base_config("rustc");
     value["defaultGroup"] = json!("root");
     value["suites"] = json!([
-        {"id":"root.suite","label":"Root suite","description":"Runs at root.","checks":["fixture.check"]},
-        {"id":"child.suite","label":"Child suite","description":"Runs in child.","workingDirectory":"child","checks":["fixture.check"]}
+        {"id":"root.suite","label":"Root suite","description":"Runs at root.","checks":[{"checkId":"fixture.check","dependsOn":[]}]},
+        {"id":"child.suite","label":"Child suite","description":"Runs in child.","workingDirectory":"child","checks":[{"checkId":"fixture.check","dependsOn":[]}]}
     ]);
     value["groups"] = json!([
         {"id":"shared","label":"Shared","description":"Shared group.","members":[{"kind":"suite","id":"child.suite"}]},
@@ -51,11 +51,11 @@ fn validates_distinct_groups_suites_order_levels_and_directories() {
 }
 
 #[test]
-fn rejects_v3_collisions_invalid_defaults_and_closed_shapes() {
+fn rejects_previous_schema_collisions_invalid_defaults_and_closed_shapes() {
     let temp = TempDir::new().unwrap();
-    let mut v3 = common::base_config("rustc");
-    v3["schemaVersion"] = json!(3);
-    assert!(rejects(&temp, &v3));
+    let mut previous = common::base_config("rustc");
+    previous["schemaVersion"] = json!(5);
+    assert!(rejects(&temp, &previous));
 
     let mut collision = common::base_config("rustc");
     collision["groups"][0]["id"] = json!("fixture");
@@ -81,6 +81,14 @@ fn rejects_v3_collisions_invalid_defaults_and_closed_shapes() {
     let mut invalid_kind = common::base_config("rustc");
     invalid_kind["groups"][0]["members"][0]["kind"] = json!("check");
     assert!(rejects(&temp, &invalid_kind));
+
+    let mut check_dependency = common::base_config("rustc");
+    check_dependency["checks"][0]["dependsOn"] = json!([]);
+    assert!(rejects(&temp, &check_dependency));
+
+    let mut string_check_reference = common::base_config("rustc");
+    string_check_reference["suites"][0]["checks"] = json!(["fixture.check"]);
+    assert!(rejects(&temp, &string_check_reference));
 }
 
 #[test]
@@ -121,14 +129,83 @@ fn rejects_missing_late_check_dependency_and_reserved_id() {
     let temp = TempDir::new().unwrap();
     let mut value = common::base_config("rustc");
     value["checks"] = json!([
-        {"id":"dependent","label":"Dependent","description":"Depends.","toolId":"fixture","args":[],"requiresTools":[],"dependsOn":["base"],"timeoutSeconds":5},
-        {"id":"base","label":"Base","description":"Base.","toolId":"fixture","args":[],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5}
+        {"id":"dependent","label":"Dependent","description":"Depends.","toolId":"fixture","args":[],"requiresTools":[],"timeoutSeconds":5},
+        {"id":"base","label":"Base","description":"Base.","toolId":"fixture","args":[],"requiresTools":[],"timeoutSeconds":5}
     ]);
-    value["suites"][0]["checks"] = json!(["dependent", "base"]);
+    value["suites"][0]["checks"] = json!([
+        {"checkId":"dependent","dependsOn":["base"]},
+        {"checkId":"base","dependsOn":[]}
+    ]);
     assert!(rejects(&temp, &value));
     value["checks"][1]["id"] = json!("repository.integrity");
-    value["suites"][0]["checks"] = json!(["repository.integrity", "dependent"]);
+    value["suites"][0]["checks"] = json!([
+        {"checkId":"repository.integrity","dependsOn":[]},
+        {"checkId":"dependent","dependsOn":["repository.integrity"]}
+    ]);
     assert!(rejects(&temp, &value));
+}
+
+#[test]
+fn rejects_repeated_checks_and_invalid_suite_parameters() {
+    let temp = TempDir::new().unwrap();
+    let mut repeated = common::base_config("rustc");
+    repeated["suites"][0]["checks"] = json!([
+        {"checkId":"fixture.check","dependsOn":[]},
+        {"checkId":"fixture.check","dependsOn":[]}
+    ]);
+    assert!(rejects(&temp, &repeated));
+
+    let mut unknown_parameter = common::base_config("rustc");
+    unknown_parameter["suites"][0]["checks"][0]["parameters"] = json!({"unknown":"value"});
+    assert!(rejects(&temp, &unknown_parameter));
+
+    let mut nul_parameter = common::base_config("rustc");
+    nul_parameter["checks"][0]["args"] = json!(["run", "{target}"]);
+    nul_parameter["suites"][0]["checks"][0]["parameters"] = json!({"target":["bad\0argument"]});
+    assert!(rejects(&temp, &nul_parameter));
+
+    let mut missing_dependency = common::base_config("rustc");
+    missing_dependency["suites"][0]["checks"][0]["dependsOn"] = json!(["missing"]);
+    assert!(rejects(&temp, &missing_dependency));
+}
+
+#[test]
+fn resolves_inferred_parameters_at_exact_argument_positions() {
+    let temp = TempDir::new().unwrap();
+    let mut value = common::base_config("rustc");
+    value["checks"][0]["args"] = json!([
+        "run",
+        "{single}",
+        "middle",
+        "{multiple}",
+        "{absent}",
+        "{single}",
+        "--literal={single}"
+    ]);
+    value["suites"][0]["checks"][0]["parameters"] = json!({
+        "single": "one argument",
+        "multiple": ["two", "{single}"]
+    });
+
+    let validated = config::load(
+        Some(&common::write_config(temp.path(), &value)),
+        temp.path(),
+    )
+    .unwrap();
+    let plan = planning::suite(&validated, "fixture").unwrap();
+
+    assert_eq!(
+        plan.suites[0].checks[0].arguments,
+        [
+            "run",
+            "one argument",
+            "middle",
+            "two",
+            "{single}",
+            "one argument",
+            "--literal={single}"
+        ]
+    );
 }
 
 #[test]

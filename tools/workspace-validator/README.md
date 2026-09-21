@@ -49,41 +49,51 @@ because the versioned document contains no theme or presentation state.
 
 ## Groups, suites, and checks
 
-Schema version 4 separates the three concepts:
+The normative ownership rules and extension criteria for the configuration
+contract are documented in [`CONFIG_DESIGN.md`](CONFIG_DESIGN.md).
+
+Schema version 6 separates the three concepts:
 
 - a group composes typed group and suite references in deterministic order;
-- a suite executes one or more checks in one resolved working directory;
-- a check describes one reusable command without knowing its suite or group.
+- a suite executes one or more contextual check invocations in one resolved
+  working directory;
+- a check describes one reusable base command without knowing its suite or
+  group.
 
 ```json
 {
   "$schema": "../tools/workspace-validator/schemas/config.schema.json",
-  "schemaVersion": 4,
+  "schemaVersion": 6,
   "workspaceRoot": "..",
   "defaultGroup": "all",
   "outputLimitBytes": 4096,
   "tools": [{
-    "id": "rustc",
-    "program": "rustc",
+    "id": "cargo",
+    "program": "cargo",
     "requiresTools": [],
     "versionArgs": ["--version"],
     "versionParser": "firstSemver"
   }],
   "checks": [{
-    "id": "compile",
+    "id": "rust.cargo.compile",
     "label": "Compile",
     "description": "Checks that Rust source compiles.",
-    "toolId": "rustc",
-    "args": ["--version"],
+    "toolId": "cargo",
+    "args": ["check", "{target}"],
     "requiresTools": [],
-    "dependsOn": [],
     "timeoutSeconds": 30
   }],
   "suites": [{
     "id": "rust.compile",
     "label": "Compile",
     "description": "Compiles Rust code.",
-    "checks": ["compile"]
+    "checks": [{
+      "checkId": "rust.cargo.compile",
+      "parameters": {
+        "target": ["--workspace", "--all-targets"]
+      },
+      "dependsOn": []
+    }]
   }],
   "groups": [{
     "id": "all",
@@ -93,6 +103,18 @@ Schema version 4 separates the three concepts:
   }]
 }
 ```
+
+A check argument formed entirely as `{name}` is a structured placeholder. A
+suite invocation binds placeholders through `parameters`: a string produces
+one argument and an array produces zero or more arguments at that exact
+position. Missing parameters produce no arguments. Partial, recursive, and
+shell interpolation do not exist, and a supplied parameter that is not present
+in the check's argument template invalidates the complete configuration.
+
+`dependsOn` is suite-local and references an earlier `checkId` in that same
+suite. A check may occur only once per suite, so `checkId` is also the invocation
+identity. Direct `check <id>` execution omits every placeholder and runs the
+resulting general command at the workspace root.
 
 Only suites accept `workingDirectory`. An explicit directory resolves directly
 against `workspaceRoot`; omission uses the workspace root. Absolute paths,
@@ -176,7 +198,7 @@ For example:
 workspace-validator validate fast --presentation=low-vision
 workspace-validator validate fast --color=high-contrast --presentation=low-vision
 workspace-validator validate fast --color=achromatopsia --presentation=low-vision
-workspace-validator check rust.workspace.compile --color=protanopia --presentation=low-vision
+workspace-validator check rust.cargo.compile --color=protanopia --presentation=low-vision
 ```
 
 These options are presentation aids, not medical certification or a guarantee

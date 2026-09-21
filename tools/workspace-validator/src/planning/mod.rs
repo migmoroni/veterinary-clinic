@@ -1,9 +1,11 @@
 //! Immutable planning for group, suite, and direct-check selections.
 
 use crate::{
-    config::ValidatedConfig,
-    contracts::{config::GroupMemberRef, report::ValidationSelection},
-    dag::dependency_order,
+    config::{parameters, ValidatedConfig},
+    contracts::{
+        config::{GroupMemberRef, ParameterValue},
+        report::ValidationSelection,
+    },
 };
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -53,9 +55,19 @@ pub struct PlannedSuite {
     pub id: String,
     pub label: String,
     pub description: String,
-    pub check_ids: Vec<String>,
+    pub checks: Vec<PlannedSuiteCheck>,
     pub working_directory: PathBuf,
     pub relative_working_directory: String,
+}
+
+/// Resolved arguments, bindings, and dependencies for one reusable check.
+#[derive(Clone, Debug)]
+#[allow(missing_docs)]
+pub struct PlannedSuiteCheck {
+    pub check_id: String,
+    pub arguments: Vec<String>,
+    pub parameters: BTreeMap<String, ParameterValue>,
+    pub depends_on: Vec<String>,
 }
 
 /// One contextual check invocation in a validation plan.
@@ -176,7 +188,19 @@ fn build_plan(
                 id: id.clone(),
                 label: definition.label.clone(),
                 description: definition.description.clone(),
-                check_ids: definition.checks.clone(),
+                checks: definition
+                    .checks
+                    .iter()
+                    .map(|invocation| PlannedSuiteCheck {
+                        check_id: invocation.check_id.clone(),
+                        arguments: parameters::expand(
+                            &validated.checks[&invocation.check_id].args,
+                            &invocation.parameters,
+                        ),
+                        parameters: invocation.parameters.clone(),
+                        depends_on: invocation.depends_on.clone(),
+                    })
+                    .collect(),
                 working_directory: directory.absolute.clone(),
                 relative_working_directory: directory.relative.clone(),
             }
@@ -187,18 +211,18 @@ fn build_plan(
     let mut suite_check_executions = BTreeMap::new();
     for suite in &suites {
         let keys = suite
-            .check_ids
+            .checks
             .iter()
-            .map(|check_id| CheckExecutionKey::Suite {
+            .map(|invocation| CheckExecutionKey::Suite {
                 suite_id: suite.id.clone(),
-                check_id: check_id.clone(),
+                check_id: invocation.check_id.clone(),
             })
             .collect::<Vec<_>>();
-        for (check_id, key) in suite.check_ids.iter().zip(keys.iter().cloned()) {
+        for (invocation, key) in suite.checks.iter().zip(keys.iter().cloned()) {
             check_order.push(key.clone());
             check_executions.push(PlannedCheckExecution {
                 key,
-                check_id: check_id.clone(),
+                check_id: invocation.check_id.clone(),
                 suite_id: Some(suite.id.clone()),
             });
         }
@@ -247,32 +271,20 @@ fn build_plan(
     })
 }
 
-/// Plans a direct check and its dependency closure at the workspace root.
+/// Plans a direct check whose placeholders are omitted at the workspace root.
 pub fn check(validated: &ValidatedConfig, id: &str) -> Result<ValidationPlan, String> {
     if !validated.checks.contains_key(id) {
         return Err(format!("check {id} does not exist"));
     }
-    let graph = validated
-        .checks
-        .iter()
-        .map(|(id, check)| (id.clone(), check.depends_on.clone()))
-        .collect();
-    let order = dependency_order(id, &graph);
-    let check_order = order
-        .iter()
-        .map(|check_id| CheckExecutionKey::Direct {
-            check_id: check_id.clone(),
-        })
-        .collect::<Vec<_>>();
-    let check_executions = order
-        .into_iter()
-        .zip(check_order.iter().cloned())
-        .map(|(check_id, key)| PlannedCheckExecution {
-            key,
-            check_id,
-            suite_id: None,
-        })
-        .collect();
+    let key = CheckExecutionKey::Direct {
+        check_id: id.into(),
+    };
+    let check_order = vec![key.clone()];
+    let check_executions = vec![PlannedCheckExecution {
+        key,
+        check_id: id.into(),
+        suite_id: None,
+    }];
     Ok(ValidationPlan {
         selection: ValidationSelection::Check { id: id.into() },
         groups: Vec::new(),

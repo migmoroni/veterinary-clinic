@@ -63,17 +63,17 @@ fn memoizes_groups_and_suites_but_executes_checks_per_suite_context() {
     }
     let log = temp.path().join("runs.log");
     let tool = temp.path().join("tool");
-    common::executable(&tool,"#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; else printf '%s:%s\\n' \"$1\" \"$PWD\" >> \"$2\"; fi\n");
+    common::executable(&tool,"#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; else printf '%s:%s:%s\\n' \"$1\" \"$3\" \"$PWD\" >> \"$2\"; fi\n");
     let value = json!({
-      "schemaVersion":4,"workspaceRoot":".","defaultGroup":"root","outputLimitBytes":4096,
+      "schemaVersion":6,"workspaceRoot":".","defaultGroup":"root","outputLimitBytes":4096,
       "tools":[{"id":"fixture","program":tool,"requiresTools":[],"versionArgs":["--version"],"versionParser":"firstSemver"}],
       "checks":[
-       {"id":"same","label":"Same","description":"Same definition.","toolId":"fixture","args":["same",log],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5},
-       {"id":"shared","label":"Shared","description":"Shared suite check.","toolId":"fixture","args":["shared",log],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5}],
+       {"id":"same","label":"Same","description":"Same definition.","toolId":"fixture","args":["same",log,"{context}"],"requiresTools":[],"timeoutSeconds":5},
+       {"id":"shared","label":"Shared","description":"Shared suite check.","toolId":"fixture","args":["shared",log,"{context}"],"requiresTools":[],"timeoutSeconds":5}],
       "suites":[
-       {"id":"shared.suite","label":"Shared","description":"Shared suite.","workingDirectory":".","checks":["shared"]},
-       {"id":"suite.one","label":"One","description":"First suite.","workingDirectory":"one","checks":["same"]},
-       {"id":"suite.two","label":"Two","description":"Second suite.","workingDirectory":"two","checks":["same"]}],
+       {"id":"shared.suite","label":"Shared","description":"Shared suite.","workingDirectory":".","checks":[{"checkId":"shared","parameters":{"context":"shared-context"},"dependsOn":[]}]},
+       {"id":"suite.one","label":"One","description":"First suite.","workingDirectory":"one","checks":[{"checkId":"same","parameters":{"context":"one-context"},"dependsOn":[]}]},
+       {"id":"suite.two","label":"Two","description":"Second suite.","workingDirectory":"two","checks":[{"checkId":"same","parameters":{"context":"two-context"},"dependsOn":[]}]}],
       "groups":[
        {"id":"shared.group","label":"Shared group","description":"Shared group.","members":[{"kind":"suite","id":"shared.suite"}]},
        {"id":"branch.one","label":"Branch one","description":"First branch.","members":[{"kind":"group","id":"shared.group"},{"kind":"suite","id":"suite.one"}]},
@@ -105,13 +105,24 @@ fn memoizes_groups_and_suites_but_executes_checks_per_suite_context() {
         .filter(|v| v.check_id == "same")
         .collect::<Vec<_>>();
     assert_eq!(same.len(), 2);
-    assert!(same
+    let suite_one = same
         .iter()
-        .any(|v| matches!(&v.context,CheckContext::Suite{suite_id} if suite_id=="suite.one")));
+        .find(|v| matches!(&v.context,CheckContext::Suite{suite_id} if suite_id=="suite.one"))
+        .unwrap();
+    assert_eq!(
+        suite_one.argv.last().map(String::as_str),
+        Some("one-context")
+    );
     assert_eq!(fs::read_to_string(log).unwrap().lines().count(), 3);
     let runs = fs::read_to_string(temp.path().join("runs.log")).unwrap();
-    assert!(runs.contains(&format!("same:{}", temp.path().join("one").display())));
-    assert!(runs.contains(&format!("same:{}", temp.path().join("two").display())));
+    assert!(runs.contains(&format!(
+        "same:one-context:{}",
+        temp.path().join("one").display()
+    )));
+    assert!(runs.contains(&format!(
+        "same:two-context:{}",
+        temp.path().join("two").display()
+    )));
     assert_eq!(std::env::current_dir().unwrap(), validator_cwd);
     assert_eq!(
         outcome
@@ -217,7 +228,8 @@ fn direct_check_uses_workspace_root_and_structured_selection() {
         "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; else pwd > \"$2\"; fi\n",
     );
     let mut value = common::base_config(&tool);
-    value["checks"][0]["args"] = json!(["run", marker]);
+    value["checks"][0]["args"] = json!(["run", marker, "{context}"]);
+    value["suites"][0]["checks"][0]["parameters"] = json!({"context":"suite-only"});
     let validated = config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path(),
@@ -232,6 +244,10 @@ fn direct_check_uses_workspace_root_and_structured_selection() {
         outcome.report.checks[0].context,
         CheckContext::Direct
     ));
+    assert!(!outcome.report.checks[0]
+        .argv
+        .iter()
+        .any(|argument| argument == "suite-only"));
     assert_eq!(
         fs::read_to_string(marker).unwrap().trim(),
         temp.path().canonicalize().unwrap().display().to_string()
@@ -248,13 +264,17 @@ fn failed_check_skips_its_dependency_and_does_not_stop_independent_work() {
         "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; exit 0; fi\nprintf '%s\\n' \"$1\" >> \"$2\"\nif [ \"$1\" = fail ]; then exit 7; fi\n",
     );
     let value = json!({
-      "schemaVersion":4,"workspaceRoot":".","defaultGroup":"all","outputLimitBytes":4096,
+      "schemaVersion":6,"workspaceRoot":".","defaultGroup":"all","outputLimitBytes":4096,
       "tools":[{"id":"fixture","program":tool,"requiresTools":[],"versionArgs":["--version"],"versionParser":"firstSemver"}],
       "checks":[
-       {"id":"first","label":"First","description":"Fails.","toolId":"fixture","args":["fail",log],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5},
-       {"id":"dependent","label":"Dependent","description":"Depends on first.","toolId":"fixture","args":["dependent",log],"requiresTools":[],"dependsOn":["first"],"timeoutSeconds":5},
-       {"id":"independent","label":"Independent","description":"Still runs.","toolId":"fixture","args":["independent",log],"requiresTools":[],"dependsOn":[],"timeoutSeconds":5}],
-      "suites":[{"id":"all.suite","label":"All","description":"All checks.","checks":["first","dependent","independent"]}],
+       {"id":"first","label":"First","description":"Fails.","toolId":"fixture","args":["fail",log],"requiresTools":[],"timeoutSeconds":5},
+       {"id":"dependent","label":"Dependent","description":"Depends on first.","toolId":"fixture","args":["dependent",log],"requiresTools":[],"timeoutSeconds":5},
+       {"id":"independent","label":"Independent","description":"Still runs.","toolId":"fixture","args":["independent",log],"requiresTools":[],"timeoutSeconds":5}],
+      "suites":[{"id":"all.suite","label":"All","description":"All checks.","checks":[
+        {"checkId":"first","dependsOn":[]},
+        {"checkId":"dependent","dependsOn":["first"]},
+        {"checkId":"independent","dependsOn":[]}
+      ]}],
       "groups":[{"id":"all","label":"All","description":"All group.","members":[{"kind":"suite","id":"all.suite"}]}]
     });
     let validated = config::load(
@@ -286,12 +306,15 @@ fn cancellation_interrupts_the_active_check_and_skips_remaining_work() {
         "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; exit 0; fi\nsleep 30\n",
     );
     let value = json!({
-      "schemaVersion":4,"workspaceRoot":".","defaultGroup":"all","outputLimitBytes":4096,
+      "schemaVersion":6,"workspaceRoot":".","defaultGroup":"all","outputLimitBytes":4096,
       "tools":[{"id":"fixture","program":tool,"requiresTools":[],"versionArgs":["--version"],"versionParser":"firstSemver"}],
       "checks":[
-       {"id":"active","label":"Active","description":"Is interrupted.","toolId":"fixture","args":["run"],"requiresTools":[],"dependsOn":[],"timeoutSeconds":60},
-       {"id":"remaining","label":"Remaining","description":"Is skipped.","toolId":"fixture","args":["run"],"requiresTools":[],"dependsOn":[],"timeoutSeconds":60}],
-      "suites":[{"id":"all.suite","label":"All","description":"All checks.","checks":["active","remaining"]}],
+       {"id":"active","label":"Active","description":"Is interrupted.","toolId":"fixture","args":["run"],"requiresTools":[],"timeoutSeconds":60},
+       {"id":"remaining","label":"Remaining","description":"Is skipped.","toolId":"fixture","args":["run"],"requiresTools":[],"timeoutSeconds":60}],
+      "suites":[{"id":"all.suite","label":"All","description":"All checks.","checks":[
+        {"checkId":"active","dependsOn":[]},
+        {"checkId":"remaining","dependsOn":[]}
+      ]}],
       "groups":[{"id":"all","label":"All","description":"All group.","members":[{"kind":"suite","id":"all.suite"}]}]
     });
     let validated = config::load(

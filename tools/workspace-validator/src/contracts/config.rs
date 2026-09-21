@@ -1,17 +1,17 @@
-//! Version 4 configuration document types.
+//! Version 6 configuration document types.
 //!
 //! Documented schema types override `schemars` metadata with empty values so
 //! Rustdoc can evolve without changing the checked-in versioned JSON Schema.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::{collections::BTreeMap, path::PathBuf};
 
 /// Configuration schema version accepted by this crate.
-pub const CONFIG_SCHEMA_VERSION: u32 = 4;
+pub const CONFIG_SCHEMA_VERSION: u32 = 6;
 const ID_PATTERN: &str = r"^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$";
 
-/// Complete version 4 configuration document.
+/// Complete version 6 configuration document.
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
 #[allow(missing_docs)]
 #[schemars(title = "", description = "")]
@@ -19,7 +19,7 @@ const ID_PATTERN: &str = r"^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$";
 pub struct Config {
     #[serde(rename = "$schema", default)]
     pub schema: Option<String>,
-    #[schemars(range(min = 4, max = 4))]
+    #[schemars(range(min = 6, max = 6))]
     pub schema_version: u32,
     pub workspace_root: PathBuf,
     #[schemars(regex(pattern = ID_PATTERN))]
@@ -101,10 +101,32 @@ pub struct CheckConfig {
     pub args: Vec<String>,
     #[schemars(inner(regex(pattern = ID_PATTERN)))]
     pub requires_tools: Vec<String>,
-    #[schemars(inner(regex(pattern = ID_PATTERN)))]
-    pub depends_on: Vec<String>,
     #[schemars(range(min = 1, max = 86_400))]
     pub timeout_seconds: u64,
+}
+
+/// One literal argument or argument sequence bound to a check placeholder.
+#[derive(Clone, Debug, Deserialize, JsonSchema, Serialize)]
+#[allow(missing_docs)]
+#[schemars(title = "", description = "")]
+#[serde(untagged)]
+pub enum ParameterValue {
+    Single(String),
+    Multiple(Vec<String>),
+}
+
+/// One use of a reusable check within a suite.
+#[derive(Clone, Debug, Deserialize, JsonSchema)]
+#[allow(missing_docs)]
+#[schemars(title = "", description = "")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SuiteCheckConfig {
+    #[schemars(regex(pattern = ID_PATTERN))]
+    pub check_id: String,
+    #[serde(default)]
+    pub parameters: BTreeMap<String, ParameterValue>,
+    #[schemars(inner(regex(pattern = ID_PATTERN)))]
+    pub depends_on: Vec<String>,
 }
 
 /// Executable suite containing checks in one working directory.
@@ -121,8 +143,8 @@ pub struct SuiteConfig {
     pub description: String,
     #[serde(default)]
     pub working_directory: Option<PathBuf>,
-    #[schemars(length(min = 1), inner(regex(pattern = ID_PATTERN)))]
-    pub checks: Vec<String>,
+    #[schemars(length(min = 1))]
+    pub checks: Vec<SuiteCheckConfig>,
 }
 
 /// Ordered composition of groups and executable suites.

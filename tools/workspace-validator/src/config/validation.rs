@@ -4,6 +4,7 @@ use crate::{
     config::{
         directories::{resolve_suite_directories, validate_relative_path},
         loader::ParsedConfig,
+        parameters::placeholder_names,
     },
     contracts::config::*,
     dag::validate_graph,
@@ -150,32 +151,51 @@ pub(super) fn validate(parsed: ParsedConfig) -> Result<ValidatedConfig, Validato
             ));
         }
         let mut seen = BTreeSet::new();
-        for check_id in &suite.checks {
-            if !seen.insert(check_id) {
-                errors.push(format!("suite {} repeats check {check_id}", suite.id));
+        for invocation in &suite.checks {
+            if !seen.insert(&invocation.check_id) {
+                errors.push(format!(
+                    "suite {} repeats check {}",
+                    suite.id, invocation.check_id
+                ));
             }
         }
         let positions: BTreeMap<_, _> = suite
             .checks
             .iter()
             .enumerate()
-            .map(|(index, id)| (id, index))
+            .map(|(index, invocation)| (&invocation.check_id, index))
             .collect();
-        for (check_id, index) in &positions {
-            match checks.get(*check_id) {
+        for (index, invocation) in suite.checks.iter().enumerate() {
+            match checks.get(&invocation.check_id) {
                 None => errors.push(format!(
-                    "suite {} references missing check {check_id}",
-                    suite.id
+                    "suite {} references missing check {}",
+                    suite.id, invocation.check_id
                 )),
                 Some(check) => {
-                    for dependency in &check.depends_on {
+                    let placeholders = placeholder_names(&check.args);
+                    for (name, value) in &invocation.parameters {
+                        valid_id(name, &mut errors);
+                        if !placeholders.contains(name) {
+                            errors.push(format!(
+                                "suite {} check {} provides unknown parameter {name}",
+                                suite.id, invocation.check_id
+                            ));
+                        }
+                        if parameter_has_nul(value) {
+                            errors.push(format!(
+                                "suite {} check {} parameter {name} contains NUL",
+                                suite.id, invocation.check_id
+                            ));
+                        }
+                    }
+                    for dependency in &invocation.depends_on {
                         if positions
                             .get(dependency)
-                            .is_none_or(|dependency_index| dependency_index >= index)
+                            .is_none_or(|dependency_index| *dependency_index >= index)
                         {
                             errors.push(format!(
-                                "suite {} does not include dependency {dependency} before {check_id}",
-                                suite.id
+                                "suite {} does not include dependency {dependency} before {}",
+                                suite.id, invocation.check_id
                             ));
                         }
                     }
@@ -232,14 +252,6 @@ pub(super) fn validate(parsed: ParsedConfig) -> Result<ValidatedConfig, Validato
         .map(|(id, value)| (id.clone(), value.requires_tools.clone()))
         .collect();
     if let Err(error) = validate_graph(&tool_ids, &tool_graph, "tool") {
-        errors.push(error);
-    }
-    let check_ids = checks.keys().cloned().collect();
-    let check_graph = checks
-        .iter()
-        .map(|(id, value)| (id.clone(), value.depends_on.clone()))
-        .collect();
-    if let Err(error) = validate_graph(&check_ids, &check_graph, "check") {
         errors.push(error);
     }
     let group_ids = groups.keys().cloned().collect();
@@ -333,4 +345,11 @@ fn valid_id(id: &str, errors: &mut Vec<String>) {
 
 fn has_nul(value: &str) -> bool {
     value.as_bytes().contains(&0)
+}
+
+fn parameter_has_nul(value: &ParameterValue) -> bool {
+    match value {
+        ParameterValue::Single(value) => has_nul(value),
+        ParameterValue::Multiple(values) => values.iter().any(|value| has_nul(value)),
+    }
 }

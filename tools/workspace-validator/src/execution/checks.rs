@@ -2,19 +2,31 @@
 
 use super::progress::ProgressReporter;
 use crate::{
-    config::ValidatedConfig,
+    config::{parameters, ValidatedConfig},
     contracts::{config::CheckConfig, report::*},
     planning::{CheckExecutionKey, ValidationPlan},
     process,
 };
 use std::{
     collections::BTreeMap,
+    path::Path,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
     },
     time::Duration,
 };
+
+/// Suite-local or direct context for one concrete check invocation.
+pub(super) struct CheckRunContext<'a> {
+    pub arguments: &'a [String],
+    pub depends_on: &'a [String],
+    pub report_context: CheckContext,
+    pub cwd: &'a Path,
+    pub local: &'a BTreeMap<String, Status>,
+    pub tools: &'a BTreeMap<String, Status>,
+    pub cancelled: &'a Arc<AtomicBool>,
+}
 
 /// Executes a direct-check plan from the workspace root.
 pub(super) fn run_direct(
@@ -32,15 +44,20 @@ pub(super) fn run_direct(
     let total = plan.check_executions.len();
     for (index, execution) in plan.check_executions.iter().enumerate() {
         let check = &validated.checks[&execution.check_id];
+        let arguments = parameters::expand(&check.args, &BTreeMap::new());
         progress.direct_check_started(index + 1, total, check);
         let result = execute(
             validated,
             check,
-            CheckContext::Direct,
-            &validated.workspace_root,
-            &local,
-            tools,
-            cancelled,
+            CheckRunContext {
+                arguments: &arguments,
+                depends_on: &[],
+                report_context: CheckContext::Direct,
+                cwd: &validated.workspace_root,
+                local: &local,
+                tools,
+                cancelled,
+            },
         );
         local.insert(check.id.clone(), result.status);
         results.insert(execution.key.clone(), result.clone());
@@ -53,29 +70,26 @@ pub(super) fn run_direct(
 pub(super) fn execute(
     validated: &ValidatedConfig,
     check: &CheckConfig,
-    context: CheckContext,
-    cwd: &std::path::Path,
-    local: &BTreeMap<String, Status>,
-    tools: &BTreeMap<String, Status>,
-    cancelled: &Arc<AtomicBool>,
+    context: CheckRunContext<'_>,
 ) -> CheckExecutionResult {
+    let command_args = context.arguments.to_vec();
     let argv = std::iter::once(validated.tools[&check.tool_id].program.clone())
-        .chain(check.args.clone())
+        .chain(command_args.clone())
         .collect();
     // A failed check dependency means the command is semantically skipped,
     // while an unavailable executable is an environmental block. Keeping the
     // classifications distinct makes aggregate reports actionable.
-    let dependency = check
+    let dependency = context
         .depends_on
         .iter()
-        .find(|id| local.get(*id) != Some(&Status::Pass));
+        .find(|id| context.local.get(*id) != Some(&Status::Pass));
     let unavailable = std::iter::once(&check.tool_id)
         .chain(&check.requires_tools)
-        .find(|id| tools.get(*id) != Some(&Status::Pass));
+        .find(|id| context.tools.get(*id) != Some(&Status::Pass));
     if let Some(id) = dependency {
         return nonexecuted(
             check,
-            context,
+            context.report_context,
             argv,
             Status::Skipped,
             format!("dependency {id} did not pass"),
@@ -84,16 +98,16 @@ pub(super) fn execute(
     if let Some(id) = unavailable {
         return nonexecuted(
             check,
-            context,
+            context.report_context,
             argv,
             Status::Blocked,
             format!("required tool {id} is unavailable"),
         );
     }
-    if cancelled.load(Ordering::SeqCst) {
+    if context.cancelled.load(Ordering::SeqCst) {
         return nonexecuted(
             check,
-            context,
+            context.report_context,
             argv,
             Status::Skipped,
             "execution interrupted".into(),
@@ -101,11 +115,11 @@ pub(super) fn execute(
     }
     let output = process::run(
         &validated.tools[&check.tool_id].program,
-        &check.args,
-        cwd,
+        &command_args,
+        context.cwd,
         Duration::from_secs(check.timeout_seconds),
         validated.config.output_limit_bytes,
-        cancelled,
+        context.cancelled,
     );
     // Process start, timeout, and interruption failures do not always provide
     // a meaningful exit code, so they retain an explicit reason as well.
@@ -121,7 +135,7 @@ pub(super) fn execute(
     };
     CheckExecutionResult {
         check_id: check.id.clone(),
-        context,
+        context: context.report_context,
         label: check.label.clone(),
         description: check.description.clone(),
         argv,

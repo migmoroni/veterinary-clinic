@@ -4,7 +4,7 @@ use std::{fs, process::Command};
 use tempfile::TempDir;
 
 #[test]
-fn discovers_v4_config_and_emits_portable_json() {
+fn discovers_current_config_and_emits_portable_json() {
     let temp = TempDir::new().unwrap();
     let validation = temp.path().join(".validation");
     let child = temp.path().join("nested");
@@ -276,8 +276,9 @@ fn explain_suite_reports_membership_context_commands_and_tools() {
     fs::create_dir(temp.path().join("nested")).unwrap();
     let mut value = common::base_config("definitely-missing");
     value["defaultGroup"] = "root".into();
+    value["checks"][0]["args"] = serde_json::json!(["run", "{context}"]);
     value["suites"] = serde_json::json!([
-        {"id":"shared","label":"Shared","description":"Shared suite.","workingDirectory":"nested","checks":["fixture.check"]}
+        {"id":"shared","label":"Shared","description":"Shared suite.","workingDirectory":"nested","checks":[{"checkId":"fixture.check","parameters":{"context":"--context"},"dependsOn":[]}]}
     ]);
     value["groups"] = serde_json::json!([
         {"id":"branch.a","label":"Branch A","description":"First branch.","members":[{"kind":"suite","id":"shared"}]},
@@ -302,6 +303,7 @@ fn explain_suite_reports_membership_context_commands_and_tools() {
         "GROUP root -> GROUP branch.a -> SUITE shared",
         "GROUP root -> GROUP branch.b -> SUITE shared",
         "shared / fixture.check @ nested",
+        "\"run\" \"--context\"",
         "Required tools:",
         "fixture: definitely-missing",
     ] {

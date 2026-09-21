@@ -23,11 +23,11 @@ fn config_schema_exposes_runtime_bounds_and_id_contracts() {
     let schema = serde_json::to_value(schema_for!(Config)).unwrap();
     assert_eq!(
         schema.pointer("/properties/schemaVersion/minimum"),
-        Some(&json!(4))
+        Some(&json!(6))
     );
     assert_eq!(
         schema.pointer("/properties/schemaVersion/maximum"),
-        Some(&json!(4))
+        Some(&json!(6))
     );
     assert_eq!(
         schema.pointer("/properties/outputLimitBytes/minimum"),
@@ -69,6 +69,23 @@ fn config_schema_exposes_runtime_bounds_and_id_contracts() {
         schema.pointer("/$defs/CheckConfig/properties/args/items/pattern"),
         Some(&json!(r"^[^\u0000]*$"))
     );
+    assert!(schema
+        .pointer("/$defs/CheckConfig/properties/dependsOn")
+        .is_none());
+    assert_eq!(
+        schema.pointer("/$defs/SuiteCheckConfig/properties/checkId/pattern"),
+        Some(&json!(r"^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"))
+    );
+    assert!(schema
+        .pointer("/$defs/SuiteCheckConfig/properties/args")
+        .is_none());
+    assert!(schema
+        .pointer("/$defs/SuiteCheckConfig/properties/parameters")
+        .is_some());
+    assert!(schema.pointer("/$defs/ParameterValue/anyOf").is_some());
+    assert!(schema
+        .pointer("/$defs/SuiteCheckConfig/properties/dependsOn")
+        .is_some());
 }
 
 #[test]

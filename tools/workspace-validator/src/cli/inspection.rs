@@ -1,7 +1,7 @@
 //! Read-only configuration inspection commands.
 
 use crate::{
-    config::ValidatedConfig,
+    config::{parameters, ValidatedConfig},
     contracts::config::GroupMemberRef,
     execution,
     planning::{self, ExecutionNodeRef, ValidationPlan},
@@ -135,8 +135,17 @@ pub(super) fn explain_suite(
         suite.relative_working_directory,
     )
     .map_err(|error| error.to_string())?;
-    for check_id in &suite.check_ids {
-        writeln!(output, "  {check_id}").map_err(|error| error.to_string())?;
+    for invocation in &suite.checks {
+        writeln!(output, "  {}", invocation.check_id).map_err(|error| error.to_string())?;
+        if !invocation.parameters.is_empty() {
+            let parameters =
+                serde_json::to_string(&invocation.parameters).map_err(|error| error.to_string())?;
+            writeln!(output, "    Parameters: {parameters}").map_err(|error| error.to_string())?;
+        }
+        if !invocation.depends_on.is_empty() {
+            writeln!(output, "    Depends on: {:?}", invocation.depends_on)
+                .map_err(|error| error.to_string())?;
+        }
     }
     writeln!(output, "Membership paths:").map_err(|error| error.to_string())?;
     print_membership_paths(validated, ExecutionNodeRef::Suite { id: id.into() }, output)?;
@@ -152,34 +161,40 @@ pub(super) fn explain_check(
         .checks
         .get(id)
         .ok_or_else(|| format!("check {id} does not exist"))?;
-    let closure = planning::check(validated, id)?;
+    let direct_arguments = parameters::expand(&check.args, &Default::default());
     writeln!(
         output,
-        "CHECK {} - {}\n{}\nTool: {}\nCommand: {} {}\nDirect directory: .\nTimeout: {} s\nDependencies: {:?}\nSuites:",
+        "CHECK {} - {}\n{}\nTool: {}\nArgument template: {}\nDirect command: {}\nDirect directory: .\nTimeout: {} s\nSuites:",
         id,
         check.label,
         check.description,
         check.tool_id,
-        validated.tools[&check.tool_id].program,
-        check.args.join(" "),
+        command(&validated.tools[&check.tool_id].program, &check.args),
+        command(
+            &validated.tools[&check.tool_id].program,
+            &direct_arguments
+        ),
         check.timeout_seconds,
-        closure
-            .check_executions
-            .iter()
-            .filter(|execution| execution.check_id != id)
-            .map(|execution| &execution.check_id)
-            .collect::<Vec<_>>()
     )
     .map_err(|error| error.to_string())?;
-    for suite in validated
-        .suites
-        .values()
-        .filter(|suite| suite.checks.iter().any(|check_id| check_id == id))
-    {
+    for suite in validated.suites.values().filter(|suite| {
+        suite
+            .checks
+            .iter()
+            .any(|invocation| invocation.check_id == id)
+    }) {
+        let invocation = suite
+            .checks
+            .iter()
+            .find(|invocation| invocation.check_id == id)
+            .expect("filtered suite invocation");
+        let args = parameters::expand(&check.args, &invocation.parameters);
         writeln!(
             output,
-            "  {} @ {}",
-            suite.id, validated.suite_directories[&suite.id].relative
+            "  {} @ {}: {}",
+            suite.id,
+            validated.suite_directories[&suite.id].relative,
+            command(&validated.tools[&check.tool_id].program, &args)
         )
         .map_err(|error| error.to_string())?;
         print_membership_paths(
@@ -200,15 +215,18 @@ fn print_commands_and_tools(
 ) -> Result<(), String> {
     writeln!(output, "Commands:").map_err(|error| error.to_string())?;
     for suite in &plan.suites {
-        for check_id in &suite.check_ids {
-            let check = &validated.checks[check_id];
+        for invocation in &suite.checks {
+            let check = &validated.checks[&invocation.check_id];
             writeln!(
                 output,
                 "  {} / {} @ {}: {}",
                 suite.id,
-                check_id,
+                invocation.check_id,
                 suite.relative_working_directory,
-                command(&validated.tools[&check.tool_id].program, &check.args)
+                command(
+                    &validated.tools[&check.tool_id].program,
+                    &invocation.arguments
+                )
             )
             .map_err(|error| error.to_string())?;
         }
@@ -282,9 +300,14 @@ fn print_tree(
                 )
                 .map_err(|error| error.to_string())?;
                 if !reused {
-                    for check in &suite.check_ids {
-                        writeln!(output, "{}CHECK {check}", tree_indent(depth + 1))
-                            .map_err(|error| error.to_string())?;
+                    for invocation in &suite.checks {
+                        writeln!(
+                            output,
+                            "{}CHECK {}",
+                            tree_indent(depth + 1),
+                            invocation.check_id
+                        )
+                        .map_err(|error| error.to_string())?;
                     }
                 }
             }
