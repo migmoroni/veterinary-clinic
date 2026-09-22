@@ -93,7 +93,7 @@ pub(super) fn explain_group(
     id: &str,
     output: &mut impl Write,
 ) -> Result<(), String> {
-    let plan = planning::group(validated, id)?;
+    let plan = planning::group(validated, id).map_err(|error| error.to_string())?;
     let group = plan.groups.iter().find(|group| group.id == id).unwrap();
     writeln!(
         output,
@@ -117,7 +117,7 @@ pub(super) fn explain_suite(
     id: &str,
     output: &mut impl Write,
 ) -> Result<(), String> {
-    let plan = planning::suite(validated, id)?;
+    let plan = planning::suite(validated, id).map_err(|error| error.to_string())?;
     let suite = &plan.suites[0];
     let definition = &validated.suites[id];
     writeln!(

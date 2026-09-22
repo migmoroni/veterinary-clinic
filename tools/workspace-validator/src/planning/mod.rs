@@ -14,18 +14,34 @@ use std::{
 
 /// Stable identity for a direct or suite-contextual check execution.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
-#[allow(missing_docs)]
 pub enum CheckExecutionKey {
-    Suite { suite_id: String, check_id: String },
-    Direct { check_id: String },
+    /// A reusable check invoked inside a suite.
+    Suite {
+        /// Identifier of the suite that owns the invocation.
+        suite_id: String,
+        /// Identifier of the invoked check.
+        check_id: String,
+    },
+    /// A check invoked directly at the workspace root.
+    Direct {
+        /// Identifier of the invoked check.
+        check_id: String,
+    },
 }
 
 /// Typed node carried by active execution paths.
 #[derive(Clone, Debug, Eq, PartialEq)]
-#[allow(missing_docs)]
 pub enum ExecutionNodeRef {
-    Group { id: String },
-    Suite { id: String },
+    /// A group on the active execution path.
+    Group {
+        /// Stable group identifier.
+        id: String,
+    },
+    /// A suite on the active execution path.
+    Suite {
+        /// Stable suite identifier.
+        id: String,
+    },
 }
 
 impl ExecutionNodeRef {
@@ -39,78 +55,236 @@ impl ExecutionNodeRef {
 
 /// Group metadata and ordered members prepared for execution.
 #[derive(Clone, Debug)]
-#[allow(missing_docs)]
 pub struct PlannedGroup {
-    pub id: String,
-    pub label: String,
-    pub description: String,
-    pub members: Vec<GroupMemberRef>,
-    pub level: usize,
+    pub(crate) id: String,
+    pub(crate) label: String,
+    pub(crate) description: String,
+    pub(crate) members: Vec<GroupMemberRef>,
+    pub(crate) level: usize,
+}
+
+impl PlannedGroup {
+    /// Returns the stable group identifier.
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// Returns the human-readable group name.
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+
+    /// Returns the human-readable group description.
+    pub fn description(&self) -> &str {
+        &self.description
+    }
+
+    /// Returns ordered group and suite references.
+    pub fn members(&self) -> &[GroupMemberRef] {
+        &self.members
+    }
+
+    /// Returns the derived hierarchy level, starting at one for leaf groups.
+    pub fn level(&self) -> usize {
+        self.level
+    }
 }
 
 /// Executable suite metadata with a resolved working directory.
 #[derive(Clone, Debug)]
-#[allow(missing_docs)]
 pub struct PlannedSuite {
-    pub id: String,
-    pub label: String,
-    pub description: String,
-    pub checks: Vec<PlannedSuiteCheck>,
-    pub working_directory: PathBuf,
-    pub relative_working_directory: String,
+    pub(crate) id: String,
+    pub(crate) label: String,
+    pub(crate) description: String,
+    pub(crate) checks: Vec<PlannedSuiteCheck>,
+    pub(crate) working_directory: PathBuf,
+    pub(crate) relative_working_directory: String,
+}
+
+impl PlannedSuite {
+    /// Returns the stable suite identifier.
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// Returns the human-readable suite name.
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+
+    /// Returns the human-readable suite description.
+    pub fn description(&self) -> &str {
+        &self.description
+    }
+
+    /// Returns the ordered contextual check invocations.
+    pub fn checks(&self) -> &[PlannedSuiteCheck] {
+        &self.checks
+    }
+
+    /// Returns the canonical directory used to execute suite checks.
+    pub fn working_directory(&self) -> &std::path::Path {
+        &self.working_directory
+    }
+
+    /// Returns the portable workspace-relative execution directory.
+    pub fn relative_working_directory(&self) -> &str {
+        &self.relative_working_directory
+    }
 }
 
 /// Resolved arguments, bindings, and dependencies for one reusable check.
 #[derive(Clone, Debug)]
-#[allow(missing_docs)]
 pub struct PlannedSuiteCheck {
-    pub check_id: String,
-    pub arguments: Vec<String>,
-    pub parameters: BTreeMap<String, ParameterValue>,
-    pub depends_on: Vec<String>,
+    pub(crate) check_id: String,
+    pub(crate) arguments: Vec<String>,
+    pub(crate) parameters: BTreeMap<String, ParameterValue>,
+    pub(crate) depends_on: Vec<String>,
+}
+
+impl PlannedSuiteCheck {
+    /// Returns the stable reusable check identifier.
+    pub fn check_id(&self) -> &str {
+        &self.check_id
+    }
+
+    /// Returns the fully expanded argument vector, excluding the executable.
+    pub fn arguments(&self) -> &[String] {
+        &self.arguments
+    }
+
+    /// Returns the parameter bindings used to expand the invocation.
+    pub fn parameters(&self) -> &BTreeMap<String, ParameterValue> {
+        &self.parameters
+    }
+
+    /// Returns earlier checks required by this invocation.
+    pub fn dependencies(&self) -> &[String] {
+        &self.depends_on
+    }
 }
 
 /// One contextual check invocation in a validation plan.
 #[derive(Clone, Debug)]
-#[allow(missing_docs)]
 pub struct PlannedCheckExecution {
-    pub key: CheckExecutionKey,
-    pub check_id: String,
-    pub suite_id: Option<String>,
+    pub(crate) key: CheckExecutionKey,
+    pub(crate) check_id: String,
+    pub(crate) suite_id: Option<String>,
+}
+
+impl PlannedCheckExecution {
+    /// Returns the stable contextual identity of this invocation.
+    pub fn key(&self) -> &CheckExecutionKey {
+        &self.key
+    }
+
+    /// Returns the reusable check identifier.
+    pub fn check_id(&self) -> &str {
+        &self.check_id
+    }
+
+    /// Returns the owning suite identifier, or `None` for direct checks.
+    pub fn suite_id(&self) -> Option<&str> {
+        self.suite_id.as_deref()
+    }
 }
 
 /// Immutable closure selected for one validation run.
 #[derive(Clone, Debug)]
-#[allow(missing_docs)]
 pub struct ValidationPlan {
-    pub selection: ValidationSelection,
-    pub groups: Vec<PlannedGroup>,
-    pub suites: Vec<PlannedSuite>,
-    pub check_executions: Vec<PlannedCheckExecution>,
-    pub check_order: Vec<CheckExecutionKey>,
-    pub descendant_check_executions: BTreeMap<String, Vec<CheckExecutionKey>>,
-    pub suite_check_executions: BTreeMap<String, Vec<CheckExecutionKey>>,
+    pub(crate) selection: ValidationSelection,
+    pub(crate) groups: Vec<PlannedGroup>,
+    pub(crate) suites: Vec<PlannedSuite>,
+    pub(crate) check_executions: Vec<PlannedCheckExecution>,
+    pub(crate) descendant_check_executions: BTreeMap<String, Vec<CheckExecutionKey>>,
+    pub(crate) suite_check_executions: BTreeMap<String, Vec<CheckExecutionKey>>,
+}
+
+impl ValidationPlan {
+    /// Returns the selection represented by this immutable plan.
+    pub fn selection(&self) -> &ValidationSelection {
+        &self.selection
+    }
+
+    /// Returns reached groups in deterministic planning order.
+    pub fn groups(&self) -> &[PlannedGroup] {
+        &self.groups
+    }
+
+    /// Returns reached suites in deterministic planning order.
+    pub fn suites(&self) -> &[PlannedSuite] {
+        &self.suites
+    }
+
+    /// Returns every concrete check invocation in deterministic order.
+    pub fn check_executions(&self) -> &[PlannedCheckExecution] {
+        &self.check_executions
+    }
+}
+
+/// Failure to construct a valid execution plan from validated configuration.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum PlanningError {
+    /// Neither a group nor a suite matches the requested target.
+    #[error("group or suite {id} does not exist")]
+    TargetNotFound {
+        /// Requested target identifier.
+        id: String,
+    },
+    /// The requested group is not declared.
+    #[error("group {id} does not exist")]
+    GroupNotFound {
+        /// Requested group identifier.
+        id: String,
+    },
+    /// The requested suite is not declared.
+    #[error("suite {id} does not exist")]
+    SuiteNotFound {
+        /// Requested suite identifier.
+        id: String,
+    },
+    /// The requested direct check is not declared.
+    #[error("check {id} does not exist")]
+    CheckNotFound {
+        /// Requested check identifier.
+        id: String,
+    },
+    /// Validated group relationships could not be converted into levels.
+    #[error("group levels could not be derived")]
+    InconsistentGraph,
 }
 
 /// Plans the default group or an explicitly requested group or suite.
+///
+/// # Errors
+///
+/// Returns [`PlanningError::TargetNotFound`] when the requested identifier is
+/// neither a group nor a suite. It can also return an inconsistent-graph error
+/// if validated group relationships cannot be planned.
 pub fn target(
     validated: &ValidatedConfig,
     requested: Option<&str>,
-) -> Result<ValidationPlan, String> {
+) -> Result<ValidationPlan, PlanningError> {
     let id = requested.unwrap_or(&validated.config.default_group);
     if validated.groups.contains_key(id) {
         group(validated, id)
     } else if validated.suites.contains_key(id) {
         suite(validated, id)
     } else {
-        Err(format!("group or suite {id} does not exist"))
+        Err(PlanningError::TargetNotFound { id: id.into() })
     }
 }
 
 /// Plans an explicitly selected group and its reachable members.
-pub fn group(validated: &ValidatedConfig, root: &str) -> Result<ValidationPlan, String> {
+///
+/// # Errors
+///
+/// Returns [`PlanningError::GroupNotFound`] when `root` is not declared, or
+/// [`PlanningError::InconsistentGraph`] when group levels cannot be derived.
+pub fn group(validated: &ValidatedConfig, root: &str) -> Result<ValidationPlan, PlanningError> {
     if !validated.groups.contains_key(root) {
-        return Err(format!("group {root} does not exist"));
+        return Err(PlanningError::GroupNotFound { id: root.into() });
     }
     let levels = group_levels(validated)?;
     let mut group_order = Vec::new();
@@ -146,9 +320,13 @@ pub fn group(validated: &ValidatedConfig, root: &str) -> Result<ValidationPlan, 
 }
 
 /// Plans an explicitly selected executable suite without creating a group.
-pub fn suite(validated: &ValidatedConfig, id: &str) -> Result<ValidationPlan, String> {
+///
+/// # Errors
+///
+/// Returns [`PlanningError::SuiteNotFound`] when `id` is not declared.
+pub fn suite(validated: &ValidatedConfig, id: &str) -> Result<ValidationPlan, PlanningError> {
     if !validated.suites.contains_key(id) {
-        return Err(format!("suite {id} does not exist"));
+        return Err(PlanningError::SuiteNotFound { id: id.into() });
     }
     build_plan(
         validated,
@@ -165,7 +343,7 @@ fn build_plan(
     group_order: Vec<String>,
     suite_order: Vec<String>,
     levels: &BTreeMap<String, usize>,
-) -> Result<ValidationPlan, String> {
+) -> Result<ValidationPlan, PlanningError> {
     let groups = group_order
         .iter()
         .map(|id| {
@@ -207,7 +385,6 @@ fn build_plan(
         })
         .collect::<Vec<_>>();
     let mut check_executions = Vec::new();
-    let mut check_order = Vec::new();
     let mut suite_check_executions = BTreeMap::new();
     for suite in &suites {
         let keys = suite
@@ -219,7 +396,6 @@ fn build_plan(
             })
             .collect::<Vec<_>>();
         for (invocation, key) in suite.checks.iter().zip(keys.iter().cloned()) {
-            check_order.push(key.clone());
             check_executions.push(PlannedCheckExecution {
                 key,
                 check_id: invocation.check_id.clone(),
@@ -265,21 +441,23 @@ fn build_plan(
         groups,
         suites,
         check_executions,
-        check_order,
         descendant_check_executions,
         suite_check_executions,
     })
 }
 
 /// Plans a direct check whose placeholders are omitted at the workspace root.
-pub fn check(validated: &ValidatedConfig, id: &str) -> Result<ValidationPlan, String> {
+///
+/// # Errors
+///
+/// Returns [`PlanningError::CheckNotFound`] when `id` is not declared.
+pub fn check(validated: &ValidatedConfig, id: &str) -> Result<ValidationPlan, PlanningError> {
     if !validated.checks.contains_key(id) {
-        return Err(format!("check {id} does not exist"));
+        return Err(PlanningError::CheckNotFound { id: id.into() });
     }
     let key = CheckExecutionKey::Direct {
         check_id: id.into(),
     };
-    let check_order = vec![key.clone()];
     let check_executions = vec![PlannedCheckExecution {
         key,
         check_id: id.into(),
@@ -290,14 +468,15 @@ pub fn check(validated: &ValidatedConfig, id: &str) -> Result<ValidationPlan, St
         groups: Vec::new(),
         suites: Vec::new(),
         check_executions,
-        check_order,
         descendant_check_executions: BTreeMap::new(),
         suite_check_executions: BTreeMap::new(),
     })
 }
 
 /// Derives group levels from typed members without recursive traversal.
-pub fn group_levels(validated: &ValidatedConfig) -> Result<BTreeMap<String, usize>, String> {
+pub(crate) fn group_levels(
+    validated: &ValidatedConfig,
+) -> Result<BTreeMap<String, usize>, PlanningError> {
     let mut parents: BTreeMap<String, Vec<String>> = validated
         .groups
         .keys()
@@ -339,7 +518,7 @@ pub fn group_levels(validated: &ValidatedConfig) -> Result<BTreeMap<String, usiz
         }
     }
     if result.len() != validated.groups.len() {
-        return Err("group levels could not be derived".into());
+        return Err(PlanningError::InconsistentGraph);
     }
     Ok(result)
 }

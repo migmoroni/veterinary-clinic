@@ -1,4 +1,3 @@
-#![cfg(unix)]
 mod common;
 use serde_json::json;
 use std::{
@@ -17,12 +16,9 @@ fn repository_integrity_is_typed_and_counted_once_outside_checks() {
         .status()
         .unwrap()
         .success());
-    let tool = temp.path().join("mutator");
-    common::executable(
-        &tool,
-        "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; else touch introduced; fi\n",
-    );
-    let mut value = common::base_config(&tool);
+    let tool = common::process_fixture();
+    let mut value = common::base_config(tool);
+    value["checks"][0]["args"] = json!(["touch", "introduced"]);
     value["repository"] = json!({"provider":"git","toolId":"git","detectMutations":true});
     value["tools"].as_array_mut().unwrap().push(json!({"id":"git","program":"git","requiresTools":[],"versionArgs":["--version"],"versionParser":"firstSemver"}));
     let validated = config::load(

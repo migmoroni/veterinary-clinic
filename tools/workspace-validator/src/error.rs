@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 /// Failures surfaced by configuration loading or CLI orchestration.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum ValidatorError {
     /// Command-line options form an unsupported presentation combination.
     #[error("invalid command usage: {0}")]

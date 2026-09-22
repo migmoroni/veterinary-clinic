@@ -26,6 +26,8 @@ use std::{
 pub(crate) use prerequisites::necessary_tool_ids;
 
 /// Completed report together with the cancellation state observed by the run.
+#[derive(Debug)]
+#[non_exhaustive]
 pub struct RunOutcome {
     /// Complete portable report produced by the run.
     pub report: ValidationReport,

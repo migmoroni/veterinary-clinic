@@ -16,20 +16,56 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use super::ResolvedSuiteDirectory;
+use super::directories::ResolvedSuiteDirectory;
 
 /// Fully validated configuration and indexes prepared for planning.
 #[derive(Debug)]
-#[allow(missing_docs)]
 pub struct ValidatedConfig {
-    pub config: Config,
-    pub path: PathBuf,
-    pub workspace_root: PathBuf,
-    pub tools: BTreeMap<String, ToolConfig>,
-    pub checks: BTreeMap<String, CheckConfig>,
-    pub suites: BTreeMap<String, SuiteConfig>,
-    pub groups: BTreeMap<String, GroupConfig>,
-    pub suite_directories: BTreeMap<String, ResolvedSuiteDirectory>,
+    pub(crate) config: Config,
+    pub(crate) path: PathBuf,
+    pub(crate) workspace_root: PathBuf,
+    pub(crate) tools: BTreeMap<String, ToolConfig>,
+    pub(crate) checks: BTreeMap<String, CheckConfig>,
+    pub(crate) suites: BTreeMap<String, SuiteConfig>,
+    pub(crate) groups: BTreeMap<String, GroupConfig>,
+    pub(crate) suite_directories: BTreeMap<String, ResolvedSuiteDirectory>,
+}
+
+impl ValidatedConfig {
+    /// Returns the source configuration after complete semantic validation.
+    pub fn configuration(&self) -> &Config {
+        &self.config
+    }
+
+    /// Returns the canonical path of the loaded configuration document.
+    pub fn configuration_path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Returns the canonical workspace root used to resolve suite directories.
+    pub fn workspace_root(&self) -> &Path {
+        &self.workspace_root
+    }
+
+    /// Returns tools indexed by their stable identifiers.
+    pub fn tools(&self) -> &BTreeMap<String, ToolConfig> {
+        &self.tools
+    }
+
+    /// Returns checks indexed by their stable identifiers.
+    pub fn checks(&self) -> &BTreeMap<String, CheckConfig> {
+        &self.checks
+    }
+
+    /// Returns suites indexed by their stable identifiers.
+    pub fn suites(&self) -> &BTreeMap<String, SuiteConfig> {
+        &self.suites
+    }
+
+    /// Returns groups indexed by their stable identifiers.
+    pub fn groups(&self) -> &BTreeMap<String, GroupConfig> {
+        &self.groups
+    }
 }
 
 /// Validates all semantic contracts and creates indexed runtime state.

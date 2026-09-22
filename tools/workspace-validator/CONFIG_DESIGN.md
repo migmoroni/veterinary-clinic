@@ -283,7 +283,7 @@ ambiguous. In particular:
 
 ```json
 {
-  "$schema": "../tools/workspace-validator/schemas/config.schema.json",
+  "$schema": "./config.schema.json",
   "schemaVersion": 6,
   "workspaceRoot": "..",
   "defaultGroup": "general",

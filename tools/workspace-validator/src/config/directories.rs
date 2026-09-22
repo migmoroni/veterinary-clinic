@@ -8,11 +8,11 @@ use std::{
 
 /// Canonical directory for a suite and its portable workspace-relative form.
 #[derive(Clone, Debug)]
-pub struct ResolvedSuiteDirectory {
+pub(crate) struct ResolvedSuiteDirectory {
     /// Canonical absolute path used as the subprocess working directory.
-    pub absolute: PathBuf,
+    pub(crate) absolute: PathBuf,
     /// Portable path relative to the workspace root, or `.` for the root itself.
-    pub relative: String,
+    pub(crate) relative: String,
 }
 
 /// Resolves every suite directory and aggregates path diagnostics.

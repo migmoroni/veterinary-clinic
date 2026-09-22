@@ -1,7 +1,7 @@
 mod common;
 
 use serde_json::json;
-use std::{fs, path::Path};
+use std::fs;
 use tempfile::TempDir;
 use workspace_validator::{config, planning};
 
@@ -29,25 +29,46 @@ fn validates_distinct_groups_suites_order_levels_and_directories() {
         temp.path(),
     )
     .unwrap();
-    assert_eq!(loaded.suite_directories["root.suite"].relative, ".");
-    assert_eq!(loaded.suite_directories["child.suite"].relative, "child");
-    assert_eq!(planning::group_levels(&loaded).unwrap()["root"], 3);
     let plan = planning::target(&loaded, None).unwrap();
     assert_eq!(
-        plan.groups
+        plan.suites()
             .iter()
-            .map(|group| group.id.as_str())
+            .find(|suite| suite.id() == "root.suite")
+            .unwrap()
+            .relative_working_directory(),
+        "."
+    );
+    assert_eq!(
+        plan.suites()
+            .iter()
+            .find(|suite| suite.id() == "child.suite")
+            .unwrap()
+            .relative_working_directory(),
+        "child"
+    );
+    assert_eq!(
+        plan.groups()
+            .iter()
+            .find(|group| group.id() == "root")
+            .unwrap()
+            .level(),
+        3
+    );
+    assert_eq!(
+        plan.groups()
+            .iter()
+            .map(|group| group.id())
             .collect::<Vec<_>>(),
         ["root", "shared", "branch"]
     );
     assert_eq!(
-        plan.suites
+        plan.suites()
             .iter()
-            .map(|suite| suite.id.as_str())
+            .map(|suite| suite.id())
             .collect::<Vec<_>>(),
         ["child.suite", "root.suite"]
     );
-    assert_eq!(plan.check_executions.len(), 2);
+    assert_eq!(plan.check_executions().len(), 2);
 }
 
 #[test]
@@ -195,7 +216,7 @@ fn resolves_inferred_parameters_at_exact_argument_positions() {
     let plan = planning::suite(&validated, "fixture").unwrap();
 
     assert_eq!(
-        plan.suites[0].checks[0].arguments,
+        plan.suites()[0].checks()[0].arguments(),
         [
             "run",
             "one argument",
@@ -229,7 +250,7 @@ fn rejects_unsafe_missing_file_and_external_symlink_suite_directories() {
         let outside = TempDir::new().unwrap();
         symlink(outside.path(), temp.path().join("outside-link")).unwrap();
         let mut value = common::base_config("rustc");
-        value["suites"][0]["workingDirectory"] = json!(Path::new("outside-link"));
+        value["suites"][0]["workingDirectory"] = json!(std::path::Path::new("outside-link"));
         assert!(rejects(&temp, &value));
     }
 }
@@ -261,7 +282,7 @@ fn plans_each_group_and_suite_once_in_a_convergent_deep_dag() {
     )
     .unwrap();
     let plan = planning::target(&validated, None).unwrap();
-    assert_eq!(plan.groups.len(), 2 * depth + 1);
-    assert_eq!(plan.suites.len(), 1);
-    assert_eq!(plan.check_executions.len(), 1);
+    assert_eq!(plan.groups().len(), 2 * depth + 1);
+    assert_eq!(plan.suites().len(), 1);
+    assert_eq!(plan.check_executions().len(), 1);
 }

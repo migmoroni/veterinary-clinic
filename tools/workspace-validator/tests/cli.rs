@@ -223,6 +223,7 @@ fn help_lists_palettes_and_presentations_as_distinct_options() {
         .args(["validate", "--help"])
         .output()
         .unwrap();
+    assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).unwrap();
     for palette in [
         "standard",
@@ -246,6 +247,21 @@ fn help_lists_palettes_and_presentations_as_distinct_options() {
     );
     assert!(!stdout.contains("[possible values: standard, high-contrast, low-vision]"));
     assert!(!stdout.contains("plain"));
+}
+
+#[test]
+fn root_help_and_version_are_successful_cli_outcomes() {
+    let binary = env!("CARGO_BIN_EXE_workspace-validator");
+    for argument in ["--help", "--version"] {
+        let output = Command::new(binary).arg(argument).output().unwrap();
+        assert!(
+            output.status.success(),
+            "{argument} returned {:?}: {}",
+            output.status.code(),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(!output.stdout.is_empty());
+    }
 }
 
 #[test]
@@ -315,17 +331,13 @@ fn explain_suite_reports_membership_context_commands_and_tools() {
     assert!(!stdout.contains("Paths: Some"));
 }
 
-#[cfg(unix)]
 #[test]
 fn invalid_configuration_starts_no_tool_preflight() {
     let temp = TempDir::new().unwrap();
     let marker = temp.path().join("preflight-ran");
-    let tool = temp.path().join("tool");
-    common::executable(
-        &tool,
-        &format!("#!/bin/sh\ntouch {}\necho 1.0.0\n", marker.display()),
-    );
-    let mut value = common::base_config(&tool);
+    let tool = common::process_fixture();
+    let mut value = common::base_config(tool);
+    value["tools"][0]["versionArgs"] = serde_json::json!(["mark-version", marker]);
     value["suites"][0]["workingDirectory"] = "missing".into();
     let path = common::write_config(temp.path(), &value);
     let output = Command::new(env!("CARGO_BIN_EXE_workspace-validator"))

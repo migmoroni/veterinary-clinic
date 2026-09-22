@@ -13,7 +13,7 @@ use crate::{
         theme::{PaletteProfile, PresentationProfile},
     },
 };
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{error::ErrorKind, Parser, Subcommand, ValueEnum};
 use schemars::schema_for;
 use std::{
     path::PathBuf,
@@ -173,6 +173,14 @@ enum Contract {
 }
 
 /// Parses process arguments, executes the requested command, and returns its exit status.
+///
+/// This entry point reads the current process arguments and working directory,
+/// writes command output to standard output or standard error, and installs a
+/// cooperative `Ctrl+C` handler for validation commands. Returned codes follow
+/// the stable CLI contract documented in the crate README: `0` for success,
+/// `1` for a failed result, `2` for a blocked or skipped result, `3` for usage
+/// or configuration errors, `4` for internal failures, and `130` for an
+/// interrupted validation.
 pub fn run_cli() -> ExitCode {
     let arguments = std::env::args_os().collect::<Vec<_>>();
     if color_value_without_equals(&arguments) {
@@ -186,8 +194,12 @@ pub fn run_cli() -> ExitCode {
     let cli = match Cli::try_parse_from(arguments) {
         Ok(value) => value,
         Err(error) => {
+            let code = match error.kind() {
+                ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => 0,
+                _ => 3,
+            };
             let _ = error.print();
-            return ExitCode::from(3);
+            return ExitCode::from(code);
         }
     };
     match execute(cli) {
@@ -271,16 +283,43 @@ fn execute(cli: Cli) -> Result<i32, (ValidatorError, u8)> {
         Command::Explain { target } => {
             match target {
                 ExplainTarget::Group { group_id, .. } => {
-                    inspection::explain_group(&validated, &group_id, &mut stdout)
-                        .map_err(|details| (ValidatorError::invalid(&validated.path, details), 3))?
+                    inspection::explain_group(&validated, &group_id, &mut stdout).map_err(
+                        |details| {
+                            (
+                                ValidatorError::invalid(
+                                    validated.configuration_path(),
+                                    details.to_string(),
+                                ),
+                                3,
+                            )
+                        },
+                    )?
                 }
                 ExplainTarget::Suite { suite_id, .. } => {
-                    inspection::explain_suite(&validated, &suite_id, &mut stdout)
-                        .map_err(|details| (ValidatorError::invalid(&validated.path, details), 3))?
+                    inspection::explain_suite(&validated, &suite_id, &mut stdout).map_err(
+                        |details| {
+                            (
+                                ValidatorError::invalid(
+                                    validated.configuration_path(),
+                                    details.to_string(),
+                                ),
+                                3,
+                            )
+                        },
+                    )?
                 }
                 ExplainTarget::Check { check_id, .. } => {
-                    inspection::explain_check(&validated, &check_id, &mut stdout)
-                        .map_err(|details| (ValidatorError::invalid(&validated.path, details), 3))?
+                    inspection::explain_check(&validated, &check_id, &mut stdout).map_err(
+                        |details| {
+                            (
+                                ValidatorError::invalid(
+                                    validated.configuration_path(),
+                                    details.to_string(),
+                                ),
+                                3,
+                            )
+                        },
+                    )?
                 }
             };
             Ok(0)
@@ -292,8 +331,12 @@ fn execute(cli: Cli) -> Result<i32, (ValidatorError, u8)> {
             presentation,
             ..
         } => {
-            let plan = planning::target(&validated, target.as_deref())
-                .map_err(|details| (ValidatorError::invalid(&validated.path, details), 3))?;
+            let plan = planning::target(&validated, target.as_deref()).map_err(|details| {
+                (
+                    ValidatorError::invalid(validated.configuration_path(), details.to_string()),
+                    3,
+                )
+            })?;
             execute_run(&validated, &plan, format, color, presentation)
         }
         Command::Check {
@@ -303,8 +346,12 @@ fn execute(cli: Cli) -> Result<i32, (ValidatorError, u8)> {
             presentation,
             ..
         } => {
-            let plan = planning::check(&validated, &check_id)
-                .map_err(|details| (ValidatorError::invalid(&validated.path, details), 3))?;
+            let plan = planning::check(&validated, &check_id).map_err(|details| {
+                (
+                    ValidatorError::invalid(validated.configuration_path(), details.to_string()),
+                    3,
+                )
+            })?;
             execute_run(&validated, &plan, format, color, presentation)
         }
         Command::Schema { .. } => unreachable!(),

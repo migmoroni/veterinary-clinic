@@ -1,4 +1,3 @@
-#![cfg(unix)]
 mod common;
 use serde_json::json;
 use std::{
@@ -26,16 +25,16 @@ impl ProgressReporter for Recorder {
         self.0.push("validation".into());
     }
     fn group_started(&mut self, _: &[ExecutionNodeRef], group: &PlannedGroup, _: usize) {
-        self.0.push(format!("group-start:{}", group.id));
+        self.0.push(format!("group-start:{}", group.id()));
     }
     fn group_reused(&mut self, _: &[ExecutionNodeRef], group: &PlannedGroup, _: &GroupResult) {
-        self.0.push(format!("group-reuse:{}", group.id));
+        self.0.push(format!("group-reuse:{}", group.id()));
     }
     fn suite_started(&mut self, _: &[ExecutionNodeRef], suite: &PlannedSuite, _: usize) {
-        self.0.push(format!("start:{}", suite.id));
+        self.0.push(format!("start:{}", suite.id()));
     }
     fn suite_reused(&mut self, _: &[ExecutionNodeRef], suite: &PlannedSuite, _: &SuiteResult) {
-        self.0.push(format!("reuse:{}", suite.id));
+        self.0.push(format!("reuse:{}", suite.id()));
     }
     fn check_finished(
         &mut self,
@@ -47,7 +46,7 @@ impl ProgressReporter for Recorder {
         self.0.push(format!("check:{}", result.check_id));
     }
     fn suite_finished(&mut self, _: &[ExecutionNodeRef], suite: &PlannedSuite, _: &SuiteResult) {
-        self.0.push(format!("finish:{}", suite.id));
+        self.0.push(format!("finish:{}", suite.id()));
     }
     fn validation_finished(&mut self, _: OverallResult) {
         self.0.push("finished".into());
@@ -62,14 +61,13 @@ fn memoizes_groups_and_suites_but_executes_checks_per_suite_context() {
         fs::create_dir(temp.path().join(d)).unwrap();
     }
     let log = temp.path().join("runs.log");
-    let tool = temp.path().join("tool");
-    common::executable(&tool,"#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; else printf '%s:%s:%s\\n' \"$1\" \"$3\" \"$PWD\" >> \"$2\"; fi\n");
+    let tool = common::process_fixture();
     let value = json!({
       "schemaVersion":6,"workspaceRoot":".","defaultGroup":"root","outputLimitBytes":4096,
       "tools":[{"id":"fixture","program":tool,"requiresTools":[],"versionArgs":["--version"],"versionParser":"firstSemver"}],
       "checks":[
-       {"id":"same","label":"Same","description":"Same definition.","toolId":"fixture","args":["same",log,"{context}"],"requiresTools":[],"timeoutSeconds":5},
-       {"id":"shared","label":"Shared","description":"Shared suite check.","toolId":"fixture","args":["shared",log,"{context}"],"requiresTools":[],"timeoutSeconds":5}],
+       {"id":"same","label":"Same","description":"Same definition.","toolId":"fixture","args":["record-context",log,"same","{context}"],"requiresTools":[],"timeoutSeconds":5},
+       {"id":"shared","label":"Shared","description":"Shared suite check.","toolId":"fixture","args":["record-context",log,"shared","{context}"],"requiresTools":[],"timeoutSeconds":5}],
       "suites":[
        {"id":"shared.suite","label":"Shared","description":"Shared suite.","workingDirectory":".","checks":[{"checkId":"shared","parameters":{"context":"shared-context"},"dependsOn":[]}]},
        {"id":"suite.one","label":"One","description":"First suite.","workingDirectory":"one","checks":[{"checkId":"same","parameters":{"context":"one-context"},"dependsOn":[]}]},
@@ -196,12 +194,10 @@ fn memoizes_groups_and_suites_but_executes_checks_per_suite_context() {
 #[test]
 fn direct_suite_selection_creates_no_group_result() {
     let temp = TempDir::new().unwrap();
-    let tool = temp.path().join("tool");
-    common::executable(
-        &tool,
-        "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; else exit 0; fi\n",
-    );
-    let value = common::base_config(&tool);
+    let tool = common::process_fixture();
+    let value = common::base_config(tool);
+    let mut value = value;
+    value["checks"][0]["args"] = json!(["pass"]);
     let validated = config::load(
         Some(&common::write_config(temp.path(), &value)),
         temp.path(),
@@ -209,7 +205,7 @@ fn direct_suite_selection_creates_no_group_result() {
     .unwrap();
     let plan = planning::target(&validated, Some("fixture")).unwrap();
     assert!(matches!(
-        plan.selection,
+        plan.selection(),
         ValidationSelection::Suite { ref id } if id == "fixture"
     ));
     let outcome = execution::run(&validated, &plan, Arc::new(AtomicBool::new(false)));
@@ -222,13 +218,9 @@ fn direct_suite_selection_creates_no_group_result() {
 fn direct_check_uses_workspace_root_and_structured_selection() {
     let temp = TempDir::new().unwrap();
     let marker = temp.path().join("cwd");
-    let tool = temp.path().join("tool");
-    common::executable(
-        &tool,
-        "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; else pwd > \"$2\"; fi\n",
-    );
-    let mut value = common::base_config(&tool);
-    value["checks"][0]["args"] = json!(["run", marker, "{context}"]);
+    let tool = common::process_fixture();
+    let mut value = common::base_config(tool);
+    value["checks"][0]["args"] = json!(["write-cwd", marker, "{context}"]);
     value["suites"][0]["checks"][0]["parameters"] = json!({"context":"suite-only"});
     let validated = config::load(
         Some(&common::write_config(temp.path(), &value)),
@@ -258,18 +250,14 @@ fn direct_check_uses_workspace_root_and_structured_selection() {
 fn failed_check_skips_its_dependency_and_does_not_stop_independent_work() {
     let temp = TempDir::new().unwrap();
     let log = temp.path().join("runs.log");
-    let tool = temp.path().join("tool");
-    common::executable(
-        &tool,
-        "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; exit 0; fi\nprintf '%s\\n' \"$1\" >> \"$2\"\nif [ \"$1\" = fail ]; then exit 7; fi\n",
-    );
+    let tool = common::process_fixture();
     let value = json!({
       "schemaVersion":6,"workspaceRoot":".","defaultGroup":"all","outputLimitBytes":4096,
       "tools":[{"id":"fixture","program":tool,"requiresTools":[],"versionArgs":["--version"],"versionParser":"firstSemver"}],
       "checks":[
-       {"id":"first","label":"First","description":"Fails.","toolId":"fixture","args":["fail",log],"requiresTools":[],"timeoutSeconds":5},
-       {"id":"dependent","label":"Dependent","description":"Depends on first.","toolId":"fixture","args":["dependent",log],"requiresTools":[],"timeoutSeconds":5},
-       {"id":"independent","label":"Independent","description":"Still runs.","toolId":"fixture","args":["independent",log],"requiresTools":[],"timeoutSeconds":5}],
+       {"id":"first","label":"First","description":"Fails.","toolId":"fixture","args":["record-exit",log,"fail","7"],"requiresTools":[],"timeoutSeconds":5},
+       {"id":"dependent","label":"Dependent","description":"Depends on first.","toolId":"fixture","args":["record-exit",log,"dependent","0"],"requiresTools":[],"timeoutSeconds":5},
+       {"id":"independent","label":"Independent","description":"Still runs.","toolId":"fixture","args":["record-exit",log,"independent","0"],"requiresTools":[],"timeoutSeconds":5}],
       "suites":[{"id":"all.suite","label":"All","description":"All checks.","checks":[
         {"checkId":"first","dependsOn":[]},
         {"checkId":"dependent","dependsOn":["first"]},
@@ -300,17 +288,13 @@ fn failed_check_skips_its_dependency_and_does_not_stop_independent_work() {
 #[test]
 fn cancellation_interrupts_the_active_check_and_skips_remaining_work() {
     let temp = TempDir::new().unwrap();
-    let tool = temp.path().join("tool");
-    common::executable(
-        &tool,
-        "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.0.0; exit 0; fi\nsleep 30\n",
-    );
+    let tool = common::process_fixture();
     let value = json!({
       "schemaVersion":6,"workspaceRoot":".","defaultGroup":"all","outputLimitBytes":4096,
       "tools":[{"id":"fixture","program":tool,"requiresTools":[],"versionArgs":["--version"],"versionParser":"firstSemver"}],
       "checks":[
-       {"id":"active","label":"Active","description":"Is interrupted.","toolId":"fixture","args":["run"],"requiresTools":[],"timeoutSeconds":60},
-       {"id":"remaining","label":"Remaining","description":"Is skipped.","toolId":"fixture","args":["run"],"requiresTools":[],"timeoutSeconds":60}],
+       {"id":"active","label":"Active","description":"Is interrupted.","toolId":"fixture","args":["sleep","30000"],"requiresTools":[],"timeoutSeconds":60},
+       {"id":"remaining","label":"Remaining","description":"Is skipped.","toolId":"fixture","args":["pass"],"requiresTools":[],"timeoutSeconds":60}],
       "suites":[{"id":"all.suite","label":"All","description":"All checks.","checks":[
         {"checkId":"active","dependsOn":[]},
         {"checkId":"remaining","dependsOn":[]}
