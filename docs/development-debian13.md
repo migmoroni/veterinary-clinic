@@ -105,6 +105,19 @@ rustup default stable
 rustup update
 ```
 
+Instale a revisao do `workspace-validator` aprovada por este workspace:
+
+```sh
+cargo install \
+  --git https://github.com/migmoroni/workspace-validator.git \
+  --rev 6cff9f6ddfd149ecbeecabc891012cdfb949b7a2 \
+  --locked
+workspace-validator --version
+```
+
+O codigo-fonte e a documentacao da ferramenta ficam em
+<https://github.com/migmoroni/workspace-validator>.
+
 Nao e necessario instalar `@tauri-apps/cli` globalmente. Use os scripts do `package.json`, que chamam a CLI local instalada em `node_modules`.
 
 ## Primeira preparacao do projeto

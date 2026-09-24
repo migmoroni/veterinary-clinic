@@ -1,6 +1,6 @@
 ---
 name: validate-workspace
-description: Executa e relata o gate geral declarativo do workspace veterinary-clinic por meio do workspace-validator, incluindo pré-requisitos, checks e integridade Git. Use como gate final de toda implementação proveniente de plano e quando o usuário pedir validação geral, suíte completa de testes, verificação após refatoração ou confirmação de que o workspace está saudável. Não use para iniciar servidores ou empacotar Tauri; dependências e correções exigem orientação livre do usuário.
+description: Executa e relata o gate geral declarativo do workspace veterinary-clinic por meio da CLI externa workspace-validator, incluindo pré-requisitos, checks e integridade Git. Use como gate final de toda implementação proveniente de plano e quando o usuário pedir validação geral, suíte completa de testes, verificação após refatoração ou confirmação de que o workspace está saudável. Não use para iniciar servidores ou empacotar Tauri; dependências e correções exigem orientação livre do usuário.
 ---
 
 # Validar O Workspace
@@ -23,11 +23,12 @@ preserva a ordem, continua checks independentes, limita saídas e compara o
 estado Git anterior e posterior. Não executar em paralelo comandos que
 compartilhem saídas do workspace.
 
-Se o próprio pnpm, Cargo ou workspace-validator não iniciar, classificar o
+Se o próprio pnpm, Cargo ou `workspace-validator` não iniciar, classificar o
 bootstrap como `BLOCKED`, identificar o item ausente e seguir o checkpoint de
-dependências. Quando o usuário solicitar uma categoria, usar o script da suíte
+dependências. A CLI `workspace-validator` é um pré-requisito externo deste
+workspace. Quando o usuário solicitar uma categoria, usar o script da suíte
 correspondente com `pnpm --silent validate <suite> --format json` ou usar
-`workspace-validator check`; declarar o escopo executado.
+`workspace-validator check <check-id>`; declarar o escopo executado.
 
 ## Dependência Ou Ferramenta Ausente
 
@@ -38,6 +39,15 @@ própria. Para cada ausência:
    bloqueadas e arquivos que a instalação pode alterar;
 2. perguntar em mensagem comum e aberta como o usuário deseja prosseguir;
 3. aguardar resposta em texto livre antes de instalar.
+
+Para a ausência do `workspace-validator`, informar este comando reproduzível:
+
+```sh
+cargo install \
+  --git https://github.com/migmoroni/workspace-validator.git \
+  --rev 6cff9f6ddfd149ecbeecabc891012cdfb949b7a2 \
+  --locked
+```
 
 Não reduzir a pergunta a botão ou escolha binária. Se a plataforma exigir uma
 aprovação técnica, solicitá-la somente após a autorização livre. Se o usuário

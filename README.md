@@ -78,6 +78,16 @@ pnpm tauri:dev:new
 
 ## Common Checks
 
+Install the external validator at the revision approved by this workspace:
+
+```sh
+cargo install \
+  --git https://github.com/migmoroni/workspace-validator.git \
+  --rev 6cff9f6ddfd149ecbeecabc891012cdfb949b7a2 \
+  --locked
+workspace-validator --version
+```
+
 ```sh
 pnpm validate
 pnpm validate fast
@@ -87,9 +97,9 @@ pnpm validate knowledge
 pnpm --silent validate --format json
 ```
 
-The declarative profile lives in `.validation/config.json`. The reusable Rust
-executor is documented in
-[`tools/workspace-validator/README.md`](tools/workspace-validator/README.md).
+The declarative profile lives in `.validation/config.json`. The external
+executor is documented in the
+[`workspace-validator` repository](https://github.com/migmoroni/workspace-validator).
 
 Desktop bundles:
 

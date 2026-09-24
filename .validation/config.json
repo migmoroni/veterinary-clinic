@@ -1,5 +1,4 @@
 {
-  "$schema": "../tools/workspace-validator/schemas/config.schema.json",
   "schemaVersion": 6,
   "workspaceRoot": "..",
   "defaultGroup": "general",

@@ -16,7 +16,7 @@
 		"check:watch": "pnpm --filter vet-app run check:watch",
 		"test": "pnpm --filter vet-app run test",
 		"test:run": "pnpm --filter vet-app run test:run",
-		"validate": "cargo run --quiet --locked -p workspace-validator -- validate",
+		"validate": "workspace-validator validate",
 		"knowledge:audit": "node scripts/audit-knowledge.mjs",
 		"knowledge:validate": "cargo run -p knowledge-builder -- validate --source data/knowledge",
 		"knowledge:build": "cargo run -p knowledge-builder -- build --source data/knowledge --output build/knowledge-artifacts --context tools/knowledge-builder/fixtures/contexts/local-context.json",

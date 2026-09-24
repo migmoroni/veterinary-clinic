@@ -3,10 +3,5 @@ resolver = "2"
 members = [
 	"apps/vet-app/src-tauri",
 	"packages/engine",
-	"tools/knowledge-builder",
-	"tools/workspace-validator"
-]
-exclude = [
-	"tools/workspace-validator/fixtures/outcomes/pass",
-	"tools/workspace-validator/fixtures/outcomes/fail"
+	"tools/knowledge-builder"
 ]
