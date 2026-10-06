@@ -1,43 +1,43 @@
-# Plano: Uso Externo Do Workspace Validator
+# Plano: Uso Externo Do Liknon
 
 ## Objetivo
 
-Usar o `workspace-validator` como CLI externa instalada no ambiente. O
+Usar o `liknon` como CLI externa instalada no ambiente. O
 Veterinary Clinic mantém a composição de seu gate em
 `.validation/config.json` e executa a ferramenta por meio de `pnpm validate`.
 
 O código-fonte, os schemas, os testes e a distribuição do
-`workspace-validator` pertencem ao repositório da ferramenta:
+`liknon` pertencem ao repositório da ferramenta:
 
 ```text
-https://github.com/migmoroni/workspace-validator
+https://github.com/migmoroni/liknon
 ```
 
 Revisão aprovada para esta integração:
 
 ```text
-6cff9f6ddfd149ecbeecabc891012cdfb949b7a2
+bd1048e3f915de14c34cdbf3163743d99139e09a
 ```
 
 ## Estado Final
 
 ```text
-Repositório workspace-validator
+Repositório liknon
 └── cargo install
-    └── workspace-validator disponível no PATH
-        └── workspace-validator validate ...
+    └── liknon disponível no PATH
+        └── liknon validate ...
             └── lê veterinary-clinic/.validation/config.json
 
 Veterinary Clinic
 ├── .validation/config.json
 ├── package.json
-│   └── pnpm validate -> workspace-validator validate
+│   └── pnpm validate -> liknon validate
 └── .agents/skills/validate-workspace/SKILL.md
 ```
 
 O contrato do consumidor usa:
 
-- `workspace-validator 0.1.0`;
+- `liknon 0.1.0`;
 - `schemaVersion: 6` em `.validation/config.json`;
 - descoberta automática da configuração a partir da raiz do workspace;
 - binário instalado no `PATH` do ambiente de desenvolvimento;
@@ -60,8 +60,8 @@ docs/development-debian13.md
 ### Remover
 
 ```text
-tools/workspace-validator/
-.github/workflows/workspace-validator.yml
+tools/liknon/
+.github/workflows/liknon.yml
 ```
 
 ## Etapa 1: Registrar O Baseline
@@ -90,14 +90,14 @@ Os arquivos de baseline permanecem em `/tmp` durante a implementação.
 Confirmar o checkout irmão usado no desenvolvimento conjunto:
 
 ```sh
-git -C ../workspace-validator status --short
-git -C ../workspace-validator rev-parse HEAD
+git -C ../liknon status --short
+git -C ../liknon rev-parse HEAD
 ```
 
 O status deve estar limpo e o `HEAD` deve ser:
 
 ```text
-6cff9f6ddfd149ecbeecabc891012cdfb949b7a2
+bd1048e3f915de14c34cdbf3163743d99139e09a
 ```
 
 ### 2.2 Instalar O Binário
@@ -105,18 +105,18 @@ O status deve estar limpo e o `HEAD` deve ser:
 Após autorização do usuário, instalar a ferramenta:
 
 ```sh
-cargo install --path ../workspace-validator --locked --force
+cargo install --path ../liknon --locked --force
 ```
 
 Verificar a instalação:
 
 ```sh
-command -v workspace-validator
-workspace-validator --version
-workspace-validator --help
+command -v liknon
+liknon --version
+liknon --help
 ```
 
-O comando de versão deve informar `workspace-validator 0.1.0`.
+O comando de versão deve informar `liknon 0.1.0`.
 
 ### 2.3 Comprovar A Execução Externa
 
@@ -124,10 +124,10 @@ Executar diretamente o binário instalado enquanto a configuração e o workspac
 Cargo ainda conservam o mesmo escopo do baseline:
 
 ```sh
-workspace-validator config validate --config .validation/config.json
-workspace-validator validate fast --format json \
+liknon config validate --config .validation/config.json
+liknon validate fast --format json \
   > /tmp/validator-external-fast.json
-workspace-validator validate --format json \
+liknon validate --format json \
   > /tmp/validator-external-general.json
 ```
 
@@ -151,7 +151,7 @@ Definir em `package.json`:
 ```json
 {
   "scripts": {
-    "validate": "workspace-validator validate"
+    "validate": "liknon validate"
   }
 }
 ```
@@ -174,14 +174,14 @@ pnpm validate fast --presentation=low-vision
 Em `.validation/config.json`:
 
 1. retirar o campo `$schema` que aponta para
-   `../tools/workspace-validator/schemas/config.schema.json`;
+   `../tools/liknon/schemas/config.schema.json`;
 2. manter `schemaVersion: 6`;
 3. preservar integralmente tools, checks, suítes, grupos, parâmetros,
    dependências e diretórios de execução;
 4. validar o resultado:
 
 ```sh
-workspace-validator config validate --config .validation/config.json
+liknon config validate --config .validation/config.json
 pnpm --silent validate fast --format json
 ```
 
@@ -209,7 +209,7 @@ cargo metadata --no-deps --format-version 1 \
 ```
 
 Revisar o diff do lockfile para confirmar a retirada do package
-`workspace-validator` e das dependências usadas exclusivamente por ele.
+`liknon` e das dependências usadas exclusivamente por ele.
 Dependências compartilhadas permanecem no grafo.
 
 Comprovar o estado final do workspace Cargo:
@@ -232,8 +232,8 @@ knowledge-builder
 Remover:
 
 ```text
-tools/workspace-validator/
-.github/workflows/workspace-validator.yml
+tools/liknon/
+.github/workflows/liknon.yml
 ```
 
 ## Etapa 5: Atualizar Os Consumidores Ativos
@@ -243,7 +243,7 @@ tools/workspace-validator/
 Atualizar `.agents/skills/validate-workspace/SKILL.md` para:
 
 - executar o gate com `pnpm --silent validate --format json`;
-- executar checks isolados com `workspace-validator check <check-id>`;
+- executar checks isolados com `liknon check <check-id>`;
 - classificar a ausência da CLI como `BLOCKED`;
 - informar o comando de instalação e aguardar autorização livre do usuário;
 - conservar o fluxo de diagnóstico, autorização de correções e repetição do
@@ -253,17 +253,17 @@ Atualizar `.agents/skills/validate-workspace/SKILL.md` para:
 
 Atualizar `README.md` e `docs/development-debian13.md` com:
 
-- link para o repositório do `workspace-validator`;
+- link para o repositório do `liknon`;
 - instalação reproduzível pelo repositório Git e revisão aprovada:
 
 ```sh
 cargo install \
-  --git https://github.com/migmoroni/workspace-validator.git \
-  --rev 6cff9f6ddfd149ecbeecabc891012cdfb949b7a2 \
+  --git https://github.com/migmoroni/liknon.git \
+  --rev bd1048e3f915de14c34cdbf3163743d99139e09a \
   --locked
 ```
 
-- verificação por `workspace-validator --version`;
+- verificação por `liknon --version`;
 - execução das validações por `pnpm validate`.
 
 ## Etapa 6: Validação Final
@@ -271,8 +271,8 @@ cargo install \
 Executar:
 
 ```sh
-workspace-validator --version
-workspace-validator config validate --config .validation/config.json
+liknon --version
+liknon config validate --config .validation/config.json
 pnpm validate fast
 pnpm --silent validate fast --format json
 pnpm --silent validate --format json
@@ -282,7 +282,7 @@ cargo metadata --locked --no-deps --format-version 1
 Examinar referências operacionais somente nos consumidores ativos:
 
 ```sh
-rg -n 'tools/workspace-validator|cargo run[^\n]*workspace-validator' \
+rg -n 'tools/liknon|cargo run[^\n]*liknon' \
   package.json Cargo.toml .validation .agents README.md \
   docs/development-debian13.md .github/workflows
 ```
@@ -298,7 +298,7 @@ não introduziram mudanças próprias.
 ## Critérios De Aceite
 
 - [ ] o checkout externo usado na integração corresponde à revisão aprovada;
-- [ ] `workspace-validator` executa diretamente pelo `PATH`;
+- [ ] `liknon` executa diretamente pelo `PATH`;
 - [ ] `pnpm validate` encaminha comandos e opções à CLI externa;
 - [ ] `.validation/config.json` é aceito com `schemaVersion: 6`;
 - [ ] os relatórios interno e externo do baseline são semanticamente

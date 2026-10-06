@@ -1,9 +1,9 @@
-# Plano: Grupos E Suítes Do Workspace Validator
+# Plano: Grupos E Suítes Do Liknon
 
 ## Objetivo
 
 Formalizar `group`, `suite` e `check` como três conceitos distintos em todo o
-`workspace-validator`:
+`liknon`:
 
 ```text
 group -> compõe grupos e/ou suítes
@@ -570,9 +570,9 @@ Renomear internamente o argumento posicional de `suite` para `target`, sem
 alterar a ergonomia externa:
 
 ```sh
-workspace-validator validate
-workspace-validator validate fast
-workspace-validator validate frontend.svelte
+liknon validate
+liknon validate fast
+liknon validate frontend.svelte
 ```
 
 O help deve explicar que o alvo pode ser um grupo ou uma suíte. Sem argumento,
@@ -589,9 +589,9 @@ marca referências reutilizadas.
 Disponibilizar alvos explícitos:
 
 ```sh
-workspace-validator explain group <group-id>
-workspace-validator explain suite <suite-id>
-workspace-validator explain check <check-id>
+liknon explain group <group-id>
+liknon explain suite <suite-id>
+liknon explain check <check-id>
 ```
 
 `explain group` informa membros, nível, árvore alcançável, suítes concretas,
@@ -626,7 +626,7 @@ Atualizar pelo menos:
 ```text
 .validation/config.json
 
-tools/workspace-validator/
+tools/liknon/
 ├── README.md
 ├── schemas/
 │   ├── config.schema.json

@@ -46,7 +46,7 @@ Ao concluir esta parte:
   [Parte 1B.8.10](./10-knowledge-domain-layout.md)
   está concluída.
 - A
-  [pré-fase transversal do `workspace-validator`](../../workspace-validator.md)
+  [pré-fase transversal do `liknon`](../../liknon.md)
   está concluída, e `pnpm validate` executa o gate geral definido em
   `.validation/config.json`.
 - `tools/knowledge-builder` gera e verifica os seis pares `system` e

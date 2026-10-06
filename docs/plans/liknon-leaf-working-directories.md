@@ -396,17 +396,17 @@ O escopo inclui:
 
 ```text
 .validation/config.json
-tools/workspace-validator/src/model.rs
-tools/workspace-validator/src/health.rs
-tools/workspace-validator/src/plan.rs
-tools/workspace-validator/src/runner.rs
-tools/workspace-validator/src/cli.rs
-tools/workspace-validator/src/report/human.rs
-tools/workspace-validator/src/report/terminal.rs
-tools/workspace-validator/schemas/config.schema.json
-tools/workspace-validator/schemas/report.schema.json
-tools/workspace-validator/tests/
-tools/workspace-validator/README.md
+tools/liknon/src/model.rs
+tools/liknon/src/health.rs
+tools/liknon/src/plan.rs
+tools/liknon/src/runner.rs
+tools/liknon/src/cli.rs
+tools/liknon/src/report/human.rs
+tools/liknon/src/report/terminal.rs
+tools/liknon/schemas/config.schema.json
+tools/liknon/schemas/report.schema.json
+tools/liknon/tests/
+tools/liknon/README.md
 ```
 
 Atualizar a documentação da ferramenta onde o contrato de diretório ou a

@@ -105,18 +105,18 @@ rustup default stable
 rustup update
 ```
 
-Instale a revisao do `workspace-validator` aprovada por este workspace:
+Instale a revisao do `liknon` aprovada por este workspace:
 
 ```sh
 cargo install \
-  --git https://github.com/migmoroni/workspace-validator.git \
-  --rev 6cff9f6ddfd149ecbeecabc891012cdfb949b7a2 \
+  --git https://github.com/migmoroni/liknon.git \
+  --rev bd1048e3f915de14c34cdbf3163743d99139e09a \
   --locked
-workspace-validator --version
+liknon --version
 ```
 
 O codigo-fonte e a documentacao da ferramenta ficam em
-<https://github.com/migmoroni/workspace-validator>.
+<https://github.com/migmoroni/liknon>.
 
 Nao e necessario instalar `@tauri-apps/cli` globalmente. Use os scripts do `package.json`, que chamam a CLI local instalada em `node_modules`.
 

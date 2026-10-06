@@ -1,8 +1,8 @@
-# Plano: Acessibilidade Visual Componível No Workspace Validator
+# Plano: Acessibilidade Visual Componível No Liknon
 
 ## Objetivo
 
-Separar as decisões visuais do `workspace-validator` em dois eixos
+Separar as decisões visuais do `liknon` em dois eixos
 independentes e combináveis:
 
 ```text
@@ -14,7 +14,7 @@ Essa composição permite, por exemplo, usar uma paleta adequada à deuteranopia
 com a apresentação de baixa visão:
 
 ```sh
-workspace-validator validate --color=deuteranopia --presentation=low-vision
+liknon validate --color=deuteranopia --presentation=low-vision
 ```
 
 O terminal continua responsável por família e tamanho da fonte. A ferramenta
@@ -113,13 +113,13 @@ O tema resolvido combina uma paleta e uma apresentação para produzir:
 Os comandos `validate` e `check` aceitam:
 
 ```sh
-workspace-validator validate fast --color
-workspace-validator validate fast --color=standard
-workspace-validator validate fast --color=high-contrast
-workspace-validator validate fast --color=protanopia
-workspace-validator validate fast --color=deuteranopia
-workspace-validator validate fast --color=tritanopia
-workspace-validator validate fast --color=achromatopsia
+liknon validate fast --color
+liknon validate fast --color=standard
+liknon validate fast --color=high-contrast
+liknon validate fast --color=protanopia
+liknon validate fast --color=deuteranopia
+liknon validate fast --color=tritanopia
+liknon validate fast --color=achromatopsia
 ```
 
 Valores válidos de `--color`:
@@ -146,8 +146,8 @@ Regras:
 Os mesmos comandos aceitam:
 
 ```sh
-workspace-validator validate fast --presentation=standard
-workspace-validator validate fast --presentation=low-vision
+liknon validate fast --presentation=standard
+liknon validate fast --presentation=low-vision
 ```
 
 Valores válidos de `--presentation`:
@@ -172,21 +172,21 @@ Exemplos válidos:
 
 ```sh
 # Texto plain e apresentação regular.
-workspace-validator validate fast
+liknon validate fast
 
 # Paleta padrão e apresentação regular.
-workspace-validator validate fast --color
+liknon validate fast --color
 
 # Sem cor, com ênfase e espaçamento para baixa visão.
-workspace-validator validate fast --presentation=low-vision
+liknon validate fast --presentation=low-vision
 
 # Paleta específica combinada com baixa visão.
-workspace-validator validate fast \
+liknon validate fast \
   --color=deuteranopia \
   --presentation=low-vision
 
 # Paleta de alto contraste com apresentação regular.
-workspace-validator check rust.workspace.compile \
+liknon check rust.workspace.compile \
   --color=high-contrast \
   --presentation=standard
 ```
@@ -207,17 +207,17 @@ Matriz de resolução:
 São válidos:
 
 ```sh
-workspace-validator validate fast --format=human
-workspace-validator validate fast --format=human --presentation=low-vision
-workspace-validator validate fast --format=json
+liknon validate fast --format=human
+liknon validate fast --format=human --presentation=low-vision
+liknon validate fast --format=json
 ```
 
 São inválidos e retornam código de uso `3`:
 
 ```sh
-workspace-validator validate fast --format=json --color
-workspace-validator validate fast --format=json --presentation=standard
-workspace-validator validate fast --format=json \
+liknon validate fast --format=json --color
+liknon validate fast --format=json --presentation=standard
+liknon validate fast --format=json \
   --color=deuteranopia \
   --presentation=low-vision
 ```
@@ -246,7 +246,7 @@ Não adicionar ativação automática por TTY.
 Organizar o tema como um domínio interno próprio:
 
 ```text
-tools/workspace-validator/src/reporting/
+tools/liknon/src/reporting/
 ├── mod.rs
 ├── execution.rs
 ├── format.rs
@@ -733,9 +733,9 @@ Executar durante a implementação:
 
 ```sh
 cargo fmt --all -- --check
-cargo test -p workspace-validator --all-targets
-cargo clippy -p workspace-validator --all-targets -- -D warnings
-cargo doc -p workspace-validator --no-deps
+cargo test -p liknon --all-targets
+cargo clippy -p liknon --all-targets -- -D warnings
+cargo doc -p liknon --no-deps
 git diff --check
 ```
 
@@ -753,7 +753,7 @@ Inspecionar largura, bordas, espaçamento e continuidade visual no terminal.
 
 ## Documentação
 
-Atualizar `tools/workspace-validator/README.md` para documentar:
+Atualizar `tools/liknon/README.md` para documentar:
 
 - os dois eixos independentes;
 - a tabela de paletas;

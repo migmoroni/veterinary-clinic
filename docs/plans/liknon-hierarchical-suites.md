@@ -1,11 +1,11 @@
-# Plano: Composição De Suítes Do Workspace Validator
+# Plano: Composição De Suítes Do Liknon
 
 ## Objetivo
 
 Estruturar as validações como uma composição declarativa de suítes, permitindo
 que uma suíte execute checks diretamente ou componha outras suítes. A
 configuração pode formar árvores ou grafos acíclicos com referências
-compartilhadas. Essa organização não introduz no `workspace-validator`
+compartilhadas. Essa organização não introduz no `liknon`
 conhecimento sobre Svelte, TypeScript, Rust, Git, persistência ou qualquer
 domínio do workspace consumidor.
 
@@ -567,7 +567,7 @@ e relatório.
 Adicionar:
 
 ```text
-workspace-validator config validate [--config <path>]
+liknon config validate [--config <path>]
 ```
 
 Esse comando executa a mesma validação integral usada pelas demais operações e
@@ -1131,7 +1131,7 @@ Atualizar conjuntamente:
 - testes de contrato;
 - `README.md`;
 - `docs/development-debian13.md`;
-- `tools/workspace-validator/README.md`;
+- `tools/liknon/README.md`;
 - `.agents/skills/validate-workspace/SKILL.md`.
 
 ## Relatório Humano
@@ -1165,18 +1165,18 @@ apresenta o fechamento de dependências executado.
 Manter:
 
 ```text
-workspace-validator validate [suite] [--config <path>] [--format human|json]
-workspace-validator check <check-id> [--config <path>] [--format human|json]
-workspace-validator schema config|report
+liknon validate [suite] [--config <path>] [--format human|json]
+liknon check <check-id> [--config <path>] [--format human|json]
+liknon schema config|report
 ```
 
 Evoluir a inspeção para:
 
 ```text
-workspace-validator config validate [--config <path>]
-workspace-validator list [--tree] [--config <path>]
-workspace-validator explain suite <suite-id> [--config <path>]
-workspace-validator explain check <check-id> [--config <path>]
+liknon config validate [--config <path>]
+liknon list [--tree] [--config <path>]
+liknon explain suite <suite-id> [--config <path>]
+liknon explain check <check-id> [--config <path>]
 ```
 
 `config validate` audita o documento integral e termina sem executar qualquer
@@ -1382,7 +1382,7 @@ Expor uma única entrada pública do validator em `package.json`:
 ```json
 {
   "scripts": {
-    "validate": "cargo run --quiet --locked -p workspace-validator -- validate"
+    "validate": "cargo run --quiet --locked -p liknon -- validate"
   }
 }
 ```
@@ -1407,11 +1407,11 @@ contorna a entrada pública `validate`.
 
 Não criar scripts `validate:*` por suíte, formato ou operação de inspeção. IDs,
 disponibilidade, composição e descoberta de suítes pertencem a
-`.validation/config.json` e ao `workspace-validator`. Adicionar, remover ou
+`.validation/config.json` e ao `liknon`. Adicionar, remover ou
 renomear uma suíte não exige modificar `package.json`.
 
 `config validate`, `list`, `explain`, `check` e `schema` permanecem comandos da
-CLI do `workspace-validator`; não recebem aliases no workspace. Scripts como
+CLI do `liknon`; não recebem aliases no workspace. Scripts como
 `knowledge:audit` e `knowledge:validate`, assim como comandos de build e teste
 usados pelos checks, continuam como implementações consumidas pelo perfil e não
 invocam o validator recursivamente. A entrada pública para executar uma suíte de
@@ -1423,7 +1423,7 @@ Manter as responsabilidades atuais e introduzir módulos somente onde há uma
 responsabilidade nova:
 
 ```text
-tools/workspace-validator/src/
+tools/liknon/src/
 ├── config.rs                 descoberta, leitura e desserialização
 ├── health.rs                 saúde integral e produção de ValidatedConfig
 ├── graph.rs                  DAGs e regras de composição
@@ -1654,7 +1654,7 @@ Cobrir:
 ## Sequência De Implementação
 
 1. Registrar o estado inicial e executar os testes específicos atuais do
-   `workspace-validator` como baseline.
+   `liknon` como baseline.
 2. Definir os tipos de configuração e relatório do `schemaVersion: 2`, incluindo
    descrições, diretórios opcionais somente em suítes, seleção, nível derivado,
    suítes normalizadas, resultados contextuais de checks,
@@ -1692,7 +1692,7 @@ Cobrir:
     mantendo cada comando no escopo que ele valida.
 17. Consolidar a entrada pnpm no único script `validate` e atualizar
     `README.md`, `docs/development-debian13.md`,
-    `tools/workspace-validator/README.md` e
+    `tools/liknon/README.md` e
     `.agents/skills/validate-workspace/SKILL.md` para encaminharem suítes e
     opções à CLI, usando `pnpm --silent validate --format json` nos consumidores
     automatizados do relatório.

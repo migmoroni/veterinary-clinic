@@ -1,4 +1,4 @@
-# Pré-Fase Transversal: Workspace Validator
+# Pré-Fase Transversal: Liknon
 
 ## Posição Na Sequência
 
@@ -12,7 +12,7 @@ R2. A Parte 1B.8.11 começa somente mediante solicitação posterior explícita.
 
 ## Objetivo
 
-Criar `tools/workspace-validator/`, uma ferramenta CLI genérica que executa
+Criar `tools/liknon/`, uma ferramenta CLI genérica que executa
 pipelines declarativos de validação, verifica pré-requisitos, preserva a ordem e
 as dependências dos checks, continua após falhas independentes e produz um
 relatório uniforme para pessoas, agentes de código e CI.
@@ -26,7 +26,7 @@ do produto.
 pnpm validate
       |
       v
-workspace-validator validate
+liknon validate
       |
       +-- carrega .validation/config.json
       +-- verifica ferramentas e versões
@@ -41,7 +41,7 @@ workspace-validator validate
 
 Ao concluir esta pré-fase:
 
-- `tools/workspace-validator/` contém um crate Rust autocontido e reutilizável;
+- `tools/liknon/` contém um crate Rust autocontido e reutilizável;
 - `.validation/config.json` é a única fonte da composição das validações deste
   workspace;
 - a suíte padrão representa, na mesma ordem, o gate geral definido para o
@@ -66,7 +66,7 @@ Ao concluir esta pré-fase:
 A separação física é:
 
 ```text
-tools/workspace-validator/       motor, schemas, fixtures e testes genéricos
+tools/liknon/       motor, schemas, fixtures e testes genéricos
 .validation/config.json          perfil declarativo deste workspace
 package.json                     atalhos pnpm deste workspace
 .agents/skills/validate-workspace/SKILL.md
@@ -90,7 +90,7 @@ são apenas pré-requisitos declarados pelo perfil deste projeto.
 Adicionar o crate ao workspace Cargo da raiz para que formatação, compilação,
 Clippy e testes gerais também validem a própria ferramenta. Marcar o pacote com
 `publish = false`; publicação em crates.io não integra esta pré-fase. O
-manifesto declara `name = "workspace-validator"`, versão inicial `0.1.0`,
+manifesto declara `name = "liknon"`, versão inicial `0.1.0`,
 edição Rust `2021`, `rust-version = "1.87"` e licença `MIT`, sem herdar metadata
 do produto.
 
@@ -159,7 +159,7 @@ diretório Cargo `target`.
 ## Estrutura Alvo
 
 ```text
-tools/workspace-validator/
+tools/liknon/
 ├── Cargo.toml
 ├── README.md
 ├── schemas/
@@ -227,7 +227,7 @@ O contrato inicial segue esta forma:
 
 ```json
 {
-  "$schema": "../tools/workspace-validator/schemas/config.schema.json",
+  "$schema": "../tools/liknon/schemas/config.schema.json",
   "schemaVersion": 1,
   "workspaceRoot": "..",
   "defaultSuite": "general",
@@ -412,10 +412,10 @@ parcial com um contrato malformado.
 Expor:
 
 ```text
-workspace-validator validate [suite] [--config <path>] [--format human|json]
-workspace-validator check <check-id> [--config <path>] [--format human|json]
-workspace-validator list [--config <path>]
-workspace-validator schema config|report
+liknon validate [suite] [--config <path>] [--format human|json]
+liknon check <check-id> [--config <path>] [--format human|json]
+liknon list [--config <path>]
+liknon schema config|report
 ```
 
 Sem argumento de suíte, `validate` usa `defaultSuite`. `check` executa um único
@@ -593,7 +593,7 @@ e permanece sincronizado com os tipos Rust derivados por `schemars`.
 
 ### Cargo
 
-Adicionar `tools/workspace-validator` a `members` no `Cargo.toml` da raiz. O
+Adicionar `tools/liknon` a `members` no `Cargo.toml` da raiz. O
 crate mantém dependências próprias e não usa módulos de `packages/engine`, do
 Tauri ou de `tools/knowledge-builder`.
 
@@ -607,12 +607,12 @@ Adicionar scripts de raiz que chamam a CLI via Cargo:
 ```json
 {
   "scripts": {
-    "validate": "cargo run --quiet --locked -p workspace-validator -- validate",
-    "validate:fast": "cargo run --quiet --locked -p workspace-validator -- validate fast",
-    "validate:web": "cargo run --quiet --locked -p workspace-validator -- validate web",
-    "validate:rust": "cargo run --quiet --locked -p workspace-validator -- validate rust",
-    "validate:knowledge": "cargo run --quiet --locked -p workspace-validator -- validate knowledge",
-    "validate:json": "cargo run --quiet --locked -p workspace-validator -- validate --format json"
+    "validate": "cargo run --quiet --locked -p liknon -- validate",
+    "validate:fast": "cargo run --quiet --locked -p liknon -- validate fast",
+    "validate:web": "cargo run --quiet --locked -p liknon -- validate web",
+    "validate:rust": "cargo run --quiet --locked -p liknon -- validate rust",
+    "validate:knowledge": "cargo run --quiet --locked -p liknon -- validate knowledge",
+    "validate:json": "cargo run --quiet --locked -p liknon -- validate --format json"
   }
 }
 ```
@@ -710,9 +710,9 @@ Depois dos testes do crate:
 
 ```text
 cargo fmt --all -- --check
-cargo check -p workspace-validator --all-targets
-cargo clippy -p workspace-validator --all-targets -- -D warnings
-cargo test -p workspace-validator --all-targets
+cargo check -p liknon --all-targets
+cargo clippy -p liknon --all-targets -- -D warnings
+cargo test -p liknon --all-targets
 pnpm validate:fast
 pnpm validate:web
 pnpm validate:rust

@@ -1,8 +1,8 @@
-# Plano: Prontidão Pública Do Workspace Validator
+# Plano: Prontidão Pública Do Liknon
 
 ## Objetivo
 
-Preparar `tools/workspace-validator` para distribuição pública como crate e CLI
+Preparar `tools/liknon` para distribuição pública como crate e CLI
 instalável pelo crates.io, preservando o comportamento atual da ferramenta e
 estabelecendo contratos claros para usuários da linha de comando e da API Rust.
 
@@ -25,7 +25,7 @@ real de publicação permanece uma operação manual e explicitamente autorizada
 
 Ao concluir o plano:
 
-- `workspace-validator` continua funcionando como binário e biblioteca;
+- `liknon` continua funcionando como binário e biblioteca;
 - a API Rust expõe somente contratos e pontos de extensão intencionais;
 - todo item público possui Rustdoc útil;
 - existe ao menos um exemplo programático compilado como doctest;
@@ -88,7 +88,7 @@ Antes de finalizar a metadata pública, confirmar manualmente:
 
 1. a URL definitiva do repositório público;
 2. o canal público para relatos de segurança;
-3. a disponibilidade do nome `workspace-validator` no crates.io;
+3. a disponibilidade do nome `liknon` no crates.io;
 4. a titularidade e o texto final da licença MIT;
 5. os sistemas operacionais anunciados como suportados.
 
@@ -119,7 +119,7 @@ externo concreto deve receber a menor visibilidade possível.
 Manter públicos os seguintes domínios:
 
 ```text
-workspace_validator
+liknon
 ├── config
 │   ├── load
 │   └── ValidatedConfig
@@ -276,7 +276,7 @@ do plano selecionado. O exemplo deve usar somente a API pública final.
 
 ### 3.1 README
 
-Reorganizar `tools/workspace-validator/README.md` nesta ordem:
+Reorganizar `tools/liknon/README.md` nesta ordem:
 
 1. proposta da ferramenta;
 2. instalação;
@@ -292,11 +292,11 @@ Reorganizar `tools/workspace-validator/README.md` nesta ordem:
 A instalação principal deve usar:
 
 ```sh
-cargo install workspace-validator --locked
+cargo install liknon --locked
 ```
 
-Os comandos de uso devem chamar `workspace-validator` diretamente. Comandos
-`cargo run -p workspace-validator -- ...` podem aparecer somente em uma seção
+Os comandos de uso devem chamar `liknon` diretamente. Comandos
+`cargo run -p liknon -- ...` podem aparecer somente em uma seção
 de desenvolvimento do repositório.
 
 ### 3.2 Início Rápido
@@ -315,8 +315,8 @@ executado sem conhecer este monorepo. O exemplo deve demonstrar:
 Documentar a geração local do schema:
 
 ```sh
-workspace-validator schema config > .validation/config.schema.json
-workspace-validator schema report > .validation/report.schema.json
+liknon schema config > .validation/config.schema.json
+liknon schema report > .validation/report.schema.json
 ```
 
 O exemplo de `$schema` aponta para o arquivo local gerado. Uma URL remota só
@@ -348,7 +348,7 @@ Revisar todos os links relativos do README e de `CONFIG_DESIGN.md`.
 
 ### 3.5 Documentos Adicionais
 
-Criar dentro de `tools/workspace-validator/`:
+Criar dentro de `tools/liknon/`:
 
 ```text
 LICENSE
@@ -380,11 +380,11 @@ entregue, sem narrar refatorações internas.
 
 ### 4.1 Metadata
 
-Atualizar `[package]` em `tools/workspace-validator/Cargo.toml` com:
+Atualizar `[package]` em `tools/liknon/Cargo.toml` com:
 
 ```toml
 description = "Declarative, shell-free validation graphs for heterogeneous workspaces"
-documentation = "https://docs.rs/workspace-validator"
+documentation = "https://docs.rs/liknon"
 readme = "README.md"
 repository = "<URL pública canônica confirmada>"
 keywords = ["validation", "workspace", "monorepo", "cli", "automation"]
@@ -496,9 +496,9 @@ Não anunciar suporte completo a Windows enquanto esse teste não passar.
 Executar na toolchain Rust `1.87`:
 
 ```sh
-cargo +1.87 check -p workspace-validator --all-targets
-cargo +1.87 test -p workspace-validator --all-targets
-cargo +1.87 test -p workspace-validator --doc
+cargo +1.87 check -p liknon --all-targets
+cargo +1.87 test -p liknon --all-targets
+cargo +1.87 test -p liknon --doc
 ```
 
 Se uma dependência impedir o MSRV declarado, escolher entre:
@@ -542,16 +542,16 @@ windows-latest
 Cada plataforma executa:
 
 ```sh
-cargo test -p workspace-validator --all-targets
-cargo test -p workspace-validator --doc
+cargo test -p liknon --all-targets
+cargo test -p liknon --doc
 ```
 
 O runner Linux também executa:
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy -p workspace-validator --all-targets -- -D warnings
-RUSTDOCFLAGS="-D warnings -D missing-docs" cargo doc -p workspace-validator --no-deps
+cargo clippy -p liknon --all-targets -- -D warnings
+RUSTDOCFLAGS="-D warnings -D missing-docs" cargo doc -p liknon --no-deps
 ```
 
 ### 7.2 Job De MSRV
@@ -564,8 +564,8 @@ O job não reutiliza artefatos compilados pela toolchain estável.
 Em commit limpo, executar:
 
 ```sh
-cargo package -p workspace-validator --list
-cargo package -p workspace-validator
+cargo package -p liknon --list
+cargo package -p liknon
 ```
 
 Inspecionar e registrar o tamanho do `.crate`. O job falha com warnings de
@@ -582,11 +582,11 @@ Fixar actions externas por commit SHA e limitar permissões do `GITHUB_TOKEN` a
 Instalar em um diretório temporário a partir do pacote local e verificar:
 
 ```sh
-workspace-validator --version
-workspace-validator --help
-workspace-validator schema config
-workspace-validator schema report
-workspace-validator config validate --config <fixture-válida>
+liknon --version
+liknon --help
+liknon schema config
+liknon schema report
+liknon config validate --config <fixture-válida>
 ```
 
 Validar que nenhum comando depende da estrutura deste monorepo depois de
@@ -620,7 +620,7 @@ Confirmar que não contém:
 Depois de todas as alterações estarem em commit limpo, executar:
 
 ```sh
-cargo publish -p workspace-validator --dry-run
+cargo publish -p liknon --dry-run
 ```
 
 O dry-run deve terminar sem warnings relevantes. Não usar `--no-verify`.
@@ -650,12 +650,12 @@ Executar durante o desenvolvimento:
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy -p workspace-validator --all-targets -- -D warnings
-cargo test -p workspace-validator --all-targets
-cargo test -p workspace-validator --doc
-RUSTDOCFLAGS="-D warnings -D missing-docs" cargo doc -p workspace-validator --no-deps
-cargo package -p workspace-validator --allow-dirty --list
-cargo package -p workspace-validator --allow-dirty
+cargo clippy -p liknon --all-targets -- -D warnings
+cargo test -p liknon --all-targets
+cargo test -p liknon --doc
+RUSTDOCFLAGS="-D warnings -D missing-docs" cargo doc -p liknon --no-deps
+cargo package -p liknon --allow-dirty --list
+cargo package -p liknon --allow-dirty
 git diff --check
 ```
 

@@ -82,10 +82,10 @@ Install the external validator at the revision approved by this workspace:
 
 ```sh
 cargo install \
-  --git https://github.com/migmoroni/workspace-validator.git \
-  --rev 6cff9f6ddfd149ecbeecabc891012cdfb949b7a2 \
+  --git https://github.com/migmoroni/liknon.git \
+  --rev bd1048e3f915de14c34cdbf3163743d99139e09a \
   --locked
-workspace-validator --version
+liknon --version
 ```
 
 ```sh
@@ -99,7 +99,7 @@ pnpm --silent validate --format json
 
 The declarative profile lives in `.validation/config.json`. The external
 executor is documented in the
-[`workspace-validator` repository](https://github.com/migmoroni/workspace-validator).
+[`liknon` repository](https://github.com/migmoroni/liknon).
 
 Desktop bundles:
 

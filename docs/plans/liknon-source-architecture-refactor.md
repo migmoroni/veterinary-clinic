@@ -1,8 +1,8 @@
-# Plano: Arquitetura Interna Do Workspace Validator
+# Plano: Arquitetura Interna Do Liknon
 
 ## Objetivo
 
-Organizar `tools/workspace-validator/src` por responsabilidade, mantendo a
+Organizar `tools/liknon/src` por responsabilidade, mantendo a
 ferramenta pequena, navegável e preparada para receber novos tipos de validação
 sem concentrar configuração, execução e apresentação nos mesmos arquivos.
 
@@ -125,7 +125,7 @@ ou chamadas autoexplicativas.
 - mover ou reescrever a documentação junto com seu item proprietário;
 - remover comentários redundantes ou sem contexto encontrados nos arquivos
   diretamente refatorados;
-- executar `cargo doc -p workspace-validator --no-deps` para comprovar que o
+- executar `cargo doc -p liknon --no-deps` para comprovar que o
   Rustdoc permanece válido e sem links quebrados;
 - executar Clippy com warnings negados para capturar problemas de documentação
   cobertos pela configuração atual do crate.
@@ -133,7 +133,7 @@ ou chamadas autoexplicativas.
 ## Arquitetura Alvo
 
 ```text
-tools/workspace-validator/src/
+tools/liknon/src/
 ├── lib.rs
 ├── main.rs
 ├── error.rs
@@ -480,7 +480,7 @@ Responsável por:
 - composição entre plano, execução e reporting;
 - tradução de erros e resultados em códigos de saída.
 
-`main.rs` continua contendo somente a chamada a `workspace_validator::run_cli`.
+`main.rs` continua contendo somente a chamada a `liknon::run_cli`.
 
 #### `cli/inspection.rs`
 
@@ -638,7 +638,7 @@ snapshot final e relatório.
 
 ### 9. Atualizar Documentação
 
-Atualizar `tools/workspace-validator/README.md` com:
+Atualizar `tools/liknon/README.md` com:
 
 - mapa resumido da arquitetura;
 - responsabilidade de cada módulo;
@@ -701,13 +701,13 @@ Executar, nesta ordem:
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy -p workspace-validator --all-targets -- -D warnings
-cargo test -p workspace-validator --all-targets
-cargo doc -p workspace-validator --no-deps
-cargo run --quiet --locked -p workspace-validator -- config validate
-cargo run --quiet --locked -p workspace-validator -- list --tree
-cargo run --quiet --locked -p workspace-validator -- explain suite repository.git
-cargo run --quiet --locked -p workspace-validator -- explain check repository.git.diff
+cargo clippy -p liknon --all-targets -- -D warnings
+cargo test -p liknon --all-targets
+cargo doc -p liknon --no-deps
+cargo run --quiet --locked -p liknon -- config validate
+cargo run --quiet --locked -p liknon -- list --tree
+cargo run --quiet --locked -p liknon -- explain suite repository.git
+cargo run --quiet --locked -p liknon -- explain check repository.git.diff
 pnpm --silent validate knowledge --format json
 ```
 
@@ -731,7 +731,7 @@ autorização do usuário.
 - comandos, códigos de saída, relatórios e progresso mantêm seu comportamento;
 - comentários e Rustdoc estão em inglês e seguem a distinção entre contrato de
   uso (`///`) e justificativa interna (`//`);
-- `cargo doc -p workspace-validator --no-deps` conclui sem erros ou links
+- `cargo doc -p liknon --no-deps` conclui sem erros ou links
   quebrados;
 - testes específicos, suíte `knowledge` e gate `general` passam;
 - a integridade Git confirma ausência de mutações causadas pelas validações;

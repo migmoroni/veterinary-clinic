@@ -1,9 +1,9 @@
-# Plano: Reporting Acessível Do Workspace Validator
+# Plano: Reporting Acessível Do Liknon
 
 ## Objetivo
 
 Adicionar apresentação colorida opcional e perfis visuais acessíveis ao
-`workspace-validator`, mantendo uma saída sem cores como padrão e isolando
+`liknon`, mantendo uma saída sem cores como padrão e isolando
 integralmente o renderer JSON da apresentação humana.
 
 A arquitetura final separa:
@@ -61,7 +61,7 @@ Não criar:
 ## Arquitetura Alvo
 
 ```text
-tools/workspace-validator/src/reporting/
+tools/liknon/src/reporting/
 ├── mod.rs
 ├── execution.rs
 ├── format.rs
@@ -182,10 +182,10 @@ não dados de domínio.
 Adicionar `--color` aos comandos `validate` e `check`:
 
 ```sh
-workspace-validator validate fast
-workspace-validator validate fast --color
-workspace-validator validate fast --color=high-contrast
-workspace-validator check rust.workspace.compile --color=deuteranopia
+liknon validate fast
+liknon validate fast --color
+liknon validate fast --color=high-contrast
+liknon check rust.workspace.compile --color=deuteranopia
 ```
 
 Sem a flag:
@@ -516,7 +516,7 @@ máquinas. Os rótulos textuais permanecem a garantia funcional.
 ## Biblioteca De Estilo
 
 Adicionar `console = "0.16"` como dependência direta do
-`workspace-validator`. A crate já integra o ecossistema usado por `indicatif` e
+`liknon`. A crate já integra o ecossistema usado por `indicatif` e
 fornece estilos aplicáveis sem escrever escapes ANSI manualmente.
 
 Regras:
@@ -694,7 +694,7 @@ Cobrir:
 
 ## Documentação
 
-Atualizar `tools/workspace-validator/README.md` com:
+Atualizar `tools/liknon/README.md` com:
 
 - saída plain como padrão;
 - exemplos de `--color` e perfis;
@@ -790,9 +790,9 @@ Executar durante a implementação:
 
 ```sh
 cargo fmt --all -- --check
-cargo test -p workspace-validator --all-targets
-cargo clippy -p workspace-validator --all-targets -- -D warnings
-cargo doc -p workspace-validator --no-deps
+cargo test -p liknon --all-targets
+cargo clippy -p liknon --all-targets -- -D warnings
+cargo doc -p liknon --no-deps
 pnpm validate fast
 pnpm validate fast --color
 pnpm validate fast --color=deuteranopia

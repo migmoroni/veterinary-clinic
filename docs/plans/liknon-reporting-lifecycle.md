@@ -1,8 +1,8 @@
-# Plano: Ciclo De Vida Do Reporting No Workspace Validator
+# Plano: Ciclo De Vida Do Reporting No Liknon
 
 ## Objetivo
 
-Organizar `tools/workspace-validator/src/reporting` pelas duas etapas distintas
+Organizar `tools/liknon/src/reporting` pelas duas etapas distintas
 da apresentação:
 
 ```text
@@ -34,7 +34,7 @@ Ao concluir este plano:
 - o modo humano mantém o bloco de execução seguido pelo bloco de resultado;
 - o modo JSON permanece silencioso durante a execução;
 - os testes unitários permanecem junto aos módulos proprietários;
-- os testes externos continuam em `tools/workspace-validator/tests`;
+- os testes externos continuam em `tools/liknon/tests`;
 - não permanecem módulos chamados `reporting::terminal` ou
   `reporting::human`.
 
@@ -61,7 +61,7 @@ campo serializado da configuração ou do relatório muda.
 ## Arquitetura Alvo
 
 ```text
-tools/workspace-validator/src/reporting/
+tools/liknon/src/reporting/
 ├── mod.rs
 ├── format.rs
 ├── execution.rs
@@ -151,7 +151,7 @@ pub fn json(report: &ValidationReport) -> Result<String, serde_json::Error>;
 
 `human` contém:
 
-- moldura `Workspace Validator`;
+- moldura `Liknon`;
 - seleção, resultado e duração;
 - ferramentas requeridas;
 - árvore concluída de grupos, suítes e checks;
@@ -343,12 +343,12 @@ result.rs
     árvore concluída, referências compartilhadas, contagem e limites visuais
 ```
 
-Não mover esses testes para `tools/workspace-validator/tests`, pois eles
+Não mover esses testes para `tools/liknon/tests`, pois eles
 validam helpers privados e detalhes internos de apresentação.
 
 ### Testes Externos
 
-Atualizar consumidores públicos em `tools/workspace-validator/tests` para os
+Atualizar consumidores públicos em `tools/liknon/tests` para os
 novos caminhos. O teste de repositório, por exemplo, deve usar:
 
 ```rust
@@ -369,26 +369,26 @@ Executar durante a implementação:
 
 ```sh
 cargo fmt --all -- --check
-cargo test -p workspace-validator --all-targets
-cargo clippy -p workspace-validator --all-targets -- -D warnings
-cargo doc -p workspace-validator --no-deps
+cargo test -p liknon --all-targets
+cargo clippy -p liknon --all-targets -- -D warnings
+cargo doc -p liknon --no-deps
 pnpm validate fast
 ```
 
 Inspecionar também uma execução humana real e confirmar a permanência de:
 
 ```text
-Workspace Validator · Execution
+Liknon · Execution
 ...
 Execution PASS/FAIL/BLOCKED
-Workspace Validator · Result
+Liknon · Result
 ...
 Validation complete
 ```
 
 ## Documentação
 
-Atualizar `tools/workspace-validator/README.md` para explicar:
+Atualizar `tools/liknon/README.md` para explicar:
 
 - execução e resultado como etapas diferentes;
 - `reporting::execution` como adapter interativo de `ProgressReporter`;

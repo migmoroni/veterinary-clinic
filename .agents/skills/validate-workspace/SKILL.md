@@ -1,6 +1,6 @@
 ---
 name: validate-workspace
-description: Executa e relata o gate geral declarativo do workspace veterinary-clinic por meio da CLI externa workspace-validator, incluindo pré-requisitos, checks e integridade Git. Use como gate final de toda implementação proveniente de plano e quando o usuário pedir validação geral, suíte completa de testes, verificação após refatoração ou confirmação de que o workspace está saudável. Não use para iniciar servidores ou empacotar Tauri; dependências e correções exigem orientação livre do usuário.
+description: Executa e relata o gate geral declarativo do workspace veterinary-clinic por meio da CLI externa liknon, incluindo pré-requisitos, checks e integridade Git. Use como gate final de toda implementação proveniente de plano e quando o usuário pedir validação geral, suíte completa de testes, verificação após refatoração ou confirmação de que o workspace está saudável. Não use para iniciar servidores ou empacotar Tauri; dependências e correções exigem orientação livre do usuário.
 ---
 
 # Validar O Workspace
@@ -23,12 +23,12 @@ preserva a ordem, continua checks independentes, limita saídas e compara o
 estado Git anterior e posterior. Não executar em paralelo comandos que
 compartilhem saídas do workspace.
 
-Se o próprio pnpm, Cargo ou `workspace-validator` não iniciar, classificar o
+Se o próprio pnpm, Cargo ou `liknon` não iniciar, classificar o
 bootstrap como `BLOCKED`, identificar o item ausente e seguir o checkpoint de
-dependências. A CLI `workspace-validator` é um pré-requisito externo deste
+dependências. A CLI `liknon` é um pré-requisito externo deste
 workspace. Quando o usuário solicitar uma categoria, usar o script da suíte
 correspondente com `pnpm --silent validate <suite> --format json` ou usar
-`workspace-validator check <check-id>`; declarar o escopo executado.
+`liknon check <check-id>`; declarar o escopo executado.
 
 ## Dependência Ou Ferramenta Ausente
 
@@ -40,12 +40,12 @@ própria. Para cada ausência:
 2. perguntar em mensagem comum e aberta como o usuário deseja prosseguir;
 3. aguardar resposta em texto livre antes de instalar.
 
-Para a ausência do `workspace-validator`, informar este comando reproduzível:
+Para a ausência do `liknon`, informar este comando reproduzível:
 
 ```sh
 cargo install \
-  --git https://github.com/migmoroni/workspace-validator.git \
-  --rev 6cff9f6ddfd149ecbeecabc891012cdfb949b7a2 \
+  --git https://github.com/migmoroni/liknon.git \
+  --rev bd1048e3f915de14c34cdbf3163743d99139e09a \
   --locked
 ```
 
@@ -72,7 +72,7 @@ Após autorização:
 
 - aplicar somente as correções permitidas;
 - passar novamente pelo checkpoint caso surja uma dependência;
-- repetir com `workspace-validator check <id>` ou com a suíte especializada os
+- repetir com `liknon check <id>` ou com a suíte especializada os
   checks afetados;
 - executar `pnpm --silent validate --format json` novamente como gate final.
 
