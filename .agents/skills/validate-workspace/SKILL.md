@@ -28,7 +28,7 @@ bootstrap como `BLOCKED`, identificar o item ausente e seguir o checkpoint de
 dependências. A CLI `liknon` é um pré-requisito externo deste
 workspace. Quando o usuário solicitar uma categoria, usar o script da suíte
 correspondente com `pnpm --silent validate <suite> --format json` ou usar
-`liknon check <check-id>`; declarar o escopo executado.
+`liknon validator check <check-id>`; declarar o escopo executado.
 
 ## Dependência Ou Ferramenta Ausente
 
@@ -72,7 +72,7 @@ Após autorização:
 
 - aplicar somente as correções permitidas;
 - passar novamente pelo checkpoint caso surja uma dependência;
-- repetir com `liknon check <id>` ou com a suíte especializada os
+- repetir com `liknon validator check <id>` ou com a suíte especializada os
   checks afetados;
 - executar `pnpm --silent validate --format json` novamente como gate final.
 

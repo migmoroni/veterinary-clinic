@@ -1,6 +1,6 @@
 {
   "schemaVersion": 6,
-  "workspaceRoot": "..",
+  "workspaceRoot": "../..",
   "defaultGroup": "general",
   "outputLimitBytes": 1048576,
   "repository": { "provider": "git", "toolId": "git", "detectMutations": true },
