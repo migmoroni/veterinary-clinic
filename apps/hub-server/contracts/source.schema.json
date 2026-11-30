@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vet.local/knowledge/contracts/source.schema.json",
+  "type": "object",
+  "properties": {
+    "formatVersion": {
+      "const": 1
+    },
+    "locales": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "pt-BR",
+          "pt-PT",
+          "gn-PY",
+          "en-US",
+          "es-ES",
+          "fr-FR"
+        ]
+      },
+      "minItems": 6,
+      "maxItems": 6,
+      "uniqueItems": true
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 1024,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$",
+            "not": {
+              "pattern": "(^|/)\\.\\.?(\\/|$)"
+            }
+          },
+          "kind": {
+            "enum": [
+              "product",
+              "manufacturer",
+              "active_ingredient",
+              "condition",
+              "life",
+              "life_metric",
+              "place",
+              "protocol",
+              "taxonomy",
+              "term",
+              "translation",
+              "section",
+              "association",
+              "media",
+              "document",
+              "asset"
+            ]
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8589934592
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "path",
+          "kind",
+          "bytes",
+          "sha256"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 100000
+    }
+  },
+  "required": [
+    "formatVersion",
+    "locales",
+    "files"
+  ],
+  "additionalProperties": false
+}

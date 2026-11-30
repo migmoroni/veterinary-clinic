@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vet.local/knowledge/contracts/revision.schema.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "formatVersion": {
+      "const": 1
+    },
+    "fileCount": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "totalBytes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "locales": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "pt-BR",
+          "pt-PT",
+          "gn-PY",
+          "en-US",
+          "es-ES",
+          "fr-FR"
+        ]
+      },
+      "minItems": 6,
+      "maxItems": 6,
+      "uniqueItems": true
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "id",
+    "formatVersion",
+    "fileCount",
+    "totalBytes",
+    "locales",
+    "createdAt"
+  ],
+  "additionalProperties": false
+}

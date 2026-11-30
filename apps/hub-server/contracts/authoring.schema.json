@@ -1,0 +1,1339 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vet.local/knowledge/contracts/authoring.schema.json",
+  "$defs": {
+    "product": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "inactive"
+          ]
+        },
+        "typeTermId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 192,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+        },
+        "regionIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 192,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+          },
+          "uniqueItems": true
+        },
+        "manufacturerId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "activeIngredientIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "uniqueItems": true
+        },
+        "lifeStages": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "newborn",
+              "young",
+              "adult"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "therapeuticSpectrum": {
+          "anyOf": [
+            {
+              "enum": [
+                "broad",
+                "narrow"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "regulatoryIdentifiers": {
+          "type": "object",
+          "properties": {
+            "brazilMapa": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "unitedStatesNada": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "unitedStatesAnada": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "gtinEan": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "brazilMapa",
+            "unitedStatesNada",
+            "unitedStatesAnada",
+            "gtinEan"
+          ],
+          "additionalProperties": false
+        },
+        "treatmentKind": {
+          "enum": [
+            "vaccine",
+            "antiparasitic",
+            null
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "typeTermId",
+        "regionIds",
+        "manufacturerId",
+        "activeIngredientIds",
+        "lifeStages",
+        "therapeuticSpectrum",
+        "regulatoryIdentifiers",
+        "treatmentKind"
+      ],
+      "additionalProperties": false
+    },
+    "manufacturer": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "inactive"
+          ]
+        },
+        "typeTermId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 192,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+        },
+        "regionIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 192,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+          },
+          "uniqueItems": true
+        },
+        "website": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 2048,
+              "pattern": "^https?://"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "typeTermId",
+        "regionIds",
+        "website"
+      ],
+      "additionalProperties": false
+    },
+    "active_ingredient": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "inactive"
+          ]
+        },
+        "typeTermId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 192,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+        },
+        "regionIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 192,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+          },
+          "uniqueItems": true
+        },
+        "scientificName": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "casNumber": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "atcVetCode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "denominationStandards": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "dcb",
+              "inn",
+              "usan",
+              "ban",
+              "jan"
+            ]
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "typeTermId",
+        "regionIds",
+        "scientificName",
+        "casNumber",
+        "atcVetCode",
+        "denominationStandards"
+      ],
+      "additionalProperties": false
+    },
+    "condition": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "inactive"
+          ]
+        },
+        "typeTermId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 192,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+        },
+        "regionIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 192,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "typeTermId",
+        "regionIds"
+      ],
+      "additionalProperties": false
+    },
+    "life": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "inactive"
+          ]
+        },
+        "taxonId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 192,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+        },
+        "originPlaceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 192,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+          },
+          "uniqueItems": true
+        },
+        "sizeTermId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 192,
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "taxonId",
+        "originPlaceIds",
+        "sizeTermId"
+      ],
+      "additionalProperties": false
+    },
+    "life_metric": {
+      "type": "object",
+      "properties": {
+        "lifeId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "sex": {
+          "enum": [
+            "male",
+            "female"
+          ]
+        },
+        "stage": {
+          "enum": [
+            "newborn",
+            "young",
+            "adult"
+          ]
+        },
+        "periodUnit": {
+          "enum": [
+            "days",
+            "months",
+            "years"
+          ]
+        },
+        "periodMin": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "periodMax": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "liveWeightKgMin": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "liveWeightKgMax": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "leanWeightKgMin": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "leanWeightKgMax": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "heightCmMin": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "heightCmMax": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "lifeId",
+        "sex",
+        "stage",
+        "periodUnit",
+        "periodMin",
+        "periodMax",
+        "liveWeightKgMin",
+        "liveWeightKgMax",
+        "leanWeightKgMin",
+        "leanWeightKgMax",
+        "heightCmMin",
+        "heightCmMax"
+      ],
+      "additionalProperties": false
+    },
+    "place": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 192,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "inactive"
+          ]
+        },
+        "placeType": {
+          "enum": [
+            "country",
+            "region",
+            "city",
+            "territory",
+            "historical_region"
+          ]
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 192,
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "countryCodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "uniqueItems": true
+        },
+        "latitude": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "longitude": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "placeType",
+        "parentId",
+        "countryCodes",
+        "latitude",
+        "longitude"
+      ],
+      "additionalProperties": false
+    },
+    "protocol": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "inactive"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "vaccine",
+            "antiparasitic"
+          ]
+        },
+        "productIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "doses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 192,
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+              },
+              "label": {
+                "type": "object",
+                "properties": {
+                  "pt-BR": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+                  },
+                  "pt-PT": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+                  },
+                  "gn-PY": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+                  },
+                  "en-US": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+                  },
+                  "es-ES": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+                  },
+                  "fr-FR": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+                  }
+                },
+                "required": [
+                  "pt-BR",
+                  "pt-PT",
+                  "gn-PY",
+                  "en-US",
+                  "es-ES",
+                  "fr-FR"
+                ],
+                "additionalProperties": false
+              },
+              "validityValue": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 36600
+              },
+              "validityUnit": {
+                "enum": [
+                  "days",
+                  "months",
+                  "years"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "validityValue",
+              "validityUnit"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "kind",
+        "productIds",
+        "doses"
+      ],
+      "additionalProperties": false
+    },
+    "taxonomy": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 192,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+        },
+        "domain": {
+          "enum": [
+            "product",
+            "manufacturer",
+            "active_ingredient",
+            "condition",
+            "life"
+          ]
+        },
+        "purpose": {
+          "enum": [
+            "type",
+            "classification",
+            "target",
+            "size"
+          ]
+        },
+        "labels": {
+          "type": "object",
+          "properties": {
+            "pt-BR": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "pt-PT": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "gn-PY": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "en-US": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "es-ES": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "fr-FR": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            }
+          },
+          "required": [
+            "pt-BR",
+            "pt-PT",
+            "gn-PY",
+            "en-US",
+            "es-ES",
+            "fr-FR"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "domain",
+        "purpose",
+        "labels"
+      ],
+      "additionalProperties": false
+    },
+    "term": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 192,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+        },
+        "taxonomyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 192,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 192,
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "position": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "rank": {
+          "anyOf": [
+            {
+              "enum": [
+                "domain",
+                "kingdom",
+                "phylum",
+                "class",
+                "order",
+                "family",
+                "genus",
+                "species",
+                "breed",
+                "variety"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maxSelections": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "labels": {
+          "type": "object",
+          "properties": {
+            "pt-BR": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "pt-PT": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "gn-PY": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "en-US": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "es-ES": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "fr-FR": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            }
+          },
+          "required": [
+            "pt-BR",
+            "pt-PT",
+            "gn-PY",
+            "en-US",
+            "es-ES",
+            "fr-FR"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "taxonomyId",
+        "parentId",
+        "position",
+        "rank",
+        "maxSelections",
+        "labels"
+      ],
+      "additionalProperties": false
+    },
+    "translation": {
+      "type": "object",
+      "properties": {
+        "entityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 192,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+        },
+        "locale": {
+          "enum": [
+            "pt-BR",
+            "pt-PT",
+            "gn-PY",
+            "en-US",
+            "es-ES",
+            "fr-FR"
+          ]
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+          },
+          "uniqueItems": true
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "entityId",
+        "locale",
+        "name",
+        "aliases",
+        "summary"
+      ],
+      "additionalProperties": false
+    },
+    "section": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "entityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 192,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+        },
+        "key": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+        },
+        "position": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "titles": {
+          "type": "object",
+          "properties": {
+            "pt-BR": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "pt-PT": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "gn-PY": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "en-US": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "es-ES": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "fr-FR": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            }
+          },
+          "required": [
+            "pt-BR",
+            "pt-PT",
+            "gn-PY",
+            "en-US",
+            "es-ES",
+            "fr-FR"
+          ],
+          "additionalProperties": false
+        },
+        "documents": {
+          "type": "object",
+          "properties": {
+            "pt-BR": {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$",
+              "not": {
+                "pattern": "(^|/)\\.\\.?(\\/|$)"
+              }
+            },
+            "pt-PT": {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$",
+              "not": {
+                "pattern": "(^|/)\\.\\.?(\\/|$)"
+              }
+            },
+            "gn-PY": {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$",
+              "not": {
+                "pattern": "(^|/)\\.\\.?(\\/|$)"
+              }
+            },
+            "en-US": {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$",
+              "not": {
+                "pattern": "(^|/)\\.\\.?(\\/|$)"
+              }
+            },
+            "es-ES": {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$",
+              "not": {
+                "pattern": "(^|/)\\.\\.?(\\/|$)"
+              }
+            },
+            "fr-FR": {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$",
+              "not": {
+                "pattern": "(^|/)\\.\\.?(\\/|$)"
+              }
+            }
+          },
+          "required": [
+            "pt-BR",
+            "pt-PT",
+            "gn-PY",
+            "en-US",
+            "es-ES",
+            "fr-FR"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "entityId",
+        "key",
+        "position",
+        "titles",
+        "documents"
+      ],
+      "additionalProperties": false
+    },
+    "association": {
+      "type": "object",
+      "properties": {
+        "entityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 192,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+        },
+        "relation": {
+          "enum": [
+            "classification",
+            "applicable_taxon",
+            "target"
+          ]
+        },
+        "termId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 192,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+        },
+        "position": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "entityId",
+        "relation",
+        "termId",
+        "position"
+      ],
+      "additionalProperties": false
+    },
+    "media": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "entityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 192,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 1024,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$",
+          "not": {
+            "pattern": "(^|/)\\.\\.?(\\/|$)"
+          }
+        },
+        "contentType": {
+          "enum": [
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "image/gif",
+            "image/avif",
+            "video/mp4",
+            "video/webm",
+            "audio/mpeg",
+            "audio/ogg",
+            "application/pdf"
+          ]
+        },
+        "position": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "primary": {
+          "type": "boolean"
+        },
+        "captions": {
+          "type": "object",
+          "properties": {
+            "pt-BR": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "pt-PT": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "gn-PY": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "en-US": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "es-ES": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "fr-FR": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          "required": [
+            "pt-BR",
+            "pt-PT",
+            "gn-PY",
+            "en-US",
+            "es-ES",
+            "fr-FR"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "entityId",
+        "path",
+        "contentType",
+        "position",
+        "primary",
+        "captions"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/product"
+    },
+    {
+      "$ref": "#/$defs/manufacturer"
+    },
+    {
+      "$ref": "#/$defs/active_ingredient"
+    },
+    {
+      "$ref": "#/$defs/condition"
+    },
+    {
+      "$ref": "#/$defs/life"
+    },
+    {
+      "$ref": "#/$defs/life_metric"
+    },
+    {
+      "$ref": "#/$defs/place"
+    },
+    {
+      "$ref": "#/$defs/protocol"
+    },
+    {
+      "$ref": "#/$defs/taxonomy"
+    },
+    {
+      "$ref": "#/$defs/term"
+    },
+    {
+      "$ref": "#/$defs/translation"
+    },
+    {
+      "$ref": "#/$defs/section"
+    },
+    {
+      "$ref": "#/$defs/association"
+    },
+    {
+      "$ref": "#/$defs/media"
+    }
+  ]
+}
