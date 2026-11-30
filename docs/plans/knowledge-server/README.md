@@ -14,9 +14,14 @@ As regras completas, a topologia e as dependências estão em [contracts.md](con
 
 ## Comece Aqui
 
-**Execute primeiro [01 — API Rails local](01-rails-api.md).** Cada fase tem seu
-próprio arquivo com especificação, contrato, testes, implementação mínima e gate.
-Nenhuma fase está implementada. Acompanhe a próxima ação em [state.md](state.md).
+**Próxima fase: [02 — Acervo e captura pela API](02-source-revisions.md).**
+A [fase 01 — API Rails local](01-rails-api.md) está concluída com todos os gates
+aprovados. A operação da API está documentada em
+[apps/hub-server](../../../apps/hub-server/README.md).
+
+Cada fase tem seu próprio arquivo com especificação, contrato, testes,
+implementação mínima e gate. Acompanhe as evidências e a próxima ação em
+[state.md](state.md).
 
 ## Sequência
 

@@ -1,0 +1,16 @@
+default: &default
+  adapter: sqlite3
+  pool: 5
+  timeout: 5000
+
+development:
+  <<: *default
+  database: <%= Rails.application.config.x.hub.state_root.join("db/development.sqlite3").to_s.inspect %>
+
+test:
+  <<: *default
+  database: <%= Rails.application.config.x.hub.state_root.join("db/test.sqlite3").to_s.inspect %>
+
+production:
+  <<: *default
+  database: <%= Rails.application.config.x.hub.state_root.join("db/production.sqlite3").to_s.inspect %>

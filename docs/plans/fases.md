@@ -3,8 +3,9 @@
 ## Trabalho Atual — Comece Aqui
 
 O [roteiro de conteúdos: DuckDB, Rails e app](knowledge-server/README.md)
-concentra o trabalho da branch `knowledge-duckdb`. A primeira execução é a
-**fase 01 — API Rails local**, indicada no próprio roteiro.
+concentra o trabalho da branch `knowledge-duckdb`. A fase 01 — API Rails local
+está concluída. A próxima execução é a
+[**fase 02 — Acervo e captura pela API**](knowledge-server/02-source-revisions.md).
 
 ## Demais Iniciativas Do Projeto
 

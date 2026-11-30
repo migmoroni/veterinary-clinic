@@ -1,6 +1,6 @@
 # ADR 001 — Rails Controla O Pipeline De Conhecimento
 
-Status: decisão de arquitetura para implementação; código ainda não iniciado.
+Status: adotada. O andamento da implementação está no [state](../state.md).
 
 ## Decisão
 
