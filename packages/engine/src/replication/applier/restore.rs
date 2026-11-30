@@ -21,9 +21,9 @@ pub(crate) fn restore_from_backup(
         return Err("replication_restore_path_invalid".to_string());
     }
 
-    let user_db_source = source_root.join(StorageDomain::UserData.base_database_name());
-    let media_db_source = source_root.join(StorageDomain::UserMedia.base_database_name());
-    let logs_db_source = source_root.join(StorageDomain::UserLogs.base_database_name());
+    let user_db_source = source_root.join(StorageDomain::Data.base_database_name());
+    let media_db_source = source_root.join(StorageDomain::Media.base_database_name());
+    let logs_db_source = source_root.join(StorageDomain::Logs.base_database_name());
     if !user_db_source.is_file() || !media_db_source.is_file() || !logs_db_source.is_file() {
         return Err("replication_restore_database_missing".to_string());
     }
@@ -35,7 +35,7 @@ pub(crate) fn restore_from_backup(
         replace_file(&logs_db_source, &storage.user_logs_database_path())?;
         replace_dir_recursive_if_exists(
             &source_root
-                .join(StorageDomain::UserMedia.as_str())
+                .join(StorageDomain::Media.as_str())
                 .join("vault"),
             &storage.user_vault_path(),
         )?;

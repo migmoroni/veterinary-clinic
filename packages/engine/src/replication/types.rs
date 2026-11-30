@@ -8,27 +8,29 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub enum StorageDomain {
-    UserData,
-    UserMedia,
-    UserLogs,
+    #[serde(rename = "userData")]
+    Data,
+    #[serde(rename = "userMedia")]
+    Media,
+    #[serde(rename = "userLogs")]
+    Logs,
 }
 
 impl StorageDomain {
     pub(crate) fn as_str(self) -> &'static str {
         match self {
-            Self::UserData => "userData",
-            Self::UserMedia => "userMedia",
-            Self::UserLogs => "userLogs",
+            Self::Data => "userData",
+            Self::Media => "userMedia",
+            Self::Logs => "userLogs",
         }
     }
 
     pub(crate) fn base_database_name(self) -> &'static str {
         match self {
-            Self::UserData => "base_veterinary_clinic_user.db",
-            Self::UserMedia => "base_veterinary_clinic_user_media.db",
-            Self::UserLogs => "base_veterinary_clinic_user_logs.db",
+            Self::Data => "base_veterinary_clinic_user.db",
+            Self::Media => "base_veterinary_clinic_user_media.db",
+            Self::Logs => "base_veterinary_clinic_user_logs.db",
         }
     }
 }
@@ -38,9 +40,9 @@ impl TryFrom<&str> for StorageDomain {
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         match value {
-            "userData" => Ok(Self::UserData),
-            "userMedia" => Ok(Self::UserMedia),
-            "userLogs" => Ok(Self::UserLogs),
+            "userData" => Ok(Self::Data),
+            "userMedia" => Ok(Self::Media),
+            "userLogs" => Ok(Self::Logs),
             _ => Err(format!("replication_domain_invalid:{value}")),
         }
     }
@@ -179,4 +181,27 @@ pub struct BackupStatus {
     pub pending_c3: u64,
     pub pending_total: u64,
     pub last_error: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::StorageDomain;
+
+    #[test]
+    fn storage_domains_use_canonical_transport_names() {
+        for (domain, name) in [
+            (StorageDomain::Data, "userData"),
+            (StorageDomain::Media, "userMedia"),
+            (StorageDomain::Logs, "userLogs"),
+        ] {
+            let json = serde_json::json!(name);
+            assert_eq!(serde_json::to_value(domain).unwrap(), json);
+            assert_eq!(
+                serde_json::from_value::<StorageDomain>(json).unwrap(),
+                domain
+            );
+            assert_eq!(StorageDomain::try_from(name).unwrap(), domain);
+            assert_eq!(domain.as_str(), name);
+        }
+    }
 }

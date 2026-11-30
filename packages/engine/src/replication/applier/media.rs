@@ -14,7 +14,7 @@ pub(super) fn write_inbound_media_files(
     storage: &StorageManager,
     envelope: &PatchEnvelope,
 ) -> Result<(), String> {
-    if envelope.domain != StorageDomain::UserMedia {
+    if envelope.domain != StorageDomain::Media {
         return Ok(());
     }
     for media in &envelope.media_files {

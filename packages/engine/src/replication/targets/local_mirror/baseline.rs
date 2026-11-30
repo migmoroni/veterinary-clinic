@@ -32,9 +32,9 @@ pub(super) fn reset_domain(
 
 pub(super) fn reset_all(storage: &StorageManager, target_path: &Path) -> Result<(), String> {
     for domain in [
-        StorageDomain::UserData,
-        StorageDomain::UserMedia,
-        StorageDomain::UserLogs,
+        StorageDomain::Data,
+        StorageDomain::Media,
+        StorageDomain::Logs,
     ] {
         reset_domain(storage, target_path, domain)?;
     }

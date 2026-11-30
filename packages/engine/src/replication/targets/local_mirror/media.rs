@@ -44,7 +44,7 @@ pub(super) fn sync_user_cas_bidirectional(
 ) -> Result<bool, String> {
     let active_vault = storage.user_vault_path();
     let backup_vault = target_path
-        .join(StorageDomain::UserMedia.as_str())
+        .join(StorageDomain::Media.as_str())
         .join("vault");
 
     // CAS files are only meaningful when indexed by the media DB. Copying every
@@ -62,11 +62,11 @@ pub(super) fn collect_new_target_payloads(
     target_path: &Path,
     queue_connection: &Connection,
 ) -> Result<Vec<CasMediaPayload>, String> {
-    let media_db_path = target_path.join(StorageDomain::UserMedia.base_database_name());
+    let media_db_path = target_path.join(StorageDomain::Media.base_database_name());
     if !media_db_path.is_file() {
         return Ok(Vec::new());
     }
-    let connection = applier::open_domain_database(&media_db_path, StorageDomain::UserMedia)?;
+    let connection = applier::open_domain_database(&media_db_path, StorageDomain::Media)?;
     if !table_exists(&connection, "blobs")? {
         return Ok(Vec::new());
     }
@@ -85,7 +85,7 @@ pub(super) fn collect_new_target_payloads(
         if queue::is_media_known(queue_connection, &hash_hex)? {
             continue;
         }
-        let path = target_cas_path(target_path, StorageDomain::UserMedia, &hash_hex);
+        let path = target_cas_path(target_path, StorageDomain::Media, &hash_hex);
         if !path.is_file() {
             continue;
         }
@@ -140,11 +140,11 @@ fn active_media_hashes(storage: &StorageManager) -> Result<Vec<String>, String> 
 }
 
 fn target_media_hashes(target_path: &Path) -> Result<Vec<String>, String> {
-    let media_db_path = target_path.join(StorageDomain::UserMedia.base_database_name());
+    let media_db_path = target_path.join(StorageDomain::Media.base_database_name());
     if !media_db_path.is_file() {
         return Ok(Vec::new());
     }
-    let connection = applier::open_domain_database(&media_db_path, StorageDomain::UserMedia)?;
+    let connection = applier::open_domain_database(&media_db_path, StorageDomain::Media)?;
     media_hashes(&connection, "replication_target_media")
 }
 

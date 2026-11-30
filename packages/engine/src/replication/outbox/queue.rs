@@ -91,9 +91,9 @@ fn initialize_queue_schema(connection: &Connection) -> Result<(), String> {
             "#,
         )
         .map_err(|error| format!("replication_outbox_schema_failed:{error}"))?;
-    ensure_queue_column(&connection, "origin_target", "TEXT")?;
+    ensure_queue_column(connection, "origin_target", "TEXT")?;
     ensure_queue_column(
-        &connection,
+        connection,
         "delivered_targets_json",
         "TEXT NOT NULL DEFAULT '[]'",
     )?;
@@ -693,7 +693,7 @@ mod tests {
     fn sample_envelope(sequence_id: u64) -> PatchEnvelope {
         PatchEnvelope {
             sequence_id,
-            domain: StorageDomain::UserData,
+            domain: StorageDomain::Data,
             device_id: "device-a".to_string(),
             created_at: 1,
             patch_bytes: vec![1, 2, 3],

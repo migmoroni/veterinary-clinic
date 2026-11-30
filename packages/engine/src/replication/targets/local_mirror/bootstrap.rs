@@ -21,9 +21,9 @@ pub(super) fn bootstrap_databases(
     target_path: &Path,
 ) -> Result<(), String> {
     for domain in [
-        StorageDomain::UserData,
-        StorageDomain::UserMedia,
-        StorageDomain::UserLogs,
+        StorageDomain::Data,
+        StorageDomain::Media,
+        StorageDomain::Logs,
     ] {
         bootstrap_domain(storage, target_path, domain)?;
     }
@@ -38,21 +38,21 @@ fn bootstrap_domain(
     let target_connection =
         applier::open_domain_database(&target_path.join(domain.base_database_name()), domain)?;
     match domain {
-        StorageDomain::UserData => {
+        StorageDomain::Data => {
             let active = storage
                 .user_db
                 .lock()
                 .map_err(|_| "database_connection_lock_failed".to_string())?;
             bootstrap_pair(storage, &active, &target_connection, domain)
         }
-        StorageDomain::UserMedia => {
+        StorageDomain::Media => {
             let active = storage
                 .user_media_db
                 .lock()
                 .map_err(|_| "database_connection_lock_failed".to_string())?;
             bootstrap_pair(storage, &active, &target_connection, domain)
         }
-        StorageDomain::UserLogs => {
+        StorageDomain::Logs => {
             let active = storage
                 .user_logs_db
                 .lock()

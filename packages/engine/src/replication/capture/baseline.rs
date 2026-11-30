@@ -34,21 +34,21 @@ pub(crate) fn snapshot_active_database(
     let temp_path = destination.with_extension("db.tmp");
     remove_file_if_exists(&temp_path)?;
     match domain {
-        StorageDomain::UserData => {
+        StorageDomain::Data => {
             let guard = storage
                 .user_db
                 .lock()
                 .map_err(|_| "database_connection_lock_failed".to_string())?;
             vacuum_into(&guard, &temp_path)?;
         }
-        StorageDomain::UserMedia => {
+        StorageDomain::Media => {
             let guard = storage
                 .user_media_db
                 .lock()
                 .map_err(|_| "database_connection_lock_failed".to_string())?;
             vacuum_into(&guard, &temp_path)?;
         }
-        StorageDomain::UserLogs => {
+        StorageDomain::Logs => {
             let guard = storage
                 .user_logs_db
                 .lock()

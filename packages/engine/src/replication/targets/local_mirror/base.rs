@@ -10,9 +10,9 @@ use std::{fs, path::Path};
 
 pub(super) fn has_any_base_database(target_path: &Path) -> bool {
     [
-        StorageDomain::UserData,
-        StorageDomain::UserMedia,
-        StorageDomain::UserLogs,
+        StorageDomain::Data,
+        StorageDomain::Media,
+        StorageDomain::Logs,
     ]
     .into_iter()
     .any(|domain| target_path.join(domain.base_database_name()).is_file())
@@ -23,9 +23,9 @@ pub(super) fn ensure_all_base_databases(
     target_path: &Path,
 ) -> Result<(), String> {
     for domain in [
-        StorageDomain::UserData,
-        StorageDomain::UserMedia,
-        StorageDomain::UserLogs,
+        StorageDomain::Data,
+        StorageDomain::Media,
+        StorageDomain::Logs,
     ] {
         ensure_base_database(storage, target_path, domain)?;
     }
@@ -53,21 +53,21 @@ fn ensure_base_database(
     }
 
     match domain {
-        StorageDomain::UserData => {
+        StorageDomain::Data => {
             let guard = storage
                 .user_db
                 .lock()
                 .map_err(|_| "database_connection_lock_failed".to_string())?;
             vacuum_into(&guard, &temp_path)?;
         }
-        StorageDomain::UserMedia => {
+        StorageDomain::Media => {
             let guard = storage
                 .user_media_db
                 .lock()
                 .map_err(|_| "database_connection_lock_failed".to_string())?;
             vacuum_into(&guard, &temp_path)?;
         }
-        StorageDomain::UserLogs => {
+        StorageDomain::Logs => {
             let guard = storage
                 .user_logs_db
                 .lock()

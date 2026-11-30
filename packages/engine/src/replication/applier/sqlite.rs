@@ -12,9 +12,9 @@ pub(crate) fn open_domain_database(
     domain: StorageDomain,
 ) -> Result<Connection, String> {
     let db_type = match domain {
-        StorageDomain::UserData => DbType::Operational,
-        StorageDomain::UserMedia => DbType::MediaIndex,
-        StorageDomain::UserLogs => DbType::Logs,
+        StorageDomain::Data => DbType::Operational,
+        StorageDomain::Media => DbType::MediaIndex,
+        StorageDomain::Logs => DbType::Logs,
     };
     open_sqlite_db(path, db_type)
 }
