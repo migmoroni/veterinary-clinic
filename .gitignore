@@ -1,4 +1,6 @@
 node_modules
+# Editorial sources live in the external veterinary-clinic-data directory.
+/data/
 /target
 /src-tauri/target
 /apps/vet-app/src-tauri/target
