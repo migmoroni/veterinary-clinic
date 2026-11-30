@@ -1,4 +1,4 @@
 interface:
   display_name: "Validações Gerais"
-  short_description: "Valida Svelte, testes, build e Rust"
-  default_prompt: "Use $validate-workspace para executar todas as validações gerais do repositório e relatar os resultados."
+  short_description: "Valida Rails, Svelte, testes, build e Rust"
+  default_prompt: "Use $validate-workspace para validar os ambientes Ruby/Rails, Node/pnpm e Rust do repositório e relatar os resultados."

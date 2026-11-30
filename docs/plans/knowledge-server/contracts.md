@@ -186,13 +186,10 @@ os testes e prova que eles foram descobertos e executados; zero testes, casos
 obrigatórios ignorados ou doubles substituindo toda a integração não dão aceite.
 Não criar um framework de testes próprio.
 
-Os gates Rails usam o diretório `apps/hub-server`. Após o gate específico de
-cada fase, executar também nesse diretório:
-
-```sh
-bin/rails zeitwerk:check
-bin/rubocop
-```
+Os gates Rails usam o diretório `apps/hub-server`. As checagens comuns de Bundler,
+schema canônico, suíte Rails completa, Zeitwerk, Solid Queue e RuboCop fazem parte
+da skill geral, com raízes e bancos temporários. O gate específico da fase prova
+seus critérios próprios; a skill confere também os demais testes implementados.
 
 Desde a fase 03, alterações no componente Python também exigem, nesse diretório:
 
@@ -204,6 +201,6 @@ pipeline/.venv/bin/mypy --strict pipeline/src
 Depois executar a skill
 [$validate-workspace](../../../.agents/skills/validate-workspace/SKILL.md) e
 registrar todos os resultados em state. Esse gate geral não substitui os testes
-Rails/Python. Dependências, instalações e correções seguem os checkpoints
+específicos de cada fase. Dependências, instalações e correções seguem os checkpoints
 aplicáveis. As versões são fixadas e declaradas antes da implementação que as usa;
 ambiguidade estrutural não autoriza inventar uma alternativa silenciosa.

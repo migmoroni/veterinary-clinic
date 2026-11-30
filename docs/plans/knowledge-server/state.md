@@ -40,7 +40,7 @@ aprovadas; não executar DuckDB antes do aceite da API e da fonte.
 
 | Fase | Estado | Evidência |
 | --- | --- | --- |
-| 01 — API Rails | Concluída | 17 testes/177 assertions Rails; Zeitwerk, RuboCop e os oito gates gerais PASS |
+| 01 — API Rails | Concluída | 17 testes/177 assertions Rails; 14 checagens da skill geral PASS |
 | 02 — Fonte e contratos | Pendente | — |
 | 03 — Build DuckDB pelo worker | Pendente | — |
 | 04 — Markdown e mídia | Pendente | — |
@@ -67,10 +67,17 @@ Em `apps/hub-server`, via `mise exec --`, todos com saída `0`:
 
 | Comando | Resultado |
 | --- | --- |
-| `bin/rails test test/integration/platform_test.rb test/jobs/persistent_queue_test.rb` | PASS: 17 testes, 177 assertions, zero falhas/erros/skips |
+| `bundle check` | PASS: gems instaladas conforme o lockfile |
+| `bin/rails hub:db:init` | PASS: schema canônico criado em banco temporário vazio |
+| `ruby -e 'tests = Dir["test/**/*_test.rb"].sort; abort "Nenhum teste Rails encontrado" if tests.empty?; exec("bin/rails", "test", *tests)'` | PASS: 17 testes, 177 assertions, zero falhas/erros/skips |
 | `bin/rails zeitwerk:check` | PASS |
-| `bin/rubocop` | PASS: 26 arquivos, zero offenses |
 | `bin/jobs check` | PASS: configuração Solid Queue válida |
+| `bin/rubocop` | PASS: 26 arquivos, zero offenses |
+
+A skill [$validate-workspace](../../../.agents/skills/validate-workspace/SKILL.md)
+inclui essas seis checagens no gate geral. A descoberta abrange todos os arquivos
+`test/**/*_test.rb`. Bundler usa o lockfile congelado, sem instalação automática;
+raízes, banco operacional, credenciais e cache do RuboCop são temporários.
 
 A prova usa HTTP, reinício real da web e `bin/jobs` com processos separados.
 O job aguarda com worker parado, sobrevive ao reinício e executa em outro PID.
@@ -111,13 +118,12 @@ confere serialização, desserialização e conversão desses identificadores.
 
 Validação diretamente afetada: `cargo test -p vet-engine --lib`, com 38 testes
 aprovados, e Clippy estrito do workspace aprovado. O gate Rails, Zeitwerk e
-RuboCop também foram repetidos e aprovados. Em seguida, a suíte geral completa
-passou nos oito comandos da tabela. Não existem falhas, bloqueios ou comandos
-omitidos nessa validação. Os resultados foram apresentados antes do aceite.
+RuboCop também foram aprovados. A suíte geral completa passou nas 14 checagens
+dos blocos Ruby/Rails e Node/Rust. Não existem falhas, bloqueios ou comandos
+omitidos nessa validação.
 
 O `git status --short` permaneceu igual antes/depois da suíte; nenhuma ferramenta
-de validação alterou arquivos rastreados. As correções acrescentam alterações em
-18 arquivos Rust aos arquivos do hub e do plano. Após os gates, os índices e
-este state são atualizados para indicar a fase 02. Logs e resultados desta
-execução estão temporariamente em `/tmp/knowledge-phase01-validation/`;
-o resumo persistente é este state.
+de validação alterou arquivos rastreados. Logs e resultados estão temporariamente
+em `/tmp/knowledge-phase01-validation/` para Node/Rust e em
+`/tmp/knowledge-workspace-ruby-validation/` para Ruby/Rails. O resumo persistente
+é este state.

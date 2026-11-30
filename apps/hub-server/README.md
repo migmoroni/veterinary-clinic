@@ -122,7 +122,12 @@ que aborta o enqueue. Não mover a fila para outro pool sem rever esse contrato.
 
 ## Testes E Gates
 
-O gate cria raízes, credenciais e SQLite temporários em `/tmp`, usa o adapter
+Para a validação geral, usar a skill
+[$validate-workspace](../../.agents/skills/validate-workspace/SKILL.md). Seu bloco
+Ruby/Rails confere Bundler, schema canônico, todos os testes Rails, Zeitwerk,
+Solid Queue e RuboCop com configuração e bancos temporários.
+
+A suíte Rails cria raízes, credenciais e SQLite temporários em `/tmp`, usa o adapter
 Solid Queue e remove esses arquivos ao encerrar. Não lê o acervo real nem usa
 as credenciais locais. Exige sockets de loopback e processos filhos.
 
