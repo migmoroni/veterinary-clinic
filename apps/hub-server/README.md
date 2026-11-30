@@ -7,7 +7,7 @@ armazenamento; não afirma que um worker está ativo.
 ## Ambiente
 
 Executar os comandos neste diretório (`apps/hub-server`). O `mise.toml` fixa
-Ruby 4.0.10. O `Gemfile` fixa Rails 8.1.4.1, SQLite3 2.10.2, Puma 8.1.3,
+Ruby 4.0.10 e Python 3.14.10. O `Gemfile` fixa Rails 8.1.4.1, SQLite3 2.10.2, Puma 8.1.3,
 Solid Queue 1.7.2, JSONSchemer 2.5.0, RuboCop 1.93.0 e Rails Omakase 1.1.0. O `Gemfile.lock`
 registra dependências transitivas, checksums e Bundler 4.0.20.
 
@@ -15,7 +15,15 @@ registra dependências transitivas, checksums e Bundler 4.0.20.
 mise trust mise.toml
 mise install
 mise exec -- bundle install
+mise exec -- python -m venv pipeline/.venv
+pipeline/.venv/bin/python -m pip install --require-hashes --only-binary=:all: -r pipeline/requirements-dev.txt
 ```
+
+O [pipeline](pipeline/README.md) fixa DuckDB 2.0.1 e as ferramentas Ruff 0.17.6 e
+Mypy 2.4.1. Requirements incluem versões transitivas e SHA-256 dos wheels para
+CPython 3.14/Linux x86_64. O produtor usa `sqlite3` da biblioteca padrão Python;
+o relatório registra sua versão efetiva. Em execução, apenas `requirements.txt`
+é necessário. Não há download de extensões nem instalação automática no build.
 
 ## Configuração Local
 
@@ -29,7 +37,7 @@ exemplo `~/.config/vet-hub/environment`, com permissão `0600`. Preencher:
 - `HUB_OPERATOR_TOKEN`: gerar com `mise exec -- ruby -rsecurerandom -e 'puts SecureRandom.hex(32)'`.
 - `SECRET_KEY_BASE`: gerar outro segredo com `mise exec -- ruby -rsecurerandom -e 'puts SecureRandom.hex(64)'`.
 - `HUB_CODE_REVISION`: commit do código executado, obtido com `git rev-parse HEAD`.
-  Exigido para capturas, com 40 caracteres hexadecimais; web e worker usam o mesmo valor.
+  Exigido para capturas e builds, com 40 caracteres hexadecimais; web e worker usam o mesmo valor.
 
 Usar aspas nos caminhos se contiverem espaços. O token tem 64 caracteres
 hexadecimais minúsculos; o segredo Rails tem pelo menos 64. Credenciais inválidas
@@ -69,6 +77,8 @@ tmp/development/cache/        temporários
 tmp/development/pids/web.pid  PID da web
 revisions/development/<digest>/source.json  inventário da revisão fechada
 revisions/development/<digest>/...          arquivos imutáveis da revisão
+releases/development/<id>/<locale>.sqlite3  catálogos fechados por idioma
+releases/development/<id>/report.json       proveniência, versões e hashes físicos
 ```
 
 `RAILS_ENV=test` e `RAILS_ENV=production` usam nomes e diretórios próprios.
@@ -148,10 +158,42 @@ a fonte novamente. Só então fecha o diretório com hashes verificados e soment
 leitura e registra o sucesso. O produtor usa Linux e descritores com `NOFOLLOW`
 para impedir escapes por symlinks, inclusive durante trocas de diretórios.
 
+## Build De Conhecimento
+
+Após uma captura bem-sucedida, enviar o ID de `sourceRevision` e os idiomas
+explicitamente necessários a `POST /admin/builds`, com Bearer, JSON e uma nova
+chave UUIDv4 em `Idempotency-Key`:
+
+```json
+{"sourceRevisionId":"<id da revisão capturada>","locales":["pt-BR","en-US"]}
+```
+
+Consultar o endereço de execução em `Location`. O worker inicia o processo
+Python/DuckDB, exporta usando o DDL explícito e verifica cada SQLite novamente
+com o SQLite nativo do Rails. Arquivos fechados recebem somente leitura; o
+sucesso registra uma `KnowledgeRelease` validada. `GET /admin/releases/<id>`
+oferece seus metadados ao operador. A API não disponibiliza downloads nem
+publica conteúdo nesta etapa.
+
+IDs persistem entre idiomas e builds. Cada SQLite guarda somente dados do idioma
+selecionado e seu digest lógico; commit, fonte, datas e hashes físicos ficam no
+relatório externo. Reordenar arquivos ou alterar uma tradução não regrava o
+conteúdo lógico de outros idiomas.
+
+O build opera um processo por vez, com limites de tempo, memória, arquivo e spill.
+Falha, cancelamento ou timeout encerram seu grupo; perda do worker também encerra
+o filho por sinal do kernel Linux. Staging parcial é removido e não vira release.
+Os [contratos do processo](pipeline/README.md) detalham limites e códigos de erro.
+
+Esta etapa exporta metadados estruturados. Uma revisão com seções Markdown ou
+mídias recebe `unsupported_content`: a fase 04 implementa seus formatos e sua
+exportação. O acervo completo é reorganizado e medido na fase 05. Os testes atuais
+comprovam o fluxo com fixtures, sem avaliar o tamanho futuro pelo acervo de teste.
+
 ## Consistência Da Operação
 
 `ApplicationRecord` e `SolidQueue::Record` compartilham o pool primário.
-`ApplicationJob.enqueue_after_transaction_commit` é `false`: a captura constrói
+`ApplicationJob.enqueue_after_transaction_commit` é `false`: cada operação constrói
 o job, grava sua execução e chama `enqueue` dentro de `ApplicationRecord.transaction`.
 Lança erro se `enqueue` retornar falso e deixa exceções de enqueue
 abortarem a transação. O controller responde `202` somente após o commit.
@@ -168,11 +210,17 @@ Solid Queue e RuboCop com configuração e bancos temporários.
 A suíte Rails cria raízes, credenciais e SQLite temporários em `/tmp`, usa o adapter
 Solid Queue e remove esses arquivos ao encerrar. Não lê o acervo real nem usa
 as credenciais locais. Exige sockets de loopback e processos filhos.
+O teste de build também usa Cargo offline para abrir os mesmos arquivos gerados
+com o `rusqlite` do engine. O exemplo `verify_knowledge_catalog` apenas inspeciona
+SQLite pronto; não executa o gerador.
 
 ```sh
 mise exec -- ruby -e 'tests = Dir["test/**/*_test.rb"].sort; abort "Nenhum teste Rails encontrado" if tests.empty?; exec("bin/rails", "test", *tests)'
 mise exec -- bin/rails zeitwerk:check
 mise exec -- bin/rubocop
+pipeline/.venv/bin/python -m unittest discover -s pipeline/tests -p 'test_*.py'
+pipeline/.venv/bin/ruff check pipeline
+pipeline/.venv/bin/mypy --strict pipeline/src
 ```
 
 `zeitwerk:check` usa a configuração local carregada. Os testes provam saúde,

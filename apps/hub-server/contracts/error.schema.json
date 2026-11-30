@@ -24,7 +24,9 @@
             "request_too_large",
             "idempotency_conflict",
             "code_revision_unavailable",
-            "run_not_found"
+            "run_not_found",
+            "source_revision_not_found",
+            "release_not_found"
           ]
         },
         "message": {

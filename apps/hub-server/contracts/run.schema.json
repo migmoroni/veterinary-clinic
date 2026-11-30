@@ -8,7 +8,10 @@
       "format": "uuid"
     },
     "operation": {
-      "const": "source_capture"
+      "enum": [
+        "source_capture",
+        "build"
+      ]
     },
     "status": {
       "enum": [
@@ -68,7 +71,16 @@
                 "capture_failed",
                 "worker_interrupted",
                 "code_revision_unavailable",
-                "code_revision_mismatch"
+                "code_revision_mismatch",
+                "unsupported_content",
+                "build_sql_error",
+                "build_resource_limit",
+                "build_timeout",
+                "build_failed",
+                "pipeline_unavailable",
+                "pipeline_version_mismatch",
+                "invalid_pipeline_result",
+                "build_cancelled"
               ]
             },
             "message": {
@@ -116,6 +128,31 @@
           "type": "null"
         }
       ]
+    },
+    "locales": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "pt-BR",
+          "pt-PT",
+          "gn-PY",
+          "en-US",
+          "es-ES",
+          "fr-FR"
+        ]
+      },
+      "uniqueItems": true,
+      "maxItems": 6
+    },
+    "release": {
+      "anyOf": [
+        {
+          "$ref": "https://vet.local/knowledge/contracts/release.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -128,7 +165,9 @@
     "startedAt",
     "finishedAt",
     "error",
-    "sourceRevision"
+    "sourceRevision",
+    "locales",
+    "release"
   ],
   "additionalProperties": false,
   "allOf": [
@@ -152,6 +191,9 @@
             "type": "null"
           },
           "sourceRevision": {
+            "type": "null"
+          },
+          "release": {
             "type": "null"
           }
         }
@@ -178,6 +220,9 @@
             "type": "null"
           },
           "sourceRevision": {
+            "type": "null"
+          },
+          "release": {
             "type": "null"
           }
         }
@@ -238,7 +283,16 @@
                   "capture_failed",
                   "worker_interrupted",
                   "code_revision_unavailable",
-                  "code_revision_mismatch"
+                  "code_revision_mismatch",
+                  "unsupported_content",
+                  "build_sql_error",
+                  "build_resource_limit",
+                  "build_timeout",
+                  "build_failed",
+                  "pipeline_unavailable",
+                  "pipeline_version_mismatch",
+                  "invalid_pipeline_result",
+                  "build_cancelled"
                 ]
               },
               "message": {
@@ -274,8 +328,64 @@
           },
           "sourceRevision": {
             "type": "null"
+          },
+          "release": {
+            "type": "null"
           }
         }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "source_capture"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "locales": {
+            "maxItems": 0
+          },
+          "release": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "build"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "locales": {
+            "minItems": 1
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "succeeded"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "release": {
+                  "$ref": "https://vet.local/knowledge/contracts/release.schema.json"
+                }
+              }
+            }
+          }
+        ]
       }
     }
   ]

@@ -14,10 +14,11 @@ As regras completas, a topologia e as dependências estão em [contracts.md](con
 
 ## Comece Aqui
 
-**Próxima fase: [03 — Build DuckDB pelo worker](03-duckdb-build.md).**
-As fases [01 — API Rails local](01-rails-api.md) e
-[02 — Acervo e captura pela API](02-source-revisions.md) estão concluídas com
-todos os gates aprovados. A operação da API e da captura está documentada em
+**Próxima fase: [04 — Markdown e mídia](04-markdown-and-media.md).**
+As fases [01 — API Rails local](01-rails-api.md),
+[02 — Acervo e captura pela API](02-source-revisions.md) e
+[03 — Build DuckDB pelo worker](03-duckdb-build.md) estão concluídas com
+todos os gates aprovados. A operação da API, captura e build está documentada em
 [apps/hub-server](../../../apps/hub-server/README.md).
 
 Cada fase tem seu próprio arquivo com especificação, contrato, testes,

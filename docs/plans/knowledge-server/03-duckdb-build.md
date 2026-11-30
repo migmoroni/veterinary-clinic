@@ -23,6 +23,12 @@ vida do processo. Usar o [binding Python de DuckDB](https://duckdb.org/docs/2.0/
 com versão fixada e `sqlite3` da biblioteca padrão para criar o DDL explícito e
 inserir resultados em lotes. Declarar Python, DuckDB, Ruff e Mypy antes de instalar.
 
+Versões declaradas: Python `3.14.10`, DuckDB `2.0.1`, Ruff `0.17.6` e Mypy
+`2.4.1`. O [protocolo interno](../../../apps/hub-server/pipeline/README.md) e os
+[schemas](../../../apps/hub-server/contracts/README.md) fecham os parâmetros,
+relatório e release. A instalação foi autorizada; requirements fixam todas as
+dependências e hashes dos wheels para Linux x86_64/CPython 3.14.
+
 Não inferir DDL a partir dos JSONs nem exportar por `CREATE TABLE AS SELECT` como
 contrato público. O relatório externo registra proveniência, arquivos e hashes.
 Dados localizados inalterados mantêm identidade de conteúdo, mesmo com outro build.
@@ -50,9 +56,13 @@ sucesso somente após fechar arquivos e verificar `integrity_check` e
 ## 5. Quality Gate
 
 ```sh
-bin/rails test test/integration/builds_test.rb test/jobs/knowledge_build_job_test.rb
+bin/rails test test/integration/builds_test.rb test/jobs/knowledge_build_job_test.rb test/services/build_protocol_test.rb
 pipeline/.venv/bin/python -m unittest discover -s pipeline/tests -p 'test_*.py'
 ```
 
 Exigir API → fila → DuckDB → SQLite reais. Testes isolados do processo complementam
-essa prova. Completar os gates comuns e a skill. Próxima fase: 04.
+essa prova. O teste HTTP abre os mesmos arquivos com o SQLite nativo do Rails e
+com `rusqlite`, compilando o exemplo de inspeção do engine via Cargo offline.
+Cobrir também limites do processo, término ao perder o pai, lock entre workers e
+interrupção antes do commit operacional, além de adulteração de DDL ou conteúdo.
+Completar os gates comuns e a skill. Próxima fase: 04.

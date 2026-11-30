@@ -13,6 +13,22 @@ ActiveRecord::Schema[8.1].define do
     t.check_constraint "json_valid(locales) AND json_type(locales) = 'array' AND json_array_length(locales) = 6", name: "source_revision_locales"
   end
 
+  create_table "knowledge_releases", id: false do |t|
+    t.string "id", primary_key: true, null: false
+    t.string "source_revision_id", null: false
+    t.string "code_revision", null: false
+    t.text "locales", null: false
+    t.text "report", null: false
+    t.timestamps null: false
+    t.index [ "id", "source_revision_id", "code_revision", "locales" ], unique: true, name: "knowledge_release_identity"
+    t.index "source_revision_id"
+    t.check_constraint "length(id) = 36 AND substr(id, 15, 1) = '4' AND substr(id, 20, 1) IN ('8', '9', 'a', 'b') AND length(replace(id, '-', '')) = 32 AND replace(id, '-', '') NOT GLOB '*[^0-9a-f]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'", name: "knowledge_release_id"
+    t.check_constraint "length(code_revision) = 40 AND code_revision NOT GLOB '*[^0-9a-f]*'", name: "knowledge_release_code"
+    t.check_constraint "json_valid(locales) AND json_type(locales) = 'array' AND json_array_length(locales) BETWEEN 1 AND 6", name: "knowledge_release_locales"
+    t.check_constraint "json_valid(report) AND json_type(report) = 'object'", name: "knowledge_release_report"
+  end
+  add_foreign_key "knowledge_releases", "knowledge_source_revisions", column: "source_revision_id"
+
   create_table "knowledge_runs", id: false do |t|
     t.string "id", primary_key: true, null: false
     t.string "operation", null: false
@@ -22,6 +38,9 @@ ActiveRecord::Schema[8.1].define do
     t.string "job_id", null: false
     t.string "status", null: false
     t.string "source_revision_id"
+    t.string "requested_revision_id"
+    t.string "release_id"
+    t.text "locales", null: false, default: "[]"
     t.string "error_code"
     t.text "error_location"
     t.datetime "started_at"
@@ -30,7 +49,13 @@ ActiveRecord::Schema[8.1].define do
     t.index [ "operation", "idempotency_key" ], unique: true
     t.index "job_id", unique: true
     t.index "source_revision_id"
-    t.check_constraint "operation = 'source_capture'", name: "knowledge_run_operation"
+    t.index "requested_revision_id"
+    t.index "release_id", unique: true
+    t.check_constraint <<~SQL.squish, name: "knowledge_run_operation"
+      json_valid(locales) AND json_type(locales) = 'array' AND
+      ((operation = 'source_capture' AND requested_revision_id IS NULL AND json_array_length(locales) = 0 AND release_id IS NULL) OR
+       (operation = 'build' AND requested_revision_id IS NOT NULL AND requested_revision_id = source_digest AND json_array_length(locales) BETWEEN 1 AND 6))
+    SQL
     %w[id idempotency_key job_id].each do |column|
       t.check_constraint <<~SQL.squish, name: "knowledge_run_#{column}"
         length(#{column}) = 36 AND
@@ -42,7 +67,7 @@ ActiveRecord::Schema[8.1].define do
     end
     t.check_constraint "length(source_digest) = 64 AND source_digest NOT GLOB '*[^0-9a-f]*'", name: "knowledge_run_digest"
     t.check_constraint "length(code_revision) = 40 AND code_revision NOT GLOB '*[^0-9a-f]*'", name: "knowledge_run_code_revision"
-    t.check_constraint "error_code IS NULL OR error_code IN ('invalid_source', 'source_not_ready', 'source_changed', 'source_unavailable', 'unsafe_path', 'insufficient_storage', 'capture_failed', 'worker_interrupted', 'code_revision_unavailable', 'code_revision_mismatch')", name: "knowledge_run_error"
+    t.check_constraint "error_code IS NULL OR error_code IN ('invalid_source', 'source_not_ready', 'source_changed', 'source_unavailable', 'unsafe_path', 'insufficient_storage', 'capture_failed', 'worker_interrupted', 'code_revision_unavailable', 'code_revision_mismatch', 'unsupported_content', 'build_sql_error', 'build_resource_limit', 'build_timeout', 'build_failed', 'pipeline_unavailable', 'pipeline_version_mismatch', 'invalid_pipeline_result', 'build_cancelled')", name: "knowledge_run_error"
     t.check_constraint "error_location IS NULL OR (error_code IS NOT NULL AND json_valid(error_location) AND json_type(error_location) = 'object')", name: "knowledge_run_error_location"
     t.check_constraint <<~SQL.squish, name: "knowledge_run_state"
       (status = 'queued' AND started_at IS NULL AND finished_at IS NULL AND source_revision_id IS NULL AND error_code IS NULL) OR
@@ -50,8 +75,13 @@ ActiveRecord::Schema[8.1].define do
       (status = 'succeeded' AND started_at IS NOT NULL AND finished_at IS NOT NULL AND source_revision_id IS NOT NULL AND source_revision_id = source_digest AND error_code IS NULL) OR
       (status = 'failed' AND finished_at IS NOT NULL AND source_revision_id IS NULL AND error_code IS NOT NULL)
     SQL
+    t.check_constraint "(status = 'succeeded' AND operation = 'build' AND release_id IS NOT NULL AND release_id = id) OR (release_id IS NULL AND (status <> 'succeeded' OR operation = 'source_capture'))", name: "knowledge_run_release"
   end
   add_foreign_key "knowledge_runs", "knowledge_source_revisions", column: "source_revision_id"
+  add_foreign_key "knowledge_runs", "knowledge_source_revisions", column: "requested_revision_id"
+  add_foreign_key "knowledge_runs", "knowledge_releases",
+    column: %w[release_id source_digest code_revision locales],
+    primary_key: %w[id source_revision_id code_revision locales]
 
   create_table "solid_queue_blocked_executions" do |t|
     t.bigint "job_id", null: false
