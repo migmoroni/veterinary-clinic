@@ -31,12 +31,9 @@ Use junto com:
 - [Versionamento De Banco E Ritual De Lancamento](../database-versioning.md)
 - [Plano De Refatoracao De Prontuarios Para Timeline Clinica](medical-records-timeline-refactor.md)
 - [Plano De Intercambio FHIR Via Distribution](fhir-interchange-distribution-plan.md)
-- [Plano Do Hub Server](hub-server-plan.md)
-- [Plano De Migracao Do Workspace Para pnpm](hub-server/00-pnpm-workspace-migration.md)
+- [Roteiro De Conteúdos: DuckDB, Rails E App](knowledge-server/README.md)
 
-O gerenciador definido para o modelo alvo é pnpm. A migração completa de
-manifests, scripts, lockfile e documentação operacional pertence à Pré-fase 0 do
-Hub Server.
+O gerenciador do workspace é pnpm, com manifests, scripts e lockfile únicos.
 
 ## Modelo Alvo
 
@@ -56,6 +53,8 @@ veterinary-apps/
     cleaner-app/
     pharma-app/
     hub-server/
+      contracts/
+      pipeline/
 
   packages/
     types/
@@ -64,8 +63,6 @@ veterinary-apps/
     core-local/
     modules/
 
-  tools/
-    knowledge-builder/
 ```
 
 ## Papel Do `hub-server`
@@ -75,14 +72,21 @@ backend operacional do produto SaaS.
 
 Ele deve concentrar:
 
-- dados fonte públicos usados para gerar bancos de referência;
-- orquestracao do `tools/knowledge-builder`, compilador Rust unico de `system`,
-  `system_media` e `CAS/system`;
-- locale packs prontos e versionados, cada um com seu par `system` e
-  `system_media`, usando o `CAS/system` compartilhado;
+- API Rails para operar captura, validação, build e publicação de conteúdos;
+- jobs que executam DuckDB pelo componente interno `apps/hub-server/pipeline`;
+- um catálogo SQLite por locale e objetos de mídia compartilhados por hash;
 - manifests de versão, hashes, tamanho, changelog e compatibilidade;
-- updates completos ou incrementais para os apps;
-- empacotamento, publicação e metadados de builds dos apps.
+- updates completos ou incrementais de conteúdo para os apps.
+
+A [distribuição do executável](future/app-distribution/README.md) é uma iniciativa
+futura fora do hub: o `vet-app` é buildado neste repositório pela CI do GitHub
+Actions e enviado ao Cloudflare R2 para download pelo site. O hub oferta somente
+os conteúdos adicionais que os apps podem obter.
+
+As fontes e mídias pertencem ao acervo externo `veterinary-clinic-data/knowledge`,
+sincronizado pela nuvem. O worker Rails executa DuckDB; o app consome SQLite.
+O contrato e os gates completos pertencem ao
+[plano do servidor de conhecimento](knowledge-server/README.md).
 
 Os apps consomem somente os locale packs necessários. Eles não carregam JSONs
 fonte dos catálogos públicos nem geram internamente os bancos públicos de
@@ -954,12 +958,12 @@ nao puxar codigo interno de `apps/vet-app`.
   contratos internos do proprio modulo; `timeline` e a camada de composicao.
 - `apps/vet-app` pode importar todos os packages.
 - Outros apps futuros nao podem importar codigo de `apps/vet-app`.
-- `apps/hub-server` compartilha contratos por `packages/types`; nao deve depender
-  de UI ou Tauri.
-- `tools/knowledge-builder` e membro do Cargo Workspace, pode depender somente de
-  crates Rust reutilizaveis e nao importa apps.
-- Apps e packages nao dependem do builder em runtime. `apps/hub-server` o invoca
-  pela CLI e valida o relatorio estruturado.
+- `apps/hub-server` controla a operação pela API, modelos e jobs Rails; nao importa
+  packages TypeScript, UI ou Tauri.
+- `apps/hub-server/pipeline` depende dos contratos declarativos do servidor, SQL
+  e ferramentas de build; nao importa o app ou engine e nao mantém API ou fila próprias.
+- Apps clientes e packages nao dependem de DuckDB nem do gerador em runtime.
+  O worker Rails executa a transformação interna e o hub publica artefatos validados.
 
 ## Checks Funcionais Apos Movimentos
 
@@ -1029,4 +1033,4 @@ pnpm adopt:version
 11. `docs/plans/fases.md`
 12. `docs/plans/medical-records-timeline-refactor.md`
 13. `docs/plans/fhir-interchange-distribution-plan.md`
-14. `docs/plans/hub-server-plan.md`
+14. `docs/plans/knowledge-server/README.md`
