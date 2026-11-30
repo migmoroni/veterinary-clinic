@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vet.local/knowledge/contracts/build-report.schema.json",
+  "type": "object",
+  "properties": {
+    "protocolVersion": {
+      "const": 1
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "formatVersion": {
+      "const": 1
+    },
+    "releaseId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "sourceRevisionId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "codeRevision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "locales": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "pt-BR",
+          "pt-PT",
+          "gn-PY",
+          "en-US",
+          "es-ES",
+          "fr-FR"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 6,
+      "uniqueItems": true
+    },
+    "versions": {
+      "type": "object",
+      "properties": {
+        "python": {
+          "const": "3.14.10"
+        },
+        "duckdb": {
+          "const": "2.0.1"
+        },
+        "sqlite": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        }
+      },
+      "required": [
+        "python",
+        "duckdb",
+        "sqlite"
+      ],
+      "additionalProperties": false
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "enum": [
+              "pt-BR",
+              "pt-PT",
+              "gn-PY",
+              "en-US",
+              "es-ES",
+              "fr-FR"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^(pt-BR|pt-PT|gn-PY|en-US|es-ES|fr-FR)\\.sqlite3$"
+          },
+          "contentDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483648
+          }
+        },
+        "required": [
+          "locale",
+          "path",
+          "contentDigest",
+          "sha256",
+          "bytes"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "protocolVersion",
+    "schemaVersion",
+    "formatVersion",
+    "releaseId",
+    "sourceRevisionId",
+    "codeRevision",
+    "locales",
+    "versions",
+    "artifacts"
+  ],
+  "additionalProperties": false
+}

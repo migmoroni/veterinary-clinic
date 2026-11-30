@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vet.local/knowledge/contracts/pipeline-request.schema.json",
+  "type": "object",
+  "properties": {
+    "protocolVersion": {
+      "const": 1
+    },
+    "releaseId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "sourceRevisionId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "codeRevision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "locales": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "pt-BR",
+          "pt-PT",
+          "gn-PY",
+          "en-US",
+          "es-ES",
+          "fr-FR"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 6,
+      "uniqueItems": true
+    },
+    "revisionRoot": {
+      "type": "string",
+      "pattern": "^/",
+      "maxLength": 4096
+    },
+    "stagingRoot": {
+      "type": "string",
+      "pattern": "^/",
+      "maxLength": 4096
+    },
+    "parentPid": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "memoryBytes": {
+          "const": 536870912
+        },
+        "addressSpaceBytes": {
+          "const": 4294967296
+        },
+        "tempBytes": {
+          "const": 4294967296
+        },
+        "fileBytes": {
+          "const": 2147483648
+        },
+        "totalBytes": {
+          "const": 8589934592
+        },
+        "timeoutSeconds": {
+          "const": 600
+        },
+        "threads": {
+          "const": 2
+        }
+      },
+      "required": [
+        "memoryBytes",
+        "addressSpaceBytes",
+        "tempBytes",
+        "fileBytes",
+        "totalBytes",
+        "timeoutSeconds",
+        "threads"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "protocolVersion",
+    "releaseId",
+    "sourceRevisionId",
+    "codeRevision",
+    "locales",
+    "revisionRoot",
+    "stagingRoot",
+    "parentPid",
+    "limits"
+  ],
+  "additionalProperties": false
+}

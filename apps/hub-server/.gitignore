@@ -6,3 +6,7 @@
 /config/master.key
 /config/credentials*.yml.enc
 *.sqlite3*
+/pipeline/.venv/
+__pycache__/
+.ruff_cache/
+.mypy_cache/

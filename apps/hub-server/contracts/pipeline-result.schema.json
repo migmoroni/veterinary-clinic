@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vet.local/knowledge/contracts/pipeline-result.schema.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "protocolVersion": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "report": {
+          "$ref": "https://vet.local/knowledge/contracts/build-report.schema.json"
+        }
+      },
+      "required": [
+        "protocolVersion",
+        "ok",
+        "report"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "protocolVersion": {
+          "const": 1
+        },
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "enum": [
+            "invalid_source",
+            "unsupported_content",
+            "build_sql_error",
+            "build_resource_limit",
+            "insufficient_storage",
+            "build_failed",
+            "pipeline_version_mismatch"
+          ]
+        }
+      },
+      "required": [
+        "protocolVersion",
+        "ok",
+        "error"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

@@ -16,8 +16,15 @@ o resolver ECMA da biblioteca, inclusive as âncoras e classes de whitespace.
 | [error.schema.json](error.schema.json) | Erros controlados das requisições administrativas |
 | [revision.schema.json](revision.schema.json) | Identidade e resumo da revisão imutável |
 | [build-request.schema.json](build-request.schema.json) | Revisão e idiomas explícitos do build |
+| [pipeline-request.schema.json](pipeline-request.schema.json) | Entrada fechada do processo interno e limites de recursos |
+| [pipeline-result.schema.json](pipeline-result.schema.json) | Resultado ou erro controlado do processo interno |
+| [build-report.schema.json](build-report.schema.json) | Proveniência, versões e descritores dos arquivos gerados |
+| [release.schema.json](release.schema.json) | Metadados administrativos de uma release validada |
 | [catalog.sql](catalog.sql) | DDL canônico do SQLite público, um arquivo por idioma |
 | [catalog-matrix.md](catalog-matrix.md) | Identidades, relações e consumidores do app |
+
+O [protocolo do pipeline](../pipeline/README.md) especifica os limites, a
+supervisão do filho e o fechamento dos SQLite/relatório pelo worker Rails.
 
 ## Autoria
 
@@ -134,3 +141,8 @@ objetos externos por SHA-256. Não existe banco público de mídia separado.
 próprio SQLite. Proveniência global da fonte, commit, datas e hash físico ficam
 no descritor externo do artefato, evitando mudanças de outros idiomas ou de
 metadados operacionais em catálogos cujo conteúdo permanece igual.
+
+O digest lógico usa tabelas e linhas ordenadas por PK, JSON UTF-8 compacto e
+valores REAL como `{"f64":"<hex>"}` com bytes IEEE-754 em big endian, conforme
+o protocolo do processo. A normalização de busca usa NFKD, remoção de marcas
+combinantes e casefold.

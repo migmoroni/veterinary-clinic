@@ -1,0 +1,462 @@
+from __future__ import annotations
+
+import ctypes
+import errno
+import hashlib
+import json
+import os
+import platform
+import re
+import resource
+import shutil
+import signal
+import sqlite3
+import stat
+import struct
+import sys
+import unicodedata
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TypedDict, cast
+
+import duckdb
+
+PIPELINE = Path(__file__).resolve().parents[1]
+DDL = (PIPELINE.parent / "contracts/catalog.sql").read_text(encoding="utf-8")
+INGEST = (PIPELINE / "sql/ingest.sql").read_text(encoding="utf-8")
+PROJECTIONS = (PIPELINE / "sql/project.sql").read_text(encoding="utf-8")
+LOCALES = {"pt-BR", "pt-PT", "gn-PY", "en-US", "es-ES", "fr-FR"}
+KINDS = (
+    "product",
+    "manufacturer",
+    "active_ingredient",
+    "condition",
+    "life",
+    "life_metric",
+    "place",
+    "protocol",
+    "taxonomy",
+    "term",
+    "translation",
+    "association",
+)
+EMPTY_TABLES = {"sections", "documents", "media"}
+LIMITS = {
+    "memoryBytes": 536870912,
+    "addressSpaceBytes": 4294967296,
+    "tempBytes": 4294967296,
+    "fileBytes": 2147483648,
+    "totalBytes": 8589934592,
+    "timeoutSeconds": 600,
+    "threads": 2,
+}
+
+
+class BuildFailure(Exception):
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
+class Artifact(TypedDict):
+    locale: str
+    path: str
+    contentDigest: str
+    sha256: str
+    bytes: int
+
+
+class Versions(TypedDict):
+    python: str
+    duckdb: str
+    sqlite: str
+
+
+class Report(TypedDict):
+    protocolVersion: int
+    schemaVersion: int
+    formatVersion: int
+    releaseId: str
+    sourceRevisionId: str
+    codeRevision: str
+    locales: list[str]
+    versions: Versions
+    artifacts: list[Artifact]
+
+
+def mapping(value: object) -> dict[str, object]:
+    if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
+        raise BuildFailure("invalid_source")
+    return cast(dict[str, object], value)
+
+
+def text(value: object) -> str:
+    if not isinstance(value, str):
+        raise BuildFailure("invalid_source")
+    return value
+
+
+def sequence(value: object) -> list[object]:
+    if not isinstance(value, list):
+        raise BuildFailure("invalid_source")
+    return cast(list[object], value)
+
+
+def unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise BuildFailure("invalid_source")
+        result[key] = value
+    return result
+
+
+def reject_constant(_value: str) -> object:
+    raise BuildFailure("invalid_source")
+
+
+def parse(data: bytes) -> dict[str, object]:
+    value: object = json.loads(
+        data.decode("utf-8"), object_pairs_hook=unique_keys, parse_constant=reject_constant
+    )
+    return mapping(value)
+
+
+@dataclass(frozen=True)
+class Request:
+    release_id: str
+    source_id: str
+    code_revision: str
+    locales: list[str]
+    revision_root: Path
+    staging_root: Path
+    parent_pid: int
+
+    @classmethod
+    def read(cls, payload: dict[str, object]) -> Request:
+        expected = {
+            "protocolVersion",
+            "releaseId",
+            "sourceRevisionId",
+            "codeRevision",
+            "locales",
+            "revisionRoot",
+            "stagingRoot",
+            "parentPid",
+            "limits",
+        }
+        if (
+            set(payload) != expected
+            or payload["protocolVersion"] != 1
+            or payload["limits"] != LIMITS
+        ):
+            raise BuildFailure("invalid_source")
+        release_id = text(payload["releaseId"])
+        source_id = text(payload["sourceRevisionId"])
+        code_revision = text(payload["codeRevision"])
+        locales = [text(value) for value in sequence(payload["locales"])]
+        parent = payload["parentPid"]
+        if (
+            not re.fullmatch(
+                r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", release_id
+            )
+            or not re.fullmatch(r"[0-9a-f]{64}", source_id)
+            or not re.fullmatch(r"[0-9a-f]{40}", code_revision)
+            or not locales
+            or len(set(locales)) != len(locales)
+            or not set(locales) <= LOCALES
+            or type(parent) is not int
+            or parent < 1
+        ):
+            raise BuildFailure("invalid_source")
+        revision = Path(text(payload["revisionRoot"]))
+        staging = Path(text(payload["stagingRoot"]))
+        if (
+            not revision.is_absolute()
+            or not staging.is_absolute()
+            or revision.resolve(strict=True) != revision
+            or staging.resolve(strict=True) != staging
+            or revision.is_relative_to(staging)
+            or staging.is_relative_to(revision)
+        ):
+            raise BuildFailure("invalid_source")
+        return cls(release_id, source_id, code_revision, sorted(locales), revision, staging, parent)
+
+
+def protect_parent(parent_pid: int) -> None:
+    libc = ctypes.CDLL(None, use_errno=True)
+    prctl = libc.prctl
+    prctl.argtypes = [ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong]
+    prctl.restype = ctypes.c_int
+    if prctl(1, signal.SIGKILL, 0, 0, 0) != 0 or os.getppid() != parent_pid:
+        raise BuildFailure("build_cancelled")
+
+
+def constrain_resources() -> None:
+    for kind, limit in (
+        (resource.RLIMIT_AS, LIMITS["addressSpaceBytes"]),
+        (resource.RLIMIT_FSIZE, LIMITS["fileBytes"]),
+        (resource.RLIMIT_CPU, LIMITS["timeoutSeconds"]),
+        (resource.RLIMIT_CORE, 0),
+    ):
+        resource.setrlimit(kind, (limit, limit))
+    signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+
+
+@contextmanager
+def source_file(root: Path, relative: str) -> Iterator[int]:
+    parts = relative.split("/")
+    if (
+        len(relative) > 1024
+        or len(parts) > 32
+        or not all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", part) for part in parts)
+    ):
+        raise BuildFailure("invalid_source")
+    descriptors = [os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)]
+    try:
+        for index, part in enumerate(parts):
+            flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+            if index < len(parts) - 1:
+                flags |= os.O_DIRECTORY
+            descriptors.append(os.open(part, flags, dir_fd=descriptors[-1]))
+        if not stat.S_ISREG(os.fstat(descriptors[-1]).st_mode):
+            raise BuildFailure("invalid_source")
+        yield descriptors[-1]
+    finally:
+        for descriptor in reversed(descriptors):
+            os.close(descriptor)
+
+
+def normalize_text(value: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", value)
+    return "".join(char for char in decomposed if not unicodedata.combining(char)).casefold()
+
+
+def tables(database: sqlite3.Connection) -> list[str]:
+    return [
+        text(row[0])
+        for row in database.execute(
+            "SELECT name FROM sqlite_schema "
+            "WHERE type='table' AND name<>'catalog_metadata' ORDER BY name"
+        )
+    ]
+
+
+def columns(database: sqlite3.Connection, table: str) -> tuple[list[str], list[str]]:
+    info = database.execute(f'PRAGMA table_info("{table}")').fetchall()
+    names = [text(row[1]) for row in info]
+    primary = [text(row[1]) for row in sorted(info, key=lambda row: row[5]) if row[5]]
+    return names, primary
+
+
+def logical_digest(database: sqlite3.Connection, locale: str) -> str:
+    digest = hashlib.sha256(b"catalog-logical-v1\n")
+
+    def update(value: object) -> None:
+        digest.update(
+            (
+                json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n"
+            ).encode("utf-8")
+        )
+
+    update([1, locale])
+    for table in tables(database):
+        names, primary = columns(database, table)
+        update([table, names])
+        order = ", ".join(f'"{name}"' for name in primary)
+        for row in database.execute(f'SELECT * FROM "{table}" ORDER BY {order}'):
+            update(
+                [
+                    {"f64": struct.pack(">d", cell).hex()} if isinstance(cell, float) else cell
+                    for cell in row
+                ]
+            )
+    return digest.hexdigest()
+
+
+def ingest(connection: duckdb.DuckDBPyConnection, request: Request) -> None:
+    connection.execute(INGEST)
+    with source_file(request.revision_root, "source.json") as descriptor:
+        with os.fdopen(os.dup(descriptor), "rb") as file:
+            data = file.read(32 * 1024 * 1024 + 1)
+    if len(data) > 32 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != request.source_id:
+        raise BuildFailure("invalid_source")
+    manifest = parse(data)
+    entries = [mapping(entry) for entry in sequence(manifest["files"])]
+    if any(entry["kind"] not in KINDS for entry in entries):
+        raise BuildFailure("unsupported_content")
+    for entry in sorted(entries, key=lambda entry: text(entry["path"])):
+        kind = text(entry["kind"])
+        description: list[tuple[object, ...]] = connection.execute(
+            f"DESCRIBE src_{kind}"
+        ).fetchall()
+        types = {text(row[0]): text(row[1]) for row in description}
+        with source_file(request.revision_root, text(entry["path"])) as descriptor:
+            if (
+                os.fstat(descriptor).st_size != entry["bytes"]
+                or os.fstat(descriptor).st_size > 33554432
+            ):
+                raise BuildFailure("invalid_source")
+            with os.fdopen(os.dup(descriptor), "rb") as file:
+                if hashlib.file_digest(file, "sha256").hexdigest() != entry["sha256"]:
+                    raise BuildFailure("invalid_source")
+            anchor = f"/proc/self/fd/{descriptor}"
+            connection.read_json(
+                anchor,
+                columns=types,
+                format="array",
+                maximum_object_size=33554432,
+                ignore_errors=False,
+            ).insert_into(f"src_{kind}")
+    connection.execute(PROJECTIONS)
+
+
+def export_catalog(connection: duckdb.DuckDBPyConnection, staging: Path, locale: str) -> Artifact:
+    path = staging / f"{locale}.sqlite3"
+    with path.open("xb"):
+        pass
+    connection.execute("DELETE FROM build_locale")
+    connection.execute("INSERT INTO build_locale VALUES (?)", [locale])
+    with closing(sqlite3.connect(path, isolation_level=None)) as database:
+        database.execute("PRAGMA page_size = 4096")
+        database.execute(f"PRAGMA max_page_count = {LIMITS['fileBytes'] // 4096}")
+        database.execute("PRAGMA cache_size = -8192")
+        database.execute("PRAGMA temp_store = MEMORY")
+        database.execute("PRAGMA journal_mode = DELETE")
+        database.execute("PRAGMA synchronous = FULL")
+        database.executescript(DDL)
+        database.execute("BEGIN")
+        database.execute("PRAGMA defer_foreign_keys = ON")
+        for table in tables(database):
+            if table in EMPTY_TABLES:
+                continue
+            names, primary = columns(database, table)
+            projected = [
+                name for name in names if name not in {"normalized_name", "normalized_alias"}
+            ]
+            fields = ", ".join(f'"{name}"' for name in projected)
+            order = ", ".join(f'"{name}"' for name in primary)
+            cursor = connection.execute(f"SELECT {fields} FROM projected_{table} ORDER BY {order}")
+            placeholders = ",".join("?" for _ in names)
+            while rows := cursor.fetchmany(1000):
+                materialized = []
+                for row in rows:
+                    record = dict(zip(projected, row, strict=True))
+                    if table == "entities":
+                        record["normalized_name"] = normalize_text(text(record["name"]))
+                    elif table == "aliases":
+                        record["normalized_alias"] = normalize_text(text(record["alias"]))
+                    materialized.append(tuple(record[name] for name in names))
+                database.executemany(f'INSERT INTO "{table}" VALUES ({placeholders})', materialized)
+        digest = logical_digest(database, locale)
+        database.execute("INSERT INTO catalog_metadata VALUES (1, 1, ?, ?)", (locale, digest))
+        database.execute("COMMIT")
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as database:
+        if (
+            database.execute("PRAGMA integrity_check").fetchall() != [("ok",)]
+            or database.execute("PRAGMA foreign_key_check").fetchone() is not None
+        ):
+            raise BuildFailure("build_sql_error")
+    with path.open("rb") as file:
+        os.fsync(file.fileno())
+        physical = hashlib.file_digest(file, "sha256").hexdigest()
+    return {
+        "locale": locale,
+        "path": path.name,
+        "contentDigest": digest,
+        "sha256": physical,
+        "bytes": path.stat().st_size,
+    }
+
+
+def build(payload: dict[str, object]) -> Report:
+    request = Request.read(payload)
+    if platform.python_version() != "3.14.10" or duckdb.__version__ != "2.0.1":
+        raise BuildFailure("pipeline_version_mismatch")
+    temporary = request.staging_root / ".spill"
+    temporary.mkdir(mode=0o700)
+    try:
+        with closing(
+            duckdb.connect(
+                config={
+                    "memory_limit": f"{LIMITS['memoryBytes']}B",
+                    "threads": LIMITS["threads"],
+                    "temp_directory": str(temporary),
+                    "max_temp_directory_size": f"{LIMITS['tempBytes']}B",
+                    "autoinstall_known_extensions": False,
+                    "autoload_known_extensions": False,
+                }
+            )
+        ) as connection:
+            connection.execute("SET allowed_directories = ?", [[str(request.revision_root) + "/"]])
+            connection.execute("SET enable_external_access = false")
+            ingest(connection, request)
+            artifacts = [
+                export_catalog(connection, request.staging_root, locale)
+                for locale in request.locales
+            ]
+        return {
+            "protocolVersion": 1,
+            "schemaVersion": 1,
+            "formatVersion": 1,
+            "releaseId": request.release_id,
+            "sourceRevisionId": request.source_id,
+            "codeRevision": request.code_revision,
+            "locales": request.locales,
+            "versions": {
+                "python": platform.python_version(),
+                "duckdb": duckdb.__version__,
+                "sqlite": sqlite3.sqlite_version,
+            },
+            "artifacts": artifacts,
+        }
+    except duckdb.OutOfMemoryException as error:
+        raise BuildFailure("build_resource_limit") from error
+    except (duckdb.Error, sqlite3.DatabaseError) as error:
+        if (
+            isinstance(error, sqlite3.DatabaseError)
+            and error.sqlite_errorcode == sqlite3.SQLITE_FULL
+        ):
+            raise BuildFailure("insufficient_storage") from error
+        raise BuildFailure("build_sql_error") from error
+    finally:
+        shutil.rmtree(temporary)
+
+
+def main() -> int:
+    try:
+        data = sys.stdin.buffer.read(16385)
+        if len(data) > 16384:
+            raise BuildFailure("invalid_source")
+        payload = parse(data)
+        request = Request.read(payload)
+        protect_parent(request.parent_pid)
+        constrain_resources()
+        report = build(payload)
+        print(json.dumps({"protocolVersion": 1, "ok": True, "report": report}, ensure_ascii=False))
+        return 0
+    except BuildFailure as error:
+        code = error.code
+    except MemoryError:
+        code = "build_resource_limit"
+    except OSError as error:
+        if error.errno in (errno.ENOSPC, errno.EDQUOT):
+            code = "insufficient_storage"
+        elif error.errno == errno.EFBIG:
+            code = "build_resource_limit"
+        else:
+            code = "build_failed"
+    except ValueError, KeyError, TypeError:
+        code = "invalid_source"
+    except Exception:
+        code = "build_failed"
+    if code == "build_cancelled":
+        code = "build_failed"
+    print(json.dumps({"protocolVersion": 1, "ok": False, "error": code}))
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
