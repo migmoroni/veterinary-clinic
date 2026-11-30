@@ -5,8 +5,9 @@ Atualizado em: 2026-11-30.
 ## Próxima Ação
 
 Executar a [fase 01 — API Rails local](01-rails-api.md).
-Declarar o ambiente, validar os contratos de saúde/administração e criar a API
-com persistência e fila. Nenhuma geração DuckDB precede essa entrega.
+Configurar o ambiente com as [versões definidas](01-rails-api.md#ambiente-e-versões-definidas),
+validar os contratos de saúde/administração e criar a API com persistência e fila.
+Nenhuma geração DuckDB precede essa entrega.
 
 O contexto de execução é este state, o [índice](README.md), os
 [contratos comuns](contracts.md), o arquivo da fase atual e o
@@ -18,6 +19,8 @@ próprio arquivo; não compor a execução com outros planos.
 
 - Planejamento; nenhuma fase implementada ou aprovada.
 - `apps/hub-server` e seus comandos de teste não existem neste checkout.
+- `mise` acessível; execução de Ruby, RubyGems e Bundler verificada via
+  `mise exec`. As versões estão registradas na fase 01; Rails ainda não instalado.
 - O acervo externo está em `../veterinary-clinic-data/knowledge`. Seu conteúdo
   atualizado é a base de autoria, com reorganização permitida.
 - O app ainda importa defaults e cria/popula `system` e `system_media`.
@@ -28,7 +31,8 @@ próprio arquivo; não compor a execução com outros planos.
 - O contrato do app prevê build sem catálogo e obtenção posterior pela API,
   conforme idioma e compatibilidade. O uso offline do conteúdo exige o pacote
   instalado; ausência e falhas de obtenção têm estados explícitos na fase 08.
-- Não houve instalação, execução de servidor, mudança no acervo ou publicação.
+- Não houve instalação de dependências do hub, execução de servidor, mudança no
+  acervo ou publicação.
 
 ## Fases
 
@@ -47,7 +51,8 @@ próprio arquivo; não compor a execução com outros planos.
 
 ## Decisões A Fechar Na Fase Responsável
 
-- 01: versões Ruby/Rails/gems, organização dos bancos da fila e credencial local.
+- 01: versões das demais gems e do RuboCop, organização dos bancos da fila e
+  credencial local.
 - 02: formato canônico da fonte, revisão estável, validador e matriz de identidades.
 - 03: versões Python/DuckDB e protocolo fechado do processo interno.
 - 04: parser Markdown, renderização e formatos de mídia aceitos.
