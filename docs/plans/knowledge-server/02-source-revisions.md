@@ -27,6 +27,10 @@ execução, parâmetros de build e DDL SQLite. Definir entidade, tradução, tax
 seção, associação e descritor de mídia. Escolher e declarar um validador maduro;
 campos desconhecidos, JSON com chaves duplicadas e relações quebradas são erros.
 
+Os arquivos declarativos e a matriz de consumidores ficam em
+[contracts](../../../apps/hub-server/contracts/README.md). O estado da sua
+validação e da implementação da captura está no [state](state.md).
+
 Fechar `POST /admin/source-revisions` e `GET /admin/runs/:id`. A revisão é uma
 captura imutável com lista de caminhos relativos, tamanhos, hashes e prova de
 completude. Definir a condição verificável de fonte estabilizada antes da cópia;
@@ -51,7 +55,7 @@ com fixtures do contrato; a reorganização completa do acervo ocorre na fase 05
 ## 5. Quality Gate
 
 ```sh
-bin/rails test test/integration/source_revisions_test.rb test/services/source_contract_test.rb
+bin/rails test test/integration/source_revisions_test.rb test/services/source_contract_test.rb test/models/knowledge_run_test.rb
 ```
 
 Exigir revisão real e imutável obtida pela API; repetir a solicitação sem duplicar

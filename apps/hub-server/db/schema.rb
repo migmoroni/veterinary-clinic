@@ -1,6 +1,58 @@
-# Schema canônico: tabelas oficiais do Solid Queue 1.7.2.
+# Schema canônico: operações de conhecimento e tabelas oficiais do Solid Queue 1.7.2.
 # Carregar somente em banco vazio com bin/rails hub:db:init.
 ActiveRecord::Schema[8.1].define do
+  create_table "knowledge_source_revisions", id: false do |t|
+    t.string "id", primary_key: true, null: false
+    t.integer "format_version", null: false
+    t.integer "file_count", null: false
+    t.bigint "total_bytes", null: false
+    t.text "locales", null: false
+    t.timestamps null: false
+    t.check_constraint "length(id) = 64 AND id NOT GLOB '*[^0-9a-f]*'", name: "source_revision_digest"
+    t.check_constraint "format_version = 1 AND file_count BETWEEN 1 AND 100000 AND total_bytes BETWEEN 1 AND 68719476736", name: "source_revision_limits"
+    t.check_constraint "json_valid(locales) AND json_type(locales) = 'array' AND json_array_length(locales) = 6", name: "source_revision_locales"
+  end
+
+  create_table "knowledge_runs", id: false do |t|
+    t.string "id", primary_key: true, null: false
+    t.string "operation", null: false
+    t.string "idempotency_key", null: false
+    t.string "source_digest", null: false
+    t.string "code_revision", null: false
+    t.string "job_id", null: false
+    t.string "status", null: false
+    t.string "source_revision_id"
+    t.string "error_code"
+    t.text "error_location"
+    t.datetime "started_at"
+    t.datetime "finished_at"
+    t.timestamps null: false
+    t.index [ "operation", "idempotency_key" ], unique: true
+    t.index "job_id", unique: true
+    t.index "source_revision_id"
+    t.check_constraint "operation = 'source_capture'", name: "knowledge_run_operation"
+    %w[id idempotency_key job_id].each do |column|
+      t.check_constraint <<~SQL.squish, name: "knowledge_run_#{column}"
+        length(#{column}) = 36 AND
+        substr(#{column}, 9, 1) = '-' AND substr(#{column}, 14, 1) = '-' AND
+        substr(#{column}, 19, 1) = '-' AND substr(#{column}, 24, 1) = '-' AND
+        length(replace(#{column}, '-', '')) = 32 AND replace(#{column}, '-', '') NOT GLOB '*[^0-9a-f]*' AND
+        substr(#{column}, 15, 1) = '4' AND substr(#{column}, 20, 1) IN ('8', '9', 'a', 'b')
+      SQL
+    end
+    t.check_constraint "length(source_digest) = 64 AND source_digest NOT GLOB '*[^0-9a-f]*'", name: "knowledge_run_digest"
+    t.check_constraint "length(code_revision) = 40 AND code_revision NOT GLOB '*[^0-9a-f]*'", name: "knowledge_run_code_revision"
+    t.check_constraint "error_code IS NULL OR error_code IN ('invalid_source', 'source_not_ready', 'source_changed', 'source_unavailable', 'unsafe_path', 'insufficient_storage', 'capture_failed', 'worker_interrupted', 'code_revision_unavailable', 'code_revision_mismatch')", name: "knowledge_run_error"
+    t.check_constraint "error_location IS NULL OR (error_code IS NOT NULL AND json_valid(error_location) AND json_type(error_location) = 'object')", name: "knowledge_run_error_location"
+    t.check_constraint <<~SQL.squish, name: "knowledge_run_state"
+      (status = 'queued' AND started_at IS NULL AND finished_at IS NULL AND source_revision_id IS NULL AND error_code IS NULL) OR
+      (status = 'running' AND started_at IS NOT NULL AND finished_at IS NULL AND source_revision_id IS NULL AND error_code IS NULL) OR
+      (status = 'succeeded' AND started_at IS NOT NULL AND finished_at IS NOT NULL AND source_revision_id IS NOT NULL AND source_revision_id = source_digest AND error_code IS NULL) OR
+      (status = 'failed' AND finished_at IS NOT NULL AND source_revision_id IS NULL AND error_code IS NOT NULL)
+    SQL
+  end
+  add_foreign_key "knowledge_runs", "knowledge_source_revisions", column: "source_revision_id"
+
   create_table "solid_queue_blocked_executions" do |t|
     t.bigint "job_id", null: false
     t.string "queue_name", null: false
