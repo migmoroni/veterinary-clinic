@@ -4,15 +4,14 @@ Atualizado em: 2026-11-30.
 
 ## Próxima Ação
 
-Executar a [fase 05 — Acervo completo e escala](05-complete-catalogs-and-scale.md).
-As fases 01–04 estão concluídas. O Rails opera a captura e o build de SQLite por
-idioma, incluindo Markdown, HTML, relações e mídias compartilhadas por hash.
-Os 27 testes específicos, as checagens Python e os 14 gates da skill
-`$validate-workspace` passaram. A reorganização do acervo real e a medição em
-gigabytes ainda precisam ser executadas; as fixtures não provam essa escala.
+Implementar a [fase 06 — Formato incremental](06-incremental-format.md): fechar
+um codec de delta, provar sua aplicação e medir o resultado. As fases 01–05 estão
+concluídas. O acervo externo gera os seis SQLite pelo servidor; os gates específicos
+e os 14 gates da skill `validate-workspace` estão `PASS`, sem testes ignorados.
 
 O contexto é este state, o [índice](README.md), os [contratos comuns](contracts.md),
-o arquivo da fase atual e o [ADR 001](adr/001-rails-owns-pipeline.md).
+a fase 06 e o [ADR 001](adr/001-rails-owns-pipeline.md). Publicação, consumo pelo
+app e empacotamento permanecem nas fases seguintes.
 
 ## Estado Verificado
 
@@ -78,10 +77,13 @@ o arquivo da fase atual e o [ADR 001](adr/001-rails-owns-pipeline.md).
   antes de reutilizar e compartilhados entre idiomas/releases. `media.json`
   inventaria os objetos; o relatório registra seu digest, tamanho e contagens.
   A projeção é comparada com os JSONL selados antes do fechamento.
-- Os testes usam fixtures e bancos/credenciais temporários. O acervo real em
-  `../veterinary-clinic-data/knowledge` permanece intacto. Sua reorganização e
-  medição em gigabytes são da fase 05, incluindo memória da validação Ruby.
-  As fixtures não provam essa escala. Não há conteúdo publicado aos clientes.
+- Os testes usam fixtures e bancos/credenciais temporários. A fonte real em
+  `../veterinary-clinic-data/knowledge` contém somente `source.json` e seus
+  arquivos. JSON usa arrays tipados, IDs/pais/posições explícitos e traduções por
+  idioma; os documentos foram separados em seções preservando todos os bytes.
+  O guia e modelos editoriais ficam ao lado de `knowledge/`. A cópia integral da
+  pasta de entrada está em `../veterinary-clinic-data/backups/knowledge-20261201-015322`.
+  Não há conteúdo publicado aos clientes.
 - O app mantém seus consumidores até a fase 08. O estado final é build sem
   catálogo, obtenção posterior do pacote compatível no idioma escolhido e uso
   offline após instalá-lo. O app não recebe DuckDB.
@@ -98,7 +100,7 @@ A auditoria confronta acervo, defaults, tipos e repositories do app:
   todas as origens resolvem lugares existentes;
 - referências de espécie/raça usam IDs canônicos dos termos; perfis conservam
   UUIDs próprios e apontam para esses termos em `taxonId`;
-- a fase 05 materializa essas identidades na autoria. A geração não deriva IDs
+- a autoria materializa essas identidades. A geração não deriva IDs
   de nome, tradução, pasta ou posição. Não há conversão de referências privadas;
   qualquer necessidade dessa conversão depende de solicitação específica.
 
@@ -110,7 +112,7 @@ A auditoria confronta acervo, defaults, tipos e repositories do app:
 | 02 — Fonte e contratos | Concluída | Captura imutável, validação e identidades auditadas |
 | 03 — Build DuckDB pelo worker | Concluída | Build real, SQLite Ruby/rusqlite, integridade e supervisão |
 | 04 — Markdown e mídia | Concluída | 27 testes específicos, SQLite Ruby/rusqlite, objetos compartilhados e 14 gates gerais PASS |
-| 05 — Acervo completo e escala | Pendente | Próxima execução |
+| 05 — Acervo completo e escala | Concluída | Acervo real/seis idiomas, dois ensaios em gigabytes e 14 gates gerais PASS |
 | 06 — Delta | Pendente | — |
 | 07 — Publicação Rails | Pendente | — |
 | 08 — Consumo no app | Pendente | — |
@@ -119,51 +121,97 @@ A auditoria confronta acervo, defaults, tipos e repositories do app:
 
 ## Decisões Da Próxima Fase Responsável
 
-- 05: materializar todo o acervo e medir escala em gigabytes, inclusive memória
-  da validação de metadados, I/O e espaço de snapshots/objetos/artefatos. Os
-  limites atuais precisam dessa prova; snapshots preservam uma cópia completa
-  da revisão e objetos de mídia usam seu próprio armazenamento por hash.
 - 06: codec único, prova final e medições de delta.
 - 07: assinatura assimétrica e contrato de distribuição.
 - 10: Docker/Buildx/Kamal, imagem base, arquitetura e ensaio local; conferir hashes
   dos wheels para a arquitetura escolhida.
 - Implantação futura: VPS, domínio/HTTPS, SSH e registry, quando solicitados.
 
-## Evidências Da Fase 04
+## Implementação Da Fase 05
+
+- Autoria externa: 598 entidades, 994 termos, 77 seções, 3588 traduções e 388
+  associações. Todos os bytes dos documentos foram preservados na separação por
+  seção. Os títulos vêm das traduções do app. Rótulos e textos demonstrativos
+  são preservados; a validação técnica não certifica qualidade linguística/clínica.
+- Espécies/raças declaram os IDs canônicos; perfis conservam seus UUIDs. Os demais
+  termos possuem IDs explícitos persistentes. Regiões apontam para lugares, e
+  `variable_origin` conserva a semântica do lugar de origem variada.
+- Métricas incluem comprimento e períodos em minutos/horas/dias/semanas/meses/anos,
+  com DDL e SQL explícitos. Os fixtures exercitam esses campos nos seis idiomas.
+- `SourceRecords` percorre um JSON por vez. A validação conserva índices limitados
+  e máscaras de cobertura de idioma, sem guardar todos os textos traduzidos.
+  Limites: 10.000 linhas/arquivo, 1.000.000/revisão, 128 KiB/registro e 64 MiB
+  de registros indexados. O watchdog cobre a validação Ruby e o digest do SQLite.
+- `hub:source:seal` atualiza atomicamente tamanhos/hashes dos caminhos declarados;
+  `hub:source:audit` verifica bytes antes/depois, contratos e cobertura. O comando
+  pnpm delega ao Rails com estado/credenciais temporários. O auditor tem somente
+  o contrato canônico. Guias e relatórios ficam fora da raiz inventariada.
+- DuckDB usa armazenamento privativo, dois threads de consulta e dois de I/O.
+  JSONL usa lotes de até 8 MiB ou um registro limitado a 32 MiB. A projeção de
+  documentos passa por um SQLite temporário de até 2 GiB, contado no staging,
+  antes da cópia por PK para o SQLite público. Processa um idioma por vez.
+  O [contrato de escala](../../../apps/hub-server/contracts/corpus.md) fecha os
+  limites; mídias não são duplicadas por idioma.
+- O monitor de disco contabiliza os temporários visíveis de `.spill`. Tolera
+  somente o desaparecimento dessa área entre a listagem e o stat; artefatos
+  ausentes fora dela e symlinks são recusados. Seis regressões determinísticas
+  cobrem a corrida, o prefixo exato, a integridade e o orçamento compartilhado.
+
+## Evidências Da Fase 05
 
 | Comando/prova | Estado | Resultado |
 | --- | --- | --- |
-| `mise exec -- bin/rails test test/integration/editorial_build_test.rb test/services/media_integrity_test.rb` | PASS | 14 testes, 618 assertions, zero falhas/erros/skips |
-| `mise exec -- bin/rails test test/services/editorial_contract_test.rb test/services/markdown_document_test.rb test/services/editorial_projection_test.rb` | PASS | 13 testes, 134 assertions, zero falhas/erros/skips |
-| `pipeline/.venv/bin/python -m unittest discover -s pipeline/tests -p 'test_*.py'` | PASS | 4 testes, zero falhas/erros/skips |
+| `mise exec -- bin/rails test test/integration/corpus_build_test.rb test/integration/scale_build_test.rb` | PASS | 3 testes, 3886 assertions, zero falhas/erros/skips |
+| `mise exec -- bin/rails test test/services/corpus_contract_test.rb test/services/source_records_test.rb test/services/source_manifest_test.rb test/services/source_contract_test.rb` | PASS | 26 testes, 160 assertions, zero falhas/erros/skips |
+| `mise exec -- bin/rails test test/services/pipeline_process_test.rb test/jobs/knowledge_build_job_test.rb` | PASS | 20 testes, 146 assertions, zero falhas/erros/skips |
+| Prova complementar do acervo real por HTTP/fila | PASS | 1 teste, 14295 assertions; seis SQLite, IDs, nomes, aliases, termos, seções e 408 raças conferidos |
+| `pnpm knowledge:audit -- --source ../veterinary-clinic-data/knowledge` | PASS | Launcher delega ao auditor Rails; 598 traduções por idioma e inventário íntegro |
+| `pipeline/.venv/bin/python -m unittest discover -s pipeline/tests -p 'test_*.py'` | PASS | 4 testes |
 | `pipeline/.venv/bin/ruff check pipeline` | PASS | Sem apontamentos |
 | `pipeline/.venv/bin/mypy --strict pipeline/src` | PASS | Tipagem estrita aprovada |
-| Leitura com SQLite Ruby e `rusqlite` | PASS | Mesmos arquivos do build real solicitado por HTTP; textos, Unicode, alternativas e vínculos com assets |
 
-As provas cobrem perfil CommonMark/GFM e referências, HTML/scripts recusados,
-UTF-8 inválido, caminhos inseguros e symlinks, MIME/extensão divergentes,
-checksums, falha de leitura, interrupção em blocos, falta de espaço e saída de
-cópia danificada. Os dez tipos MIME do contrato têm fixtures sintéticas para
-identificação, sem alegar validação integral dos codecs. A mesma mídia aparece
-uma vez no armazenamento, mesmo usada por dois idiomas, várias entidades,
-chaves distintas e releases. Alterar texto/alternativa em português preserva o
-SQLite inglês; mudar bytes conserva chaves editoriais e acrescenta um objeto.
-Mover arquivos editoriais e reordenar registros preserva catálogos e manifesto.
+Revisão real: `6109b4a027afe62faca91393cb51d8dced33643e6f4ef7da07ac1ddca6aeb23e`.
+Captura: `1fbaec98-03ca-4eb2-9f61-9fbe1de46626`.
+Build/release: `0882ccbe-c89c-415b-a126-6288221f1b0b`.
+Relatório e SQLite: `/tmp/knowledge-phase05-corpus/real-build.json` e
+`/tmp/knowledge-phase05-corpus/artifacts/0882ccbe-c89c-415b-a126-6288221f1b0b/`.
+O build usa `codeRevision` `79620f3e8f8dcb54cefa65d6c52eb9f579e50a76`,
+commit da implementação, incluindo a correção do monitor em `58fbeae`.
+Não há publicação para clientes nem credenciais operacionais nesse ensaio.
 
-O worker recusa textos adulterados mesmo após recalcular hashes lógico/físico,
-JSONL alterado, manifesto substituído ou objeto corrompido depois do filho.
-A conferência sincroniza objetos e diretório antes do fechamento da release.
-Os 13 testes específicos de mídia/projeção passam com 79 assertions, além da
-suíte geral completa abaixo.
-Os cenários de fila, supervisão e falhas das demais etapas também integram essa
-suíte. O acervo real e o banco operacional do usuário permanecem intactos.
+O perfil específico escreve fisicamente 1.0078125 GiB de Markdown distribuído
+nos seis idiomas e 1 GiB de oito mídias distintas, com dois usos cada. Cada locale
+possui 172 documentos; os sete SQLite das duas releases referenciam somente oito
+objetos. A prova de erro em um locale preserva a release anterior completa.
+
+Máquina: Intel Core i5-12450H, 12 CPUs lógicas, 32570124 KiB de RAM; `/tmp` em
+`tmpfs`. RSS amostrado a cada 100 ms, disco a cada segundo. A tabela registra a
+repetição aprovada dentro da suíte geral. Os dois ensaios completos passam sem
+alterar os limites. O filesystem do ensaio não permite extrapolar tempos para
+SSD ou VPS nem representa o consumo total de RAM de um host que use tmpfs.
+
+| Operação | Tempo | RSS agregado supervisor/worker/Python | RSS web | Maior tempo de status |
+| --- | --- | --- | --- | --- |
+| Captura | 26,522 s | 387,76 MiB | 113,34 MiB | 8 ms |
+| Um idioma | 43,041 s | 547,27 MiB | 113,93 MiB | 21 ms |
+| Seis idiomas | 136,702 s | 503,55 MiB | 135,56 MiB | 21 ms |
+
+Fonte alocada e snapshot: 2056,29 MiB cada; objetos: 1024 MiB;
+duas releases (sete SQLite): 2415,45 MiB; pico de staging no build de seis: 4301,52 MiB.
+O relatório registra I/O por processo/execução. São picos de cada parcela,
+não uma medição simultânea de ocupação total.
+RSS e staging ficam abaixo das metas nesse ensaio. Os limites permanecem
+512 MiB no DuckDB, 1 GiB de RSS agregado, 4 GiB de endereço/spill, 2 GiB por
+arquivo do filho/SQLite, 8 GiB de staging e 600 s por build. Mídias continuam
+limitadas a 8 GiB/arquivo e a fonte a 64 GiB. O teste integra a suíte normal,
+sem opt-out. Os dados sintéticos são removidos ao encerrar.
 
 ## Gate Geral — Validate Workspace
 
-Executado após o gate específico com Node `22.21.1`, pnpm `11.28.12`,
-Cargo/rustc `1.95.0` e as versões Ruby/Rails acima. Instalações locais, Cargo
-offline, pnpm sem instalação/troca automática e Bundler congelado. Raízes,
-credenciais, bancos e cache Ruby são temporários e removidos ao encerrar.
+Executado após o gate específico, com Node `22.21.1`, pnpm `11.28.12`,
+Cargo/rustc `1.95.0` e as versões Ruby/Rails acima. Cargo offline, pnpm sem troca
+ou instalação automática, Bundler congelado. Raízes, credenciais, bancos e cache
+Ruby são temporários e removidos ao encerrar.
 
 | Comando | Estado | Evidência |
 | --- | --- | --- |
@@ -174,15 +222,20 @@ credenciais, bancos e cache Ruby são temporários e removidos ao encerrar.
 | `cargo fmt --all -- --check` | PASS | Formatação aprovada |
 | `cargo check --workspace --all-targets` | PASS | Todos os targets |
 | `cargo clippy --workspace --all-targets -- -D warnings` | PASS | Zero apontamentos |
-| `cargo test --workspace --all-targets` | PASS | 38 testes unitários e 2 testes de DDL; exemplo de inspeção compilado |
+| `cargo test --workspace --all-targets` | PASS | 38 testes unitários e 2 testes de DDL |
 | `mise exec -- bundle check` | PASS | Gems conforme o lockfile |
-| `mise exec -- bin/rails hub:db:init` | PASS | Schema em banco temporário vazio |
-| `mise exec -- ruby -e 'tests = Dir["test/**/*_test.rb"].sort; abort "Nenhum teste Rails encontrado" if tests.empty?; exec("bin/rails", "test", *tests)'` | PASS | 94 testes, 1626 assertions, zero falhas/erros/skips |
+| `mise exec -- bin/rails hub:db:init` | PASS | Banco temporário vazio |
+| `mise exec -- ruby -e 'tests = Dir["test/**/*_test.rb"].sort; abort "Nenhum teste Rails encontrado" if tests.empty?; exec("bin/rails", "test", *tests)'` | PASS | 111 testes, 5484 assertions; zero falhas/erros/skips |
 | `mise exec -- bin/rails zeitwerk:check` | PASS | Carregamento aprovado |
 | `mise exec -- bin/jobs check` | PASS | Configuração da fila válida |
-| `mise exec -- bin/rubocop` | PASS | 66 arquivos, zero offenses |
+| `mise exec -- bin/rubocop` | PASS | 78 arquivos, zero offenses |
 
-Todos os gates exigidos passaram; não há falhas, bloqueios ou omissões. O
-`git status --short` permaneceu igual antes/depois de cada bloco; as ferramentas
-não alteraram arquivos rastreados. Logs/resultados: `/tmp/knowledge-phase04-validation/`,
-com o bloco Ruby/Rails em `ruby/`. O resultado foi apresentado antes do aceite.
+O `git status --short` permaneceu igual antes/depois de cada bloco; as ferramentas
+não alteraram arquivos rastreados. Não houve instalação de dependências. Logs e
+resultados: `/tmp/knowledge-phase05-validation/`, com o bloco Ruby em `ruby/`.
+O relatório integral de escala desse bloco é
+`/tmp/knowledge-scale-f8af4d56-e1f4-41a4-b565-c5eb29d6eaea.json`.
+O perfil específico está em
+`/tmp/knowledge-scale-80e1ee28-dc1b-414f-b02e-a510021879d4.json`.
+Todos os 14 gates estão `PASS`; o resultado foi apresentado antes do fechamento
+da fase. As correções e os commits seguem a autorização do usuário.

@@ -14,11 +14,12 @@ As regras completas, a topologia e as dependências estão em [contracts.md](con
 
 ## Comece Aqui
 
-**Próxima fase: [05 — Acervo completo e escala](05-complete-catalogs-and-scale.md).**
+**Próxima fase: [06 — Formato incremental](06-incremental-format.md).**
 As fases [01 — API Rails local](01-rails-api.md),
 [02 — Acervo e captura pela API](02-source-revisions.md),
-[03 — Build DuckDB pelo worker](03-duckdb-build.md) e
-[04 — Markdown e mídia](04-markdown-and-media.md) estão concluídas com
+[03 — Build DuckDB pelo worker](03-duckdb-build.md),
+[04 — Markdown e mídia](04-markdown-and-media.md) e
+[05 — Acervo completo e escala](05-complete-catalogs-and-scale.md) estão concluídas com
 todos os gates aprovados. A operação da API, captura e build está documentada em
 [apps/hub-server](../../../apps/hub-server/README.md).
 

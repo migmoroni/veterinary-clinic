@@ -54,3 +54,11 @@ O teste de escala gera o volume exigido e falha quando o orçamento é excedido;
 não pode ser omitido pelo runner. A evidência complementar do acervo real registra
 IDs de execução/revisão e relatório, sem copiar os dados para o Git. Completar
 os gates comuns e a skill. Próxima fase: 06.
+
+## Contrato Da Execução
+
+O [perfil canônico](../../../apps/hub-server/contracts/corpus.md) fecha os limites,
+o processamento em lotes e por idioma, o armazenamento temporário e as provas.
+O [guia da fonte](../../knowledge-source.md) descreve autoria, selagem e auditoria.
+O gate específico usa fontes sintéticas temporárias; a prova complementar lê o
+acervo externo pelo mesmo servidor, sem credenciais ou banco do operador.

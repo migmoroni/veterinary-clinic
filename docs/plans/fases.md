@@ -4,10 +4,10 @@
 
 O [roteiro de conteúdos: DuckDB, Rails e app](knowledge-server/README.md)
 concentra o trabalho da branch `knowledge-duckdb`. As fases 01 — API Rails local,
-02 — Acervo e captura pela API, 03 — Build DuckDB pelo worker e
-04 — Markdown e mídia estão concluídas.
+02 — Acervo e captura pela API, 03 — Build DuckDB pelo worker,
+04 — Markdown e mídia e 05 — Acervo completo e escala estão concluídas.
 A próxima execução é a
-[**fase 05 — Acervo completo e escala**](knowledge-server/05-complete-catalogs-and-scale.md).
+[**fase 06 — Formato incremental**](knowledge-server/06-incremental-format.md).
 
 ## Demais Iniciativas Do Projeto
 
