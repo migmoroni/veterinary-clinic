@@ -101,6 +101,9 @@ module Knowledge
           raise Failure.new(:invalid_pipeline_result) unless stat.file? || stat.directory?
           bytes += stat.size if stat.file?
           raise Failure.new(:build_resource_limit) if bytes > @max_disk
+        rescue Errno::ENOENT
+          scratch = stage.join(".spill").to_s
+          raise Failure.new(:invalid_pipeline_result) unless path == scratch || path.start_with?(scratch + "/")
         end
       end
 
