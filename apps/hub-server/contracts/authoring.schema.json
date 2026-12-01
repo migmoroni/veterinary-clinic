@@ -1278,6 +1278,62 @@
             "fr-FR"
           ],
           "additionalProperties": false
+        },
+        "assetKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 192,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$"
+        },
+        "alts": {
+          "type": "object",
+          "properties": {
+            "pt-BR": {
+              "type": "string",
+              "maxLength": 2000,
+              "minLength": 1,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "pt-PT": {
+              "type": "string",
+              "maxLength": 2000,
+              "minLength": 1,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "gn-PY": {
+              "type": "string",
+              "maxLength": 2000,
+              "minLength": 1,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "en-US": {
+              "type": "string",
+              "maxLength": 2000,
+              "minLength": 1,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "es-ES": {
+              "type": "string",
+              "maxLength": 2000,
+              "minLength": 1,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "fr-FR": {
+              "type": "string",
+              "maxLength": 2000,
+              "minLength": 1,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            }
+          },
+          "required": [
+            "pt-BR",
+            "pt-PT",
+            "gn-PY",
+            "en-US",
+            "es-ES",
+            "fr-FR"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -1287,7 +1343,9 @@
         "contentType",
         "position",
         "primary",
-        "captions"
+        "captions",
+        "assetKey",
+        "alts"
       ],
       "additionalProperties": false
     }

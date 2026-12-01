@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vet.local/knowledge/contracts/media-manifest.schema.json",
+  "type": "object",
+  "properties": {
+    "formatVersion": { "const": 1 },
+    "objects": {
+      "type": "array",
+      "maxItems": 100000,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/object" }
+    }
+  },
+  "required": ["formatVersion", "objects"],
+  "additionalProperties": false,
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "mime": {
+      "enum": ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "video/mp4", "video/webm", "audio/mpeg", "audio/ogg", "application/pdf"]
+    },
+    "object": {
+      "type": "object",
+      "properties": {
+        "sha256": { "$ref": "#/$defs/digest" },
+        "bytes": { "type": "integer", "minimum": 1, "maximum": 8589934592 },
+        "contentType": { "$ref": "#/$defs/mime" },
+        "path": { "type": "string", "pattern": "^objects/[0-9a-f]{64}$" }
+      },
+      "required": ["sha256", "bytes", "contentType", "path"],
+      "additionalProperties": false
+    },
+    "descriptor": {
+      "type": "object",
+      "properties": {
+        "path": { "const": "media.json" },
+        "sha256": { "$ref": "#/$defs/digest" },
+        "bytes": { "type": "integer", "minimum": 1, "maximum": 33554432 },
+        "objectCount": { "type": "integer", "minimum": 0, "maximum": 100000 },
+        "totalBytes": { "type": "integer", "minimum": 0, "maximum": 68719476736 }
+      },
+      "required": ["path", "sha256", "bytes", "objectCount", "totalBytes"],
+      "additionalProperties": false
+    }
+  }
+}

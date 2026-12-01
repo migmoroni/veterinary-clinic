@@ -41,8 +41,9 @@ KINDS = (
     "term",
     "translation",
     "association",
+    "section",
 )
-EMPTY_TABLES = {"sections", "documents", "media"}
+EDITORIAL_KINDS = {"documents", "assets", "media", "document_entities", "document_assets"}
 LIMITS = {
     "memoryBytes": 536870912,
     "addressSpaceBytes": 4294967296,
@@ -72,6 +73,17 @@ class Versions(TypedDict):
     python: str
     duckdb: str
     sqlite: str
+    ruby: str
+    commonmarker: str
+    marcel: str
+
+
+class MediaManifest(TypedDict):
+    path: str
+    sha256: str
+    bytes: int
+    objectCount: int
+    totalBytes: int
 
 
 class Report(TypedDict):
@@ -84,6 +96,7 @@ class Report(TypedDict):
     locales: list[str]
     versions: Versions
     artifacts: list[Artifact]
+    mediaManifest: MediaManifest
 
 
 def mapping(value: object) -> dict[str, object]:
@@ -133,6 +146,7 @@ class Request:
     revision_root: Path
     staging_root: Path
     parent_pid: int
+    editorial_digest: str
 
     @classmethod
     def read(cls, payload: dict[str, object]) -> Request:
@@ -146,6 +160,7 @@ class Request:
             "stagingRoot",
             "parentPid",
             "limits",
+            "editorialDigest",
         }
         if (
             set(payload) != expected
@@ -158,12 +173,14 @@ class Request:
         code_revision = text(payload["codeRevision"])
         locales = [text(value) for value in sequence(payload["locales"])]
         parent = payload["parentPid"]
+        editorial_digest = text(payload["editorialDigest"])
         if (
             not re.fullmatch(
                 r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", release_id
             )
             or not re.fullmatch(r"[0-9a-f]{64}", source_id)
             or not re.fullmatch(r"[0-9a-f]{40}", code_revision)
+            or not re.fullmatch(r"[0-9a-f]{64}", editorial_digest)
             or not locales
             or len(set(locales)) != len(locales)
             or not set(locales) <= LOCALES
@@ -182,7 +199,10 @@ class Request:
             or staging.is_relative_to(revision)
         ):
             raise BuildFailure("invalid_source")
-        return cls(release_id, source_id, code_revision, sorted(locales), revision, staging, parent)
+        return cls(
+            release_id, source_id, code_revision, sorted(locales), revision, staging, parent,
+            editorial_digest,
+        )
 
 
 def protect_parent(parent_pid: int) -> None:
@@ -285,10 +305,12 @@ def ingest(connection: duckdb.DuckDBPyConnection, request: Request) -> None:
         raise BuildFailure("invalid_source")
     manifest = parse(data)
     entries = [mapping(entry) for entry in sequence(manifest["files"])]
-    if any(entry["kind"] not in KINDS for entry in entries):
-        raise BuildFailure("unsupported_content")
     for entry in sorted(entries, key=lambda entry: text(entry["path"])):
         kind = text(entry["kind"])
+        if kind in {"media", "document", "asset"}:
+            continue
+        if kind not in KINDS:
+            raise BuildFailure("invalid_source")
         description: list[tuple[object, ...]] = connection.execute(
             f"DESCRIBE src_{kind}"
         ).fetchall()
@@ -310,7 +332,81 @@ def ingest(connection: duckdb.DuckDBPyConnection, request: Request) -> None:
                 maximum_object_size=33554432,
                 ignore_errors=False,
             ).insert_into(f"src_{kind}")
-    connection.execute(PROJECTIONS)
+
+
+def ingest_editorial(
+    connection: duckdb.DuckDBPyConnection, request: Request
+) -> tuple[MediaManifest, dict[str, str]]:
+    root = request.staging_root / ".editorial"
+    with source_file(root, "editorial.json") as descriptor:
+        with os.fdopen(os.dup(descriptor), "rb") as file:
+            data = file.read(33554433)
+    if len(data) > 33554432 or hashlib.sha256(data).hexdigest() != request.editorial_digest:
+        raise BuildFailure("invalid_source")
+    index = parse(data)
+    producers = mapping(index["producerVersions"])
+    if (
+        set(index) != {"version", "producerVersions", "files", "mediaManifest"}
+        or index["version"] != 1
+        or producers != {"ruby": "4.0.10", "commonmarker": "2.10.1", "marcel": "1.2.1"}
+    ):
+        raise BuildFailure("invalid_source")
+    entries = [mapping(entry) for entry in sequence(index["files"])]
+    if len(entries) != len(EDITORIAL_KINDS) or {
+        text(entry["kind"]) for entry in entries
+    } != EDITORIAL_KINDS:
+        raise BuildFailure("invalid_source")
+    for entry in entries:
+        kind = text(entry["kind"])
+        if (
+            set(entry) != {"kind", "path", "bytes", "sha256", "rows"}
+            or entry["path"] != f"{kind}.jsonl"
+        ):
+            raise BuildFailure("invalid_source")
+        table = f"src_editorial_{kind}"
+        description: list[tuple[object, ...]] = connection.execute(f"DESCRIBE {table}").fetchall()
+        types = {text(row[0]): text(row[1]) for row in description}
+        with source_file(root, text(entry["path"])) as descriptor:
+            if os.fstat(descriptor).st_size != entry["bytes"]:
+                raise BuildFailure("invalid_source")
+            with os.fdopen(os.dup(descriptor), "rb") as file:
+                if hashlib.file_digest(file, "sha256").hexdigest() != entry["sha256"]:
+                    raise BuildFailure("invalid_source")
+            if entry["bytes"] != 0:
+                connection.read_json(
+                    f"/proc/self/fd/{descriptor}", columns=types, format="newline_delimited",
+                    maximum_object_size=33554432, ignore_errors=False,
+                ).insert_into(table)
+        if connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone() != (entry["rows"],):
+            raise BuildFailure("invalid_source")
+    media = mapping(index["mediaManifest"])
+    if (
+        set(media) != {"path", "sha256", "bytes", "objectCount", "totalBytes"}
+        or media["path"] != "media.json"
+    ):
+        raise BuildFailure("invalid_source")
+    with source_file(request.staging_root, "media.json") as descriptor:
+        with os.fdopen(os.dup(descriptor), "rb") as file:
+            data = file.read(33554433)
+    if (
+        len(data) > 33554432 or len(data) != media["bytes"]
+        or hashlib.sha256(data).hexdigest() != media["sha256"]
+    ):
+        raise BuildFailure("invalid_source")
+    objects = [
+        {"sha256": row[0], "bytes": row[1], "contentType": row[2], "path": row[3]}
+        for row in connection.execute(
+            "SELECT DISTINCT sha256, bytes, content_type, object_path "
+            "FROM src_editorial_assets ORDER BY sha256"
+        ).fetchall()
+    ]
+    if (
+        parse(data) != {"formatVersion": 1, "objects": objects}
+        or media["objectCount"] != len(objects)
+        or media["totalBytes"] != sum(int(row["bytes"]) for row in objects)
+    ):
+        raise BuildFailure("invalid_source")
+    return cast(MediaManifest, media), {key: text(value) for key, value in producers.items()}
 
 
 def export_catalog(connection: duckdb.DuckDBPyConnection, staging: Path, locale: str) -> Artifact:
@@ -330,8 +426,6 @@ def export_catalog(connection: duckdb.DuckDBPyConnection, staging: Path, locale:
         database.execute("BEGIN")
         database.execute("PRAGMA defer_foreign_keys = ON")
         for table in tables(database):
-            if table in EMPTY_TABLES:
-                continue
             names, primary = columns(database, table)
             projected = [
                 name for name in names if name not in {"normalized_name", "normalized_alias"}
@@ -390,9 +484,13 @@ def build(payload: dict[str, object]) -> Report:
                 }
             )
         ) as connection:
-            connection.execute("SET allowed_directories = ?", [[str(request.revision_root) + "/"]])
+            connection.execute("SET allowed_directories = ?", [[
+                str(request.revision_root) + "/", str(request.staging_root / ".editorial") + "/",
+            ]])
             connection.execute("SET enable_external_access = false")
             ingest(connection, request)
+            media, producers = ingest_editorial(connection, request)
+            connection.execute(PROJECTIONS)
             artifacts = [
                 export_catalog(connection, request.staging_root, locale)
                 for locale in request.locales
@@ -409,8 +507,12 @@ def build(payload: dict[str, object]) -> Report:
                 "python": platform.python_version(),
                 "duckdb": duckdb.__version__,
                 "sqlite": sqlite3.sqlite_version,
+                "ruby": producers["ruby"],
+                "commonmarker": producers["commonmarker"],
+                "marcel": producers["marcel"],
             },
             "artifacts": artifacts,
+            "mediaManifest": media,
         }
     except duckdb.OutOfMemoryException as error:
         raise BuildFailure("build_resource_limit") from error

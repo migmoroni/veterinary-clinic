@@ -33,7 +33,7 @@ module Hub
         raise Error, "RAILS_ENV deve ser development, test ou production."
       end
 
-      %W[db log tmp/#{environment}/cache tmp/#{environment}/pids revisions/#{environment} releases/#{environment}].each do |relative|
+      %W[db log tmp/#{environment}/cache tmp/#{environment}/pids revisions/#{environment} releases/#{environment} objects/#{environment}].each do |relative|
         current = state_root
         Pathname.new(relative).each_filename do |component|
           current = current.join(component)
@@ -58,6 +58,10 @@ module Hub
 
     def releases_root(environment)
       state_root.join("releases", environment.to_s)
+    end
+
+    def objects_root(environment)
+      state_root.join("objects", environment.to_s)
     end
 
     private

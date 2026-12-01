@@ -83,6 +83,10 @@
         "threads"
       ],
       "additionalProperties": false
+    },
+    "editorialDigest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
     }
   },
   "required": [
@@ -94,7 +98,8 @@
     "revisionRoot",
     "stagingRoot",
     "parentPid",
-    "limits"
+    "limits",
+    "editorialDigest"
   ],
   "additionalProperties": false
 }

@@ -8,7 +8,7 @@ armazenamento; não afirma que um worker está ativo.
 
 Executar os comandos neste diretório (`apps/hub-server`). O `mise.toml` fixa
 Ruby 4.0.10 e Python 3.14.10. O `Gemfile` fixa Rails 8.1.4.1, SQLite3 2.10.2, Puma 8.1.3,
-Solid Queue 1.7.2, JSONSchemer 2.5.0, RuboCop 1.93.0 e Rails Omakase 1.1.0. O `Gemfile.lock`
+Solid Queue 1.7.2, JSONSchemer 2.5.0, Commonmarker 2.10.1, RuboCop 1.93.0 e Rails Omakase 1.1.0. O `Gemfile.lock`
 registra dependências transitivas, checksums e Bundler 4.0.20.
 
 ```sh
@@ -79,6 +79,8 @@ revisions/development/<digest>/source.json  inventário da revisão fechada
 revisions/development/<digest>/...          arquivos imutáveis da revisão
 releases/development/<id>/<locale>.sqlite3  catálogos fechados por idioma
 releases/development/<id>/report.json       proveniência, versões e hashes físicos
+releases/development/<id>/media.json        inventário dos objetos dessa release
+objects/development/<sha256>               mídia compartilhada, somente leitura
 ```
 
 `RAILS_ENV=test` e `RAILS_ENV=production` usam nomes e diretórios próprios.
@@ -185,9 +187,13 @@ Falha, cancelamento ou timeout encerram seu grupo; perda do worker também encer
 o filho por sinal do kernel Linux. Staging parcial é removido e não vira release.
 Os [contratos do processo](pipeline/README.md) detalham limites e códigos de erro.
 
-Esta etapa exporta metadados estruturados. Uma revisão com seções Markdown ou
-mídias recebe `unsupported_content`: a fase 04 implementa seus formatos e sua
-exportação. O acervo completo é reorganizado e medido na fase 05. Os testes atuais
+O mesmo build inclui seções Markdown, HTML pronto, referências e mídia. Rails
+usa Commonmarker `2.10.1` e Marcel `1.2.1`; o processo DuckDB recebe dados
+editoriais tipados e verificados. Arquivos de mídia são preservados por hash,
+compartilhados entre idiomas e releases, fora dos SQLite. O `media.json` registra
+os objetos necessários; seu hash e tamanho aparecem na release. Consulte o
+[contrato editorial](contracts/editorial.md) para autoria, links e formatos.
+O acervo completo é reorganizado e medido na fase 05. Os testes atuais
 comprovam o fluxo com fixtures, sem avaliar o tamanho futuro pelo acervo de teste.
 
 ## Consistência Da Operação

@@ -155,18 +155,6 @@ class BuildsTest < ActiveSupport::TestCase
     assert_equal "400", request("GET", "/admin/releases/#{SecureRandom.uuid}?extra=1").code
   end
 
-  test "editorial content is refused explicitly before its format stage" do
-    FileUtils.remove_entry(@fixture.root)
-    FileUtils.mkdir_p(@fixture.root)
-    @fixture = SourceFixture.new(@fixture.root)
-    capture_revision
-    result = wait_for_run(JSON.parse(build.body).fetch("id"))
-    assert_equal "failed", result.fetch("status")
-    assert_equal "unsupported_content", result.dig("error", "code")
-    assert_nil result["release"]
-    assert_equal 0, scalar("SELECT COUNT(*) FROM knowledge_releases")
-  end
-
   private
     def verify_with_engine(release)
       paths = release.fetch("artifacts").map { |artifact| release_path(release, artifact) }

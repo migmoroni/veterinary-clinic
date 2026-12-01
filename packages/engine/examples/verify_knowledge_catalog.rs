@@ -44,9 +44,40 @@ fn inspect(path: &Path) -> Result<Value, Box<dyn Error>> {
         [],
         |row| row.get(0),
     )?;
+    let mut documents = connection.prepare(
+        "SELECT s.id, s.title, d.markdown, d.html FROM sections s
+         JOIN documents d ON d.section_id = s.id ORDER BY s.id",
+    )?;
+    let document_rows = documents
+        .query_map([], |row| {
+            Ok(json!({
+                "sectionId": row.get::<_, String>(0)?,
+                "title": row.get::<_, String>(1)?,
+                "markdown": row.get::<_, String>(2)?,
+                "html": row.get::<_, String>(3)?,
+            }))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut media = connection.prepare(
+        "SELECT m.id, m.asset_key, a.sha256, a.object_path, m.caption, m.alt FROM media m
+         JOIN assets a ON a.asset_key = m.asset_key ORDER BY m.id",
+    )?;
+    let media_rows = media
+        .query_map([], |row| {
+            Ok(json!({
+                "id": row.get::<_, String>(0)?,
+                "assetKey": row.get::<_, String>(1)?,
+                "sha256": row.get::<_, String>(2)?,
+                "objectPath": row.get::<_, String>(3)?,
+                "caption": row.get::<_, String>(4)?,
+                "alt": row.get::<_, String>(5)?,
+            }))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(
         json!({"locale": locale, "contentDigest": digest, "relations": relations,
-        "indexes": index_names, "minWeightKg": weight}),
+        "indexes": index_names, "minWeightKg": weight,
+        "documents": document_rows, "media": media_rows}),
     )
 }
 

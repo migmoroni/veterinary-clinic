@@ -96,6 +96,23 @@ def source(root, reverse=False, change=False):
 
 
 def request(root, staging, digest):
+    editorial = staging / ".editorial"
+    editorial.mkdir(exist_ok=True)
+    entries = []
+    for kind in ["documents", "assets", "media", "document_entities", "document_assets"]:
+        path = kind + ".jsonl"
+        (editorial / path).write_bytes(b"")
+        entries.append({"kind": kind, "path": path, "bytes": 0, "rows": 0,
+                        "sha256": hashlib.sha256(b"").hexdigest()})
+    media = json.dumps({"formatVersion": 1, "objects": []}).encode()
+    (staging / "media.json").write_bytes(media)
+    index = json.dumps({
+        "version": 1, "files": entries,
+        "producerVersions": {"ruby": "4.0.10", "commonmarker": "2.10.1", "marcel": "1.2.1"},
+        "mediaManifest": {"path": "media.json", "sha256": hashlib.sha256(media).hexdigest(),
+                          "bytes": len(media), "objectCount": 0, "totalBytes": 0},
+    }).encode()
+    (editorial / "editorial.json").write_bytes(index)
     return {
         "protocolVersion": 1,
         "releaseId": "10000000-0000-4000-8000-000000000001",
@@ -106,6 +123,7 @@ def request(root, staging, digest):
         "stagingRoot": str(staging),
         "parentPid": os.getpid(),
         "limits": LIMITS,
+        "editorialDigest": hashlib.sha256(index).hexdigest(),
     }
 
 

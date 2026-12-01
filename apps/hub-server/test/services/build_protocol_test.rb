@@ -26,7 +26,9 @@ class BuildProtocolTest < ActiveSupport::TestCase
     report = {
       "protocolVersion" => 1, "schemaVersion" => 1, "formatVersion" => 1,
       "releaseId" => SecureRandom.uuid, "sourceRevisionId" => "a" * 64, "codeRevision" => "b" * 40,
-      "locales" => [ "pt-BR" ], "versions" => { "python" => "3.14.10", "duckdb" => "2.0.1", "sqlite" => "3.50.4" },
+      "locales" => [ "pt-BR" ], "versions" => { "python" => "3.14.10", "duckdb" => "2.0.1", "sqlite" => "3.50.4",
+        "ruby" => "4.0.10", "commonmarker" => "2.10.1", "marcel" => "1.2.1" },
+      "mediaManifest" => { "path" => "media.json", "sha256" => "e" * 64, "bytes" => 32, "objectCount" => 0, "totalBytes" => 0 },
       "artifacts" => [ { "locale" => "pt-BR", "path" => "pt-BR.sqlite3",
         "contentDigest" => "c" * 64, "sha256" => "d" * 64, "bytes" => 4096 } ]
     }

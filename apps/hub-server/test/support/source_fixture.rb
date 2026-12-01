@@ -113,7 +113,8 @@ class SourceFixture
       write("assets/reference.pdf", "%PDF-1.4\nfixture\n%%EOF\n", "asset")
       records["media"] << {
         "id" => SecureRandom.uuid, "entityId" => entity_ids.fetch("product"), "path" => "assets/reference.pdf",
-        "contentType" => "application/pdf", "position" => 0, "primary" => true, "captions" => labels("Referência")
+        "assetKey" => "reference", "contentType" => "application/pdf", "position" => 0,
+        "primary" => true, "captions" => labels("Referência"), "alts" => labels("Documento de referência")
       }
     end
 end

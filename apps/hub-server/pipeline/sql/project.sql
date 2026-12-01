@@ -88,3 +88,18 @@ CREATE VIEW projected_protocol_doses AS
     item.ordinality - 1 AS position
   FROM src_protocol AS protocol CROSS JOIN build_locale,
     UNNEST(protocol.doses) WITH ORDINALITY AS item(dose, ordinality);
+
+CREATE VIEW projected_sections AS
+  SELECT id, entityId AS entity_id, key, titles[locale] AS title, position
+  FROM src_section CROSS JOIN build_locale;
+CREATE VIEW projected_documents AS
+  SELECT section_id, markdown, html FROM src_editorial_documents JOIN build_locale USING (locale);
+CREATE VIEW projected_assets AS
+  SELECT asset_key, sha256, bytes, content_type, object_path FROM src_editorial_assets;
+CREATE VIEW projected_media AS
+  SELECT id, entity_id, asset_key, caption, alt, position, is_primary
+  FROM src_editorial_media JOIN build_locale USING (locale);
+CREATE VIEW projected_document_entities AS
+  SELECT section_id, entity_id FROM src_editorial_document_entities JOIN build_locale USING (locale);
+CREATE VIEW projected_document_assets AS
+  SELECT section_id, asset_key FROM src_editorial_document_assets JOIN build_locale USING (locale);

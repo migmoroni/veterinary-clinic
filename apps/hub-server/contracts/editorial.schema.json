@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vet.local/knowledge/contracts/editorial.schema.json",
+  "type": "object",
+  "properties": {
+    "version": { "const": 1 },
+    "producerVersions": {
+      "type": "object",
+      "properties": {
+        "ruby": { "const": "4.0.10" },
+        "commonmarker": { "const": "2.10.1" },
+        "marcel": { "const": "1.2.1" }
+      },
+      "required": ["ruby", "commonmarker", "marcel"],
+      "additionalProperties": false
+    },
+    "files": {
+      "type": "array", "minItems": 5, "maxItems": 5,
+      "allOf": [
+        { "contains": { "properties": { "kind": { "const": "documents" }, "path": { "const": "documents.jsonl" } } } },
+        { "contains": { "properties": { "kind": { "const": "assets" }, "path": { "const": "assets.jsonl" } } } },
+        { "contains": { "properties": { "kind": { "const": "media" }, "path": { "const": "media.jsonl" } } } },
+        { "contains": { "properties": { "kind": { "const": "document_entities" }, "path": { "const": "document_entities.jsonl" } } } },
+        { "contains": { "properties": { "kind": { "const": "document_assets" }, "path": { "const": "document_assets.jsonl" } } } }
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": { "enum": ["documents", "assets", "media", "document_entities", "document_assets"] },
+          "path": { "enum": ["documents.jsonl", "assets.jsonl", "media.jsonl", "document_entities.jsonl", "document_assets.jsonl"] },
+          "sha256": { "$ref": "https://vet.local/knowledge/contracts/media-manifest.schema.json#/$defs/digest" },
+          "bytes": { "type": "integer", "minimum": 0, "maximum": 8589934592 },
+          "rows": { "type": "integer", "minimum": 0, "maximum": 100000000 }
+        },
+        "required": ["kind", "path", "sha256", "bytes", "rows"],
+        "additionalProperties": false
+      }
+    },
+    "mediaManifest": { "$ref": "https://vet.local/knowledge/contracts/media-manifest.schema.json#/$defs/descriptor" }
+  },
+  "required": ["version", "producerVersions", "files", "mediaManifest"],
+  "additionalProperties": false,
+  "$defs": {
+    "id": { "type": "string", "minLength": 1, "maxLength": 192, "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:._-]*$" },
+    "locale": { "enum": ["pt-BR", "pt-PT", "gn-PY", "en-US", "es-ES", "fr-FR"] },
+    "documents": {
+      "type": "object",
+      "properties": {
+        "section_id": { "$ref": "#/$defs/id" },
+        "locale": { "$ref": "#/$defs/locale" },
+        "markdown": { "type": "string", "minLength": 1, "maxLength": 1048576 },
+        "html": { "type": "string", "minLength": 1, "maxLength": 4194304 }
+      },
+      "required": ["section_id", "locale", "markdown", "html"],
+      "additionalProperties": false
+    },
+    "assets": {
+      "type": "object",
+      "properties": {
+        "asset_key": { "$ref": "#/$defs/id" },
+        "sha256": { "$ref": "https://vet.local/knowledge/contracts/media-manifest.schema.json#/$defs/digest" },
+        "bytes": { "type": "integer", "minimum": 1, "maximum": 8589934592 },
+        "content_type": { "$ref": "https://vet.local/knowledge/contracts/media-manifest.schema.json#/$defs/mime" },
+        "object_path": { "type": "string", "pattern": "^objects/[0-9a-f]{64}$" }
+      },
+      "required": ["asset_key", "sha256", "bytes", "content_type", "object_path"],
+      "additionalProperties": false
+    },
+    "media": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "entity_id": { "$ref": "#/$defs/id" },
+        "asset_key": { "$ref": "#/$defs/id" },
+        "locale": { "$ref": "#/$defs/locale" },
+        "caption": { "type": "string", "maxLength": 2000 },
+        "alt": { "type": "string", "minLength": 1, "maxLength": 2000, "pattern": "^\\S(?:[\\s\\S]*\\S)?$" },
+        "position": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "is_primary": { "enum": [0, 1] }
+      },
+      "required": ["id", "entity_id", "asset_key", "locale", "caption", "alt", "position", "is_primary"],
+      "additionalProperties": false
+    },
+    "document_entities": {
+      "type": "object",
+      "properties": {
+        "section_id": { "$ref": "#/$defs/id" },
+        "locale": { "$ref": "#/$defs/locale" },
+        "entity_id": { "$ref": "#/$defs/id" }
+      },
+      "required": ["section_id", "locale", "entity_id"],
+      "additionalProperties": false
+    },
+    "document_assets": {
+      "type": "object",
+      "properties": {
+        "section_id": { "$ref": "#/$defs/id" },
+        "locale": { "$ref": "#/$defs/locale" },
+        "asset_key": { "$ref": "#/$defs/id" }
+      },
+      "required": ["section_id", "locale", "asset_key"],
+      "additionalProperties": false
+    }
+  }
+}

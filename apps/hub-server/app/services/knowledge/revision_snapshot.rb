@@ -1,8 +1,9 @@
 module Knowledge
   class RevisionSnapshot
-    def initialize(revision, root:)
+    def initialize(revision, root:, check:)
       @revision = revision
       @root = root
+      @check = check
     end
 
     def verify!
@@ -19,13 +20,14 @@ module Knowledge
           raise Failure.new(:invalid_source)
         end
         entries.each do |entry|
-          unless tree.transfer(entry.fetch("path"), limit: entry.fetch("bytes")) == entry.values_at("bytes", "sha256")
+          unless tree.transfer(entry.fetch("path"), limit: entry.fetch("bytes")) { @check.call } == entry.values_at("bytes", "sha256")
             raise Failure.new(:invalid_source, location: { "file" => entry.fetch("path") })
           end
         end
         manifest
       end
     rescue Failure => error
+      raise if %w[build_cancelled build_timeout].include?(error.code)
       raise Failure.new(:invalid_source, location: error.location)
     end
   end

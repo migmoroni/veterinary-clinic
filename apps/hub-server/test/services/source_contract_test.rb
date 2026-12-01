@@ -130,7 +130,7 @@ class SourceContractTest < ActiveSupport::TestCase
       database.execute_batch(File.read(Rails.root.join("contracts/catalog.sql")))
       database.execute("INSERT INTO catalog_metadata VALUES (1, 1, 'pt-BR', ?)", [ "a" * 64 ])
       assert_raises(SQLite3::ConstraintException) do
-        database.execute("INSERT INTO documents VALUES ('missing-section', 'Texto')")
+        database.execute("INSERT INTO documents VALUES ('missing-section', 'Texto', '<p>Texto</p>')")
       end
     end
     SQLite3::Database.new(path, readonly: true) do |database|

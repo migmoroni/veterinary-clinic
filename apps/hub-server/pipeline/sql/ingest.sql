@@ -44,4 +44,24 @@ CREATE TABLE src_translation (
 CREATE TABLE src_association (
   entityId VARCHAR, termId VARCHAR, relation VARCHAR, position BIGINT
 );
+CREATE TABLE src_section (
+  id VARCHAR, entityId VARCHAR, key VARCHAR, position BIGINT,
+  titles MAP(VARCHAR, VARCHAR), documents MAP(VARCHAR, VARCHAR)
+);
+CREATE TABLE src_editorial_documents (
+  section_id VARCHAR, locale VARCHAR, markdown VARCHAR, html VARCHAR
+);
+CREATE TABLE src_editorial_assets (
+  asset_key VARCHAR, sha256 VARCHAR, bytes BIGINT, content_type VARCHAR, object_path VARCHAR
+);
+CREATE TABLE src_editorial_media (
+  id VARCHAR, entity_id VARCHAR, asset_key VARCHAR, locale VARCHAR, caption VARCHAR, alt VARCHAR,
+  position BIGINT, is_primary BIGINT
+);
+CREATE TABLE src_editorial_document_entities (
+  section_id VARCHAR, locale VARCHAR, entity_id VARCHAR
+);
+CREATE TABLE src_editorial_document_assets (
+  section_id VARCHAR, locale VARCHAR, asset_key VARCHAR
+);
 CREATE TABLE build_locale (locale VARCHAR NOT NULL);

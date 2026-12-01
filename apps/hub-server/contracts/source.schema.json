@@ -71,7 +71,13 @@
           "bytes",
           "sha256"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": { "properties": { "kind": { "const": "document" } } },
+            "then": { "properties": { "bytes": { "maximum": 1048576 }, "path": { "pattern": "\\.md$" } } }
+          }
+        ]
       },
       "minItems": 1,
       "maxItems": 100000

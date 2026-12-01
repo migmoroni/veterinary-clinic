@@ -25,7 +25,9 @@ rede por DuckDB. Stderr é limitado pelo supervisor e não compõe a API.
 O relatório [build-report.schema.json](../contracts/build-report.schema.json)
 contém release, revisão da fonte, commit, versões e exatamente um artefato por
 idioma solicitado. O caminho é `<locale>.sqlite3`; tamanho e SHA-256 são físicos,
-calculados após o fechamento. `report.json` fica fora dos SQLite.
+calculados após o fechamento. Também identifica `media.json` por hash, tamanho,
+contagem e bytes totais dos objetos. `report.json` fica fora dos SQLite. Versões
+do produtor incluem Ruby, Commonmarker e Marcel, além de Python/DuckDB/SQLite.
 
 ## Limites E Ciclo De Vida
 
@@ -49,10 +51,15 @@ pela PK, independente da ordem dos arquivos ou dos registros. O DDL SQLite é
 sempre [catalog.sql](../contracts/catalog.sql), executado num banco novo; inserções
 usam lotes e parâmetros. Não há extensões SQLite/DuckDB de exportação.
 
-Nesta fase o build admite metadados estruturados de todos os domínios. Revisões
-com `section`, `media`, `document` ou `asset` falham com `unsupported_content`;
-esses dados não são descartados silenciosamente. A fase 04 implementa seus
-formatos e sua exportação.
+Rails interpreta o Markdown com Commonmarker `2.10.1`, valida os formatos de
+mídia com Marcel `1.2.1` e captura objetos imutáveis por hash. Prepara cinco
+arquivos JSONL em `.editorial`, com nomes, tamanhos, contagens e hashes selados
+por um índice. `editorialDigest`, na requisição interna, identifica esse índice.
+O Python verifica o selo, os arquivos e `media.json`, lê JSONL com tipos
+explícitos e exporta documentos, assets, mídia localizada e relações. Não
+interpreta Markdown nem manipula bytes de mídia. Arquivos editoriais preparados
+são privados e removidos antes do fechamento da release. O contrato completo
+está em [editorial.md](../contracts/editorial.md).
 
 ## Identidade E Fechamento
 
@@ -63,7 +70,7 @@ LF. Valores REAL são representados como objetos `{"f64":"<hex>"}`, contendo
 os oito bytes IEEE-754 em big endian; isso evita divergências de formatação de
 expoentes entre runtimes. Normalização de busca é NFKD, remoção de marcas
 combinantes e casefold.
-Não inclui `catalog_metadata`, paths, fonte global, commit, versão de runtime,
+Não inclui `catalog_metadata`, caminhos de autoria/máquina, fonte global, commit, versão de runtime,
 datas ou identidade da release. A comparação física exige o mesmo toolchain;
 o digest lógico é a identidade de conteúdo dentro da versão do schema.
 
@@ -71,7 +78,8 @@ Após commit e fechamento, o Python reabre cada banco somente leitura e exige
 `integrity_check = ok` e `foreign_key_check` vazio. Rails reabre os arquivos com
 seu SQLite nativo e repete integridade, metadados, DDL e digest lógico, além de
 verificar nomes, conjunto de idiomas, tamanhos e hashes. Só então grava o
-relatório, sincroniza, torna o diretório somente leitura e faz rename atômico no
+relatório, depois de conferir textos/relações contra o conjunto editorial
+selado, manifesto e todos os objetos. Sincroniza, torna o diretório somente leitura e faz rename atômico no
 mesmo pai. A transação operacional registra release validada e sucesso do job.
 Uma interrupção deixa staging ou diretório sem registro, nunca release disponível.
 Uma execução já concluída não gera outra release ao repetir seu job.
@@ -95,3 +103,9 @@ Timeout, limites, erro SQL, queda do filho, versão divergente e relatório inv�
 têm códigos persistidos específicos. Repetir a chave conserva inclusive falhas;
 uma nova tentativa deliberada usa outra chave. Não há retry que trate arquivo
 parcial como sucesso, migrations, importadores ou adaptações de dados privados.
+
+Objetos ficam em `<estado>/objects/<ambiente>/<sha256>`, fora do staging limitado
+a 8 GiB. São copiados e verificados em blocos, com limite de 8 GiB por arquivo,
+cancelamento e deadline do build. Temporários são removidos sob o lock. Um
+objeto fechado sem release pode ser reutilizado após nova verificação; a presença
+do arquivo não transforma o job em sucesso. A fase 05 mede o acervo e os limites.

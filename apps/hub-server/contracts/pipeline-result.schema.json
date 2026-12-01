@@ -34,7 +34,6 @@
         "error": {
           "enum": [
             "invalid_source",
-            "unsupported_content",
             "build_sql_error",
             "build_resource_limit",
             "insufficient_storage",

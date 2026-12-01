@@ -52,12 +52,24 @@
         "sqlite": {
           "type": "string",
           "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "ruby": {
+          "const": "4.0.10"
+        },
+        "commonmarker": {
+          "const": "2.10.1"
+        },
+        "marcel": {
+          "const": "1.2.1"
         }
       },
       "required": [
         "python",
         "duckdb",
-        "sqlite"
+        "sqlite",
+        "ruby",
+        "commonmarker",
+        "marcel"
       ],
       "additionalProperties": false
     },
@@ -105,6 +117,9 @@
         ],
         "additionalProperties": false
       }
+    },
+    "mediaManifest": {
+      "$ref": "https://vet.local/knowledge/contracts/media-manifest.schema.json#/$defs/descriptor"
     }
   },
   "required": [
@@ -116,7 +131,8 @@
     "codeRevision",
     "locales",
     "versions",
-    "artifacts"
+    "artifacts",
+    "mediaManifest"
   ],
   "additionalProperties": false
 }

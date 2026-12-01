@@ -20,6 +20,9 @@ o resolver ECMA da biblioteca, inclusive as âncoras e classes de whitespace.
 | [pipeline-result.schema.json](pipeline-result.schema.json) | Resultado ou erro controlado do processo interno |
 | [build-report.schema.json](build-report.schema.json) | Proveniência, versões e descritores dos arquivos gerados |
 | [release.schema.json](release.schema.json) | Metadados administrativos de uma release validada |
+| [editorial.schema.json](editorial.schema.json) | Dados editoriais JSONL privados e seu índice selado |
+| [media-manifest.schema.json](media-manifest.schema.json) | Inventário dos objetos de mídia e descritor do manifesto |
+| [editorial.md](editorial.md) | Perfil Markdown, links, formatos, identidades e fechamento de mídia |
 | [catalog.sql](catalog.sql) | DDL canônico do SQLite público, um arquivo por idioma |
 | [catalog-matrix.md](catalog-matrix.md) | Identidades, relações e consumidores do app |
 
@@ -51,11 +54,14 @@ e consecutivos, de `domain` até `variety`. Seleções de classificação, aplic
 taxonômica e alvo resolvem termos do domínio/finalidade apropriados.
 
 Cada seção tem proprietário, ID, chave, ordem, título e um caminho Markdown por
-idioma. Cada descritor de mídia tem proprietário, ID, caminho, tipo, ordem,
-indicação de principal e legendas. Caminhos resolvem exclusivamente arquivos
+idioma. Cada descritor de mídia tem proprietário, ID da relação, `assetKey`
+editorial estável, caminho, tipo, ordem, indicação de principal, legendas e
+alternativas localizadas não vazias. Caminhos resolvem exclusivamente arquivos
 declarados no inventário com `kind` igual a `document` ou `asset`, respectivamente.
-As fases de Markdown/mídia validam seus formatos e produzem sua projeção; a
-captura já preserva e verifica todos os bytes.
+Esses arquivos precisam estar referenciados. Uma chave editorial pode ser usada
+por várias entidades; exige o mesmo caminho e tipo. Chaves distintas podem
+compartilhar bytes. O build valida Markdown/MIME e produz a projeção descrita em
+[editorial.md](editorial.md); a captura preserva e verifica todos os bytes.
 
 ## Fonte Estabilizada E Revisão
 
@@ -76,8 +82,8 @@ para completar uma revisão já fechada.
 Não são aceitos symlinks, arquivos especiais, caminhos absolutos, `.`/`..`,
 separadores alternativos ou arquivos técnicos não inventariados. Caminhos usam
 componentes ASCII portáveis, têm até 1024 caracteres e no máximo 32 níveis.
-Há até 100 mil arquivos, 32 MiB por JSON, 8 GiB por arquivo de mídia e 64 GiB
-por revisão. Esses limites são do contrato e independem do tamanho dos testes.
+Há até 100 mil arquivos, 32 MiB por JSON, 1 MiB por Markdown, 8 GiB por arquivo
+de mídia e 64 GiB por revisão. Esses limites são do contrato e independem do tamanho dos testes.
 Leitura e cópia de arquivos grandes são feitas em blocos.
 
 Uma revisão só é utilizável após validação, fechamento atômico do diretório e
@@ -135,8 +141,12 @@ migrations nem dados privados. Os nomes localizados são materializados para um
 único idioma; aliases, relações, classificações e métricas permanecem tabulares.
 IDs autorais são preservados sem depender dos nomes localizados.
 
-O banco inclui textos Markdown e descritores de mídia. Os bytes de mídia são
-objetos externos por SHA-256. Não existe banco público de mídia separado.
+O banco inclui Markdown original, HTML validado, suas referências e descritores
+de mídia com alternativa localizada. `assets` identifica a chave editorial e o
+objeto; `media` liga o asset à entidade e define apresentação. Os bytes são
+objetos externos por SHA-256, compartilhados entre idiomas e releases. O
+`media.json` da release inventaria objetos únicos, com seu hash/tamanho no
+relatório. Não existe banco público de mídia separado.
 `content_digest` descreve o conteúdo lógico do idioma, sem ser o hash físico do
 próprio SQLite. Proveniência global da fonte, commit, datas e hash físico ficam
 no descritor externo do artefato, evitando mudanças de outros idiomas ou de

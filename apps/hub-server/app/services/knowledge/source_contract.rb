@@ -6,6 +6,7 @@ module Knowledge
     CATALOG_KINDS = %w[product manufacturer active_ingredient condition].freeze
     RANKS = %w[domain kingdom phylum class order family genus species breed variety].freeze
     VALIDITY_LIMITS = { "days" => 36600, "months" => 1200, "years" => 100 }.freeze
+    attr_reader :records
 
     def initialize(root:, manifest:)
       @root = root
@@ -185,7 +186,18 @@ module Knowledge
             invalid! unless reference!(files, path).fetch("kind") == "document"
           end
         end
-        each_row(media) { |row| invalid! unless reference!(files, row.fetch("path")).fetch("kind") == "asset" }
+        assets = {}
+        each_row(media) do |row|
+          invalid! unless reference!(files, row.fetch("path")).fetch("kind") == "asset"
+          identity = row.values_at("path", "contentType")
+          key = row.fetch("assetKey")
+          invalid! if assets.key?(key) && assets.fetch(key) != identity
+          assets[key] = identity
+        end
+        document_paths = sections.flat_map { |row| row.fetch("documents").values }.uniq.sort
+        asset_paths = media.map { |row| row.fetch("path") }.uniq.sort
+        invalid! unless document_paths == files.values.select { |entry| entry.fetch("kind") == "document" }.map { |entry| entry.fetch("path") }.sort
+        invalid! unless asset_paths == files.values.select { |entry| entry.fetch("kind") == "asset" }.map { |entry| entry.fetch("path") }.sort
         unique!(media.select { |row| row.fetch("primary") }) { |row| row.fetch("entityId") }
       end
 

@@ -244,7 +244,8 @@ class KnowledgeBuildJobTest < ActiveSupport::TestCase
         "protocolVersion" => 1, "releaseId" => @run.id, "sourceRevisionId" => @run.source_digest,
         "codeRevision" => @run.code_revision, "locales" => @run.locales,
         "revisionRoot" => @hub.revisions_root(Rails.env).join(@fixture.digest).to_s,
-        "stagingRoot" => stage.to_s, "parentPid" => Process.pid, "limits" => Knowledge::PipelineProcess::LIMITS
+        "stagingRoot" => stage.to_s, "parentPid" => Process.pid, "limits" => Knowledge::PipelineProcess::LIMITS,
+        "editorialDigest" => "f" * 64
       }
     end
 

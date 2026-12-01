@@ -224,19 +224,42 @@ CREATE TABLE sections (
 
 CREATE TABLE documents (
   section_id TEXT PRIMARY KEY NOT NULL REFERENCES sections(id),
-  markdown TEXT NOT NULL CHECK (length(trim(markdown)) > 0)
+  markdown TEXT NOT NULL CHECK (length(trim(markdown)) > 0),
+  html TEXT NOT NULL CHECK (length(trim(html)) > 0)
 ) STRICT;
+
+CREATE TABLE assets (
+  asset_key TEXT PRIMARY KEY NOT NULL CHECK (length(asset_key) BETWEEN 1 AND 192),
+  sha256 TEXT NOT NULL CHECK (length(sha256) = 64 AND sha256 NOT GLOB '*[^0-9a-f]*'),
+  bytes INTEGER NOT NULL CHECK (bytes BETWEEN 1 AND 8589934592),
+  content_type TEXT NOT NULL CHECK (content_type IN ('image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'video/mp4', 'video/webm', 'audio/mpeg', 'audio/ogg', 'application/pdf')),
+  object_path TEXT NOT NULL CHECK (object_path = 'objects/' || sha256)
+) STRICT;
+CREATE INDEX assets_hash ON assets (sha256);
 
 CREATE TABLE media (
   id TEXT PRIMARY KEY NOT NULL,
   entity_id TEXT NOT NULL REFERENCES entities(id),
-  sha256 TEXT NOT NULL CHECK (length(sha256) = 64 AND sha256 NOT GLOB '*[^0-9a-f]*'),
-  bytes INTEGER NOT NULL CHECK (bytes > 0),
-  content_type TEXT NOT NULL CHECK (content_type IN ('image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'video/mp4', 'video/webm', 'audio/mpeg', 'audio/ogg', 'application/pdf')),
+  asset_key TEXT NOT NULL REFERENCES assets(asset_key),
   caption TEXT NOT NULL CHECK (length(caption) <= 2000),
+  alt TEXT NOT NULL CHECK (length(trim(alt)) BETWEEN 1 AND 2000),
   position INTEGER NOT NULL CHECK (position >= 0),
   is_primary INTEGER NOT NULL CHECK (is_primary IN (0, 1)),
   UNIQUE (entity_id, position)
 ) STRICT;
 CREATE UNIQUE INDEX media_primary ON media (entity_id) WHERE is_primary = 1;
-CREATE INDEX media_hash ON media (sha256);
+CREATE INDEX media_asset ON media (asset_key, entity_id);
+
+CREATE TABLE document_entities (
+  section_id TEXT NOT NULL REFERENCES documents(section_id),
+  entity_id TEXT NOT NULL REFERENCES entities(id),
+  PRIMARY KEY (section_id, entity_id)
+) STRICT;
+CREATE INDEX document_entities_target ON document_entities (entity_id, section_id);
+
+CREATE TABLE document_assets (
+  section_id TEXT NOT NULL REFERENCES documents(section_id),
+  asset_key TEXT NOT NULL REFERENCES assets(asset_key),
+  PRIMARY KEY (section_id, asset_key)
+) STRICT;
+CREATE INDEX document_assets_target ON document_assets (asset_key, section_id);

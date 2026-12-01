@@ -64,19 +64,33 @@ module Knowledge
       end
     end
 
-    def transfer(relative, limit:, output: nil)
+    def transfer(relative, limit:, output: nil, inspect: nil)
       open_file(relative) do |file|
         before = signature(file)
+        inspect&.call(file)
+        file.rewind
         bytes = 0
         digest = Digest::SHA256.new
         while (block = file.read([ BLOCK_SIZE, limit - bytes + 1 ].min))
           bytes += block.bytesize
           raise Failure.new(:source_changed) if bytes > limit
+          yield if block_given?
           digest.update(block)
           output&.write(block)
         end
         raise Failure.new(:source_changed) unless before == signature(file)
         [ bytes, digest.hexdigest ]
+      end
+    end
+
+    def each_line(relative, max_line_bytes:)
+      open_file(relative) do |file|
+        before = signature(file)
+        while (line = file.gets(max_line_bytes + 1))
+          raise Failure.new(:invalid_source) if line.bytesize > max_line_bytes || !line.end_with?("\n")
+          yield line
+        end
+        raise Failure.new(:source_changed) unless before == signature(file)
       end
     end
 

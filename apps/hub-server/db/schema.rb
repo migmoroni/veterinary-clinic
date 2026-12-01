@@ -67,7 +67,7 @@ ActiveRecord::Schema[8.1].define do
     end
     t.check_constraint "length(source_digest) = 64 AND source_digest NOT GLOB '*[^0-9a-f]*'", name: "knowledge_run_digest"
     t.check_constraint "length(code_revision) = 40 AND code_revision NOT GLOB '*[^0-9a-f]*'", name: "knowledge_run_code_revision"
-    t.check_constraint "error_code IS NULL OR error_code IN ('invalid_source', 'source_not_ready', 'source_changed', 'source_unavailable', 'unsafe_path', 'insufficient_storage', 'capture_failed', 'worker_interrupted', 'code_revision_unavailable', 'code_revision_mismatch', 'unsupported_content', 'build_sql_error', 'build_resource_limit', 'build_timeout', 'build_failed', 'pipeline_unavailable', 'pipeline_version_mismatch', 'invalid_pipeline_result', 'build_cancelled')", name: "knowledge_run_error"
+    t.check_constraint "error_code IS NULL OR error_code IN ('invalid_source', 'source_not_ready', 'source_changed', 'source_unavailable', 'unsafe_path', 'insufficient_storage', 'capture_failed', 'worker_interrupted', 'code_revision_unavailable', 'code_revision_mismatch', 'invalid_document', 'invalid_media', 'build_sql_error', 'build_resource_limit', 'build_timeout', 'build_failed', 'pipeline_unavailable', 'pipeline_version_mismatch', 'invalid_pipeline_result', 'build_cancelled')", name: "knowledge_run_error"
     t.check_constraint "error_location IS NULL OR (error_code IS NOT NULL AND json_valid(error_location) AND json_type(error_location) = 'object')", name: "knowledge_run_error_location"
     t.check_constraint <<~SQL.squish, name: "knowledge_run_state"
       (status = 'queued' AND started_at IS NULL AND finished_at IS NULL AND source_revision_id IS NULL AND error_code IS NULL) OR
