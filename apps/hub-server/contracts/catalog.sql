@@ -57,7 +57,7 @@ CREATE INDEX terms_parent ON terms (parent_id, position);
 CREATE TABLE places (
   id TEXT PRIMARY KEY NOT NULL,
   entity_kind TEXT NOT NULL DEFAULT 'place' CHECK (entity_kind = 'place'),
-  place_type TEXT NOT NULL CHECK (place_type IN ('country', 'region', 'city', 'territory', 'historical_region')),
+  place_type TEXT NOT NULL CHECK (place_type IN ('country', 'region', 'city', 'territory', 'historical_region', 'variable_origin')),
   parent_id TEXT REFERENCES places(id) DEFERRABLE INITIALLY DEFERRED,
   latitude REAL,
   longitude REAL,
@@ -148,7 +148,7 @@ CREATE TABLE life_metrics (
   life_id TEXT NOT NULL REFERENCES life_profiles(id),
   sex TEXT NOT NULL CHECK (sex IN ('male', 'female')),
   stage TEXT NOT NULL CHECK (stage IN ('newborn', 'young', 'adult')),
-  period_unit TEXT NOT NULL CHECK (period_unit IN ('days', 'months', 'years')),
+  period_unit TEXT NOT NULL CHECK (period_unit IN ('minutes', 'hours', 'days', 'weeks', 'months', 'years')),
   period_min REAL CHECK (period_min IS NULL OR period_min >= 0),
   period_max REAL CHECK (period_max IS NULL OR period_max >= 0),
   live_weight_kg_min REAL CHECK (live_weight_kg_min IS NULL OR live_weight_kg_min >= 0),
@@ -157,13 +157,16 @@ CREATE TABLE life_metrics (
   lean_weight_kg_max REAL CHECK (lean_weight_kg_max IS NULL OR lean_weight_kg_max >= 0),
   height_cm_min REAL CHECK (height_cm_min IS NULL OR height_cm_min >= 0),
   height_cm_max REAL CHECK (height_cm_max IS NULL OR height_cm_max >= 0),
+  length_cm_min REAL CHECK (length_cm_min IS NULL OR length_cm_min >= 0),
+  length_cm_max REAL CHECK (length_cm_max IS NULL OR length_cm_max >= 0),
   PRIMARY KEY (life_id, sex, stage),
   CHECK (period_min IS NULL OR period_max IS NULL OR period_min <= period_max),
   CHECK (live_weight_kg_min IS NULL OR live_weight_kg_max IS NULL OR live_weight_kg_min <= live_weight_kg_max),
   CHECK (lean_weight_kg_min IS NULL OR lean_weight_kg_max IS NULL OR lean_weight_kg_min <= lean_weight_kg_max),
   CHECK (height_cm_min IS NULL OR height_cm_max IS NULL OR height_cm_min <= height_cm_max),
+  CHECK (length_cm_min IS NULL OR length_cm_max IS NULL OR length_cm_min <= length_cm_max),
   CHECK (coalesce(period_min, period_max, live_weight_kg_min, live_weight_kg_max,
-    lean_weight_kg_min, lean_weight_kg_max, height_cm_min, height_cm_max) IS NOT NULL)
+    lean_weight_kg_min, lean_weight_kg_max, height_cm_min, height_cm_max, length_cm_min, length_cm_max) IS NOT NULL)
 ) STRICT;
 
 CREATE TABLE entity_places (

@@ -14,6 +14,7 @@ import sqlite3
 import stat
 import struct
 import sys
+import tempfile
 import unicodedata
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
@@ -372,12 +373,9 @@ def ingest_editorial(
             with os.fdopen(os.dup(descriptor), "rb") as file:
                 if hashlib.file_digest(file, "sha256").hexdigest() != entry["sha256"]:
                     raise BuildFailure("invalid_source")
-            if entry["bytes"] != 0:
-                connection.read_json(
-                    f"/proc/self/fd/{descriptor}", columns=types, format="newline_delimited",
-                    maximum_object_size=33554432, ignore_errors=False,
-                ).insert_into(table)
-        if connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone() != (entry["rows"],):
+            rows = ingest_jsonl(connection, descriptor, table, types, request.staging_root,
+                                count_only=kind == "documents")
+        if rows != entry["rows"]:
             raise BuildFailure("invalid_source")
     media = mapping(index["mediaManifest"])
     if (
@@ -409,6 +407,90 @@ def ingest_editorial(
     return cast(MediaManifest, media), {key: text(value) for key, value in producers.items()}
 
 
+def ingest_jsonl(
+    connection: duckdb.DuckDBPyConnection, descriptor: int, table: str,
+    types: dict[str, str], staging: Path, *, count_only: bool = False,
+    documents: sqlite3.Connection | None = None,
+) -> int:
+    rows = 0
+    pending = b""
+    os.lseek(descriptor, 0, os.SEEK_SET)
+    with os.fdopen(os.dup(descriptor), "rb") as source:
+        while True:
+            size = 0
+            with tempfile.NamedTemporaryFile(dir=staging / ".spill", suffix=".jsonl") as batch:
+                while size < 8 * 1024**2:
+                    line = pending or source.readline(33554433)
+                    pending = b""
+                    if not line:
+                        break
+                    if len(line) > 33554432 or not line.endswith(b"\n"):
+                        raise BuildFailure("invalid_source")
+                    if size and size + len(line) > 8 * 1024**2:
+                        pending = line
+                        break
+                    rows += 1
+                    size += len(line)
+                    if not count_only:
+                        batch.write(line)
+                if size == 0:
+                    break
+                if count_only:
+                    continue
+                batch.flush()
+                batch.seek(0)
+                relation = connection.read_json(
+                    f"/proc/self/fd/{batch.fileno()}", columns=types,
+                    format="newline_delimited", maximum_object_size=33554432, ignore_errors=False,
+                )
+                if documents is not None:
+                    relation = relation.filter("locale = (SELECT locale FROM build_locale)")
+                relation.insert_into(table)
+                if documents is not None:
+                    cursor = connection.execute(
+                        "SELECT section_id, markdown, html FROM projected_documents"
+                    )
+                    while row := cursor.fetchone():
+                        documents.execute("INSERT INTO document_rows VALUES (?, ?, ?)", row)
+                    connection.execute("DELETE FROM src_editorial_documents")
+                connection.execute("CHECKPOINT")
+    return rows
+
+
+def export_documents(
+    connection: duckdb.DuckDBPyConnection, database: sqlite3.Connection, staging: Path
+) -> None:
+    path = staging / ".spill/documents.sqlite3"
+    with path.open("xb"):
+        pass
+    description: list[tuple[object, ...]] = connection.execute(
+        "DESCRIBE src_editorial_documents"
+    ).fetchall()
+    types = {text(row[0]): text(row[1]) for row in description}
+    try:
+        with closing(sqlite3.connect(path, isolation_level=None)) as spool:
+            spool.execute("PRAGMA page_size = 4096")
+            spool.execute(f"PRAGMA max_page_count = {LIMITS['fileBytes'] // 4096}")
+            spool.execute("PRAGMA cache_size = -8192")
+            spool.execute("PRAGMA temp_store = FILE")
+            spool.execute("PRAGMA journal_mode = OFF")
+            spool.execute("CREATE TABLE document_rows (section_id TEXT PRIMARY KEY NOT NULL, "
+                          "markdown TEXT NOT NULL, html TEXT NOT NULL) STRICT")
+            spool.execute("BEGIN")
+            with source_file(staging / ".editorial", "documents.jsonl") as descriptor:
+                ingest_jsonl(connection, descriptor, "src_editorial_documents", types, staging,
+                             documents=spool)
+            if spool.execute("SELECT COUNT(*) FROM document_rows").fetchone() != connection.execute(
+                "SELECT COUNT(*) FROM src_section"
+            ).fetchone():
+                raise BuildFailure("invalid_source")
+            for row in spool.execute("SELECT * FROM document_rows ORDER BY section_id"):
+                database.execute("INSERT INTO documents VALUES (?, ?, ?)", row)
+            spool.execute("COMMIT")
+    finally:
+        path.unlink(missing_ok=True)
+
+
 def export_catalog(connection: duckdb.DuckDBPyConnection, staging: Path, locale: str) -> Artifact:
     path = staging / f"{locale}.sqlite3"
     with path.open("xb"):
@@ -426,6 +508,9 @@ def export_catalog(connection: duckdb.DuckDBPyConnection, staging: Path, locale:
         database.execute("BEGIN")
         database.execute("PRAGMA defer_foreign_keys = ON")
         for table in tables(database):
+            if table == "documents":
+                export_documents(connection, database, staging)
+                continue
             names, primary = columns(database, table)
             projected = [
                 name for name in names if name not in {"normalized_name", "normalized_alias"}
@@ -434,7 +519,7 @@ def export_catalog(connection: duckdb.DuckDBPyConnection, staging: Path, locale:
             order = ", ".join(f'"{name}"' for name in primary)
             cursor = connection.execute(f"SELECT {fields} FROM projected_{table} ORDER BY {order}")
             placeholders = ",".join("?" for _ in names)
-            while rows := cursor.fetchmany(1000):
+            while rows := cursor.fetchmany(128):
                 materialized = []
                 for row in rows:
                     record = dict(zip(projected, row, strict=True))
@@ -474,18 +559,22 @@ def build(payload: dict[str, object]) -> Report:
     try:
         with closing(
             duckdb.connect(
+                str(temporary / "build.duckdb"),
                 config={
                     "memory_limit": f"{LIMITS['memoryBytes']}B",
                     "threads": LIMITS["threads"],
+                    "async_threads": LIMITS["threads"],
                     "temp_directory": str(temporary),
                     "max_temp_directory_size": f"{LIMITS['tempBytes']}B",
                     "autoinstall_known_extensions": False,
                     "autoload_known_extensions": False,
+                    "preserve_insertion_order": False,
                 }
             )
         ) as connection:
             connection.execute("SET allowed_directories = ?", [[
                 str(request.revision_root) + "/", str(request.staging_root / ".editorial") + "/",
+                str(temporary) + "/",
             ]])
             connection.execute("SET enable_external_access = false")
             ingest(connection, request)

@@ -418,7 +418,10 @@
         },
         "periodUnit": {
           "enum": [
+            "minutes",
+            "hours",
             "days",
+            "weeks",
             "months",
             "years"
           ]
@@ -518,6 +521,18 @@
               "type": "null"
             }
           ]
+        },
+        "lengthCmMin": {
+          "anyOf": [
+            { "type": "number", "minimum": 0, "maximum": 1000000 },
+            { "type": "null" }
+          ]
+        },
+        "lengthCmMax": {
+          "anyOf": [
+            { "type": "number", "minimum": 0, "maximum": 1000000 },
+            { "type": "null" }
+          ]
         }
       },
       "required": [
@@ -532,7 +547,9 @@
         "leanWeightKgMin",
         "leanWeightKgMax",
         "heightCmMin",
-        "heightCmMax"
+        "heightCmMax",
+        "lengthCmMin",
+        "lengthCmMax"
       ],
       "additionalProperties": false
     },
@@ -557,7 +574,8 @@
             "region",
             "city",
             "territory",
-            "historical_region"
+            "historical_region",
+            "variable_origin"
           ]
         },
         "parentId": {

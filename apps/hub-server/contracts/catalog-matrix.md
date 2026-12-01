@@ -34,7 +34,7 @@ perfil conserva seu UUID autoral e declara esse termo em `taxonId`.
 
 A auditoria identifica termo e perfil autoral para todas as 408 raças do app,
 com IDs únicos, e lugar autoral para todas as suas origens. Os três protocolos
-também preservam seus UUIDs. A fase 05 materializa essas identidades nos registros
+também preservam seus UUIDs. Essas identidades estão materializadas nos registros
 de autoria organizados conforme o contrato; a geração não calcula IDs de nomes,
 traduções, pastas ou posição. Outros termos recebem IDs técnicos explícitos,
 únicos no vocabulário completo e independentes do pai. A fase 08 consulta os IDs

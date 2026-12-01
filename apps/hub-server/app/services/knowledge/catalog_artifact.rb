@@ -4,7 +4,8 @@ module Knowledge
   class CatalogArtifact
     SCHEMA_QUERY = "SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name".freeze
 
-    def self.verify!(path, descriptor)
+    def self.verify!(path, descriptor, check: -> { })
+      check.call
       File.open(path, File::RDONLY | File::NOFOLLOW | File::NONBLOCK) do |file|
         unless file.stat.file? && file.size == descriptor.fetch("bytes") &&
             Digest::SHA256.file(file).hexdigest == descriptor.fetch("sha256")
@@ -18,7 +19,7 @@ module Knowledge
               database.execute("PRAGMA integrity_check") == [ [ "ok" ] ] && database.execute("PRAGMA foreign_key_check").empty? &&
               database.execute("SELECT singleton, schema_version, locale, content_digest FROM catalog_metadata") ==
                 [ [ 1, 1, descriptor.fetch("locale"), descriptor.fetch("contentDigest") ] ] &&
-              logical_digest(database, descriptor.fetch("locale")) == descriptor.fetch("contentDigest")
+              logical_digest(database, descriptor.fetch("locale"), check: check) == descriptor.fetch("contentDigest")
             raise Failure.new(:invalid_pipeline_result)
           end
         end
@@ -37,7 +38,7 @@ module Knowledge
       end
     end
 
-    def self.logical_digest(database, locale)
+    def self.logical_digest(database, locale, check: -> { })
       digest = Digest::SHA256.new.update("catalog-logical-v1\n")
       digest.update(JSON.generate([ 1, locale ]) + "\n")
       tables = database.execute("SELECT name FROM sqlite_schema WHERE type='table' AND name<>'catalog_metadata' ORDER BY name").flatten
@@ -47,6 +48,7 @@ module Knowledge
         primary = info.select { |row| row[5] > 0 }.sort_by { |row| row[5] }.map { |row| "\"#{row[1]}\"" }
         digest.update(JSON.generate([ table, columns ]) + "\n")
         database.execute("SELECT * FROM \"#{table}\" ORDER BY #{primary.join(', ')}") do |row|
+          check.call
           cells = row.map { |cell| cell.is_a?(Float) ? { "f64" => [ cell ].pack("G").unpack1("H*") } : cell }
           digest.update(JSON.generate(cells) + "\n")
         end

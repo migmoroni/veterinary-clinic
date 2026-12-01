@@ -21,7 +21,8 @@ CREATE TABLE src_life (
 CREATE TABLE src_life_metric (
   lifeId VARCHAR, sex VARCHAR, stage VARCHAR, periodUnit VARCHAR,
   periodMin DOUBLE, periodMax DOUBLE, liveWeightKgMin DOUBLE, liveWeightKgMax DOUBLE,
-  leanWeightKgMin DOUBLE, leanWeightKgMax DOUBLE, heightCmMin DOUBLE, heightCmMax DOUBLE
+  leanWeightKgMin DOUBLE, leanWeightKgMax DOUBLE, heightCmMin DOUBLE, heightCmMax DOUBLE,
+  lengthCmMin DOUBLE, lengthCmMax DOUBLE
 );
 CREATE TABLE src_place (
   id VARCHAR, status VARCHAR, placeType VARCHAR, parentId VARCHAR, countryCodes VARCHAR[],

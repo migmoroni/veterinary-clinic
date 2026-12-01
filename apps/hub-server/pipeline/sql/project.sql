@@ -67,7 +67,8 @@ CREATE VIEW projected_life_metrics AS
   SELECT lifeId AS life_id, sex, stage, periodUnit AS period_unit, periodMin AS period_min,
     periodMax AS period_max, liveWeightKgMin AS live_weight_kg_min,
     liveWeightKgMax AS live_weight_kg_max, leanWeightKgMin AS lean_weight_kg_min,
-    leanWeightKgMax AS lean_weight_kg_max, heightCmMin AS height_cm_min, heightCmMax AS height_cm_max
+    leanWeightKgMax AS lean_weight_kg_max, heightCmMin AS height_cm_min, heightCmMax AS height_cm_max,
+    lengthCmMin AS length_cm_min, lengthCmMax AS length_cm_max
   FROM src_life_metric;
 CREATE VIEW projected_entity_places AS
   SELECT id AS entity_id, UNNEST(regionIds) AS place_id, 'region' AS relation FROM src_product

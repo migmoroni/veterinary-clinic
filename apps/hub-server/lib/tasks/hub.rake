@@ -1,4 +1,22 @@
 namespace :hub do
+  namespace :source do
+    desc "Sela tamanhos e hashes dos arquivos declarados, sem gerar catálogos"
+    task seal: :environment do
+      puts Knowledge::SourceManifest.new(root: Rails.application.config.x.hub.source_root).seal!
+    rescue Knowledge::Failure => error
+      warn JSON.generate("status" => "FAIL", "error" => error.as_json)
+      abort "Fonte recusada."
+    end
+
+    desc "Audita a fonte canônica configurada sem capturar ou gerar catálogos"
+    task audit: :environment do
+      puts JSON.pretty_generate(Knowledge::SourceAudit.new(root: Rails.application.config.x.hub.source_root).call)
+    rescue Knowledge::Failure => error
+      warn JSON.generate("status" => "FAIL", "error" => error.as_json)
+      abort "Fonte recusada."
+    end
+  end
+
   namespace :db do
     desc "Cria o schema canônico somente em um banco vazio"
     task init: :environment do

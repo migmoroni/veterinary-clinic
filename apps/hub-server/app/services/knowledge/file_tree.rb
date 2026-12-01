@@ -94,6 +94,18 @@ module Knowledge
       end
     end
 
+    def replace_manifest(bytes)
+      temporary = "#{anchor(@root)}/.source-#{SecureRandom.hex(16)}"
+      File.open(temporary, File::WRONLY | File::CREAT | File::EXCL | File::NOFOLLOW, 0o600) do |file|
+        file.write(bytes)
+        file.fsync
+      end
+      File.rename(temporary, "#{anchor(@root)}/source.json")
+      @root.fsync
+    ensure
+      File.unlink(temporary) if temporary && File.exist?(temporary)
+    end
+
     private
       def anchor(file)
         "/proc/self/fd/#{file.fileno}"

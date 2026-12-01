@@ -96,7 +96,7 @@ module Knowledge
       def prepare_media!(tree, files)
         @assets = {}
         captured = {}
-        @records.fetch("media", []).sort_by { |row| row.fetch("id") }.each do |row|
+        @records.fetch("media", []).each do |row|
           path = row.fetch("path")
           type = row.fetch("contentType")
           descriptor = captured.fetch([ path, type ]) do
@@ -126,7 +126,7 @@ module Knowledge
       def prepare_documents!(tree, files)
         entities = SourceContract::ENTITY_KINDS.flat_map { |kind| @records.fetch(kind, []).map { |row| row.fetch("id") } }.to_set
         renderer = MarkdownDocument.new(entities: entities, assets: @assets)
-        @records.fetch("section", []).sort_by { |row| row.fetch("id") }.each do |section|
+        @records.fetch("section", []).each do |section|
           @locales.each do |locale|
             @check.call
             path = section.fetch("documents").fetch(locale)

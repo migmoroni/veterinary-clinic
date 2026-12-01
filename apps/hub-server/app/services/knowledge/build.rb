@@ -21,7 +21,7 @@ module Knowledge
         remove_stale_stages!
         revision = RevisionSnapshot.new(@run.requested_revision, root: @revision_root, check: method(:check!))
         manifest = revision.verify!
-        contract = SourceContract.new(root: @revision_root, manifest: manifest)
+        contract = SourceContract.new(root: @revision_root, manifest: manifest, check: method(:check!))
         contract.validate!
         @stage = Pathname.new(Dir.mktmpdir(".build-#{@run.id}-", @root))
         editorial = EditorialProjection.new(root: @revision_root, manifest: manifest, records: contract.records,
@@ -80,7 +80,7 @@ module Knowledge
               *artifacts.map { |artifact| artifact.fetch("path") } ].sort
           raise Failure.new(:invalid_pipeline_result)
         end
-        artifacts.each { |artifact| CatalogArtifact.verify!(@stage.join(artifact.fetch("path")), artifact) }
+        artifacts.each { |artifact| CatalogArtifact.verify!(@stage.join(artifact.fetch("path")), artifact, check: method(:check!)) }
       end
 
       def close!(report)

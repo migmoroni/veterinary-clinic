@@ -193,8 +193,23 @@ editoriais tipados e verificados. Arquivos de mídia são preservados por hash,
 compartilhados entre idiomas e releases, fora dos SQLite. O `media.json` registra
 os objetos necessários; seu hash e tamanho aparecem na release. Consulte o
 [contrato editorial](contracts/editorial.md) para autoria, links e formatos.
-O acervo completo é reorganizado e medido na fase 05. Os testes atuais
-comprovam o fluxo com fixtures, sem avaliar o tamanho futuro pelo acervo de teste.
+O [contrato de acervo e escala](contracts/corpus.md) define limites de registros,
+memória e disco. A autoria externa usa o mesmo contrato tabular validado pelo
+Rails; as provas incluem o acervo real e um perfil sintético em gigabytes.
+
+Depois de editar a fonte materializada, declarar novos caminhos/tipos em
+`source.json` e usar, com o ambiente do operador:
+
+```sh
+mise exec -- bin/rails hub:source:seal
+mise exec -- bin/rails hub:source:audit
+```
+
+`seal` atualiza somente tamanhos/hashes declarados e troca o manifesto
+atomicamente, após validar a fonte e conferir os bytes novamente. `audit` lê
+e confere inventário, hashes, registros, relações e cobertura dos seis idiomas.
+Nenhum deles captura revisão, gera SQLite ou publica conteúdo. Captura e build
+continuam sendo solicitados exclusivamente pela API.
 
 ## Consistência Da Operação
 
@@ -237,7 +252,14 @@ outro processo. Controller, job e tabela dessa prova existem apenas no suporte
 de teste. A suíte da captura usa as rotas administrativas da aplicação e o worker
 real, com fixtures externas de todos os domínios; cobre revisões imutáveis,
 reinício, idempotência, referências, idiomas, alteração durante a cópia e falta
-de espaço. A reorganização do acervo completo pertence à fase 05 do plano.
+de espaço. `corpus_build_test.rb` confere domínios e os seis idiomas, inclusive
+falha em um locale sem release parcial. `scale_build_test.rb` escreve pelo menos
+1 GiB de textos e 1 GiB de mídias, solicita builds de um e seis idiomas e mede
+RSS agregado do supervisor/worker/Python, web separado, status, tempo e disco.
+Esse teste integra a suíte normal, sem opt-out; exige espaço temporário para
+fonte, snapshot, objetos, staging e saídas. O relatório fica em `/tmp` após a
+remoção dos dados sintéticos. O acervo real tem prova complementar isolada,
+registrada no state do plano, e não é lido pela suíte geral.
 
 O andamento e as próximas entregas ficam no
 [plano do servidor](../../docs/plans/knowledge-server/README.md).

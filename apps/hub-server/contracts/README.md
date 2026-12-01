@@ -25,6 +25,7 @@ o resolver ECMA da biblioteca, inclusive as âncoras e classes de whitespace.
 | [editorial.md](editorial.md) | Perfil Markdown, links, formatos, identidades e fechamento de mídia |
 | [catalog.sql](catalog.sql) | DDL canônico do SQLite público, um arquivo por idioma |
 | [catalog-matrix.md](catalog-matrix.md) | Identidades, relações e consumidores do app |
+| [corpus.md](corpus.md) | Limites de autoria, memória, disco e perfil obrigatório de escala |
 
 O [protocolo do pipeline](../pipeline/README.md) especifica os limites, a
 supervisão do filho e o fechamento dos SQLite/relatório pelo worker Rails.

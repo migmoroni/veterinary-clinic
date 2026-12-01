@@ -6,28 +6,25 @@ module Knowledge
     CATALOG_KINDS = %w[product manufacturer active_ingredient condition].freeze
     RANKS = %w[domain kingdom phylum class order family genus species breed variety].freeze
     VALIDITY_LIMITS = { "days" => 36600, "months" => 1200, "years" => 100 }.freeze
+    MAX_INDEX_BYTES = 64 * 1024**2
     attr_reader :records
 
-    def initialize(root:, manifest:)
+    def initialize(root:, manifest:, check: -> { })
       @root = root
+      @check = check
       @manifest = Contracts.validate!("source", manifest)
-      @records = Hash.new { |hash, key| hash[key] = [] }
+      @records = SourceRecords.new(root: root, manifest: @manifest)
       @locations = {}
     end
 
     def validate!
-      FileTree.open(@root) do |tree|
-        @manifest.fetch("files").each do |entry|
-          kind = entry.fetch("kind")
-          next if %w[asset document].include?(kind)
-          rows = Contracts.parse(tree.read(entry.fetch("path"), limit: FileTree::JSON_LIMIT))
-          invalid! unless rows.is_a?(Array) && rows.any?
-          validator = Contracts.record_schema(kind)
-          rows.each_with_index { |row, position| @locations[row.object_id] = { "file" => entry.fetch("path"), "record" => position } }
-          each_row(rows) { |row| invalid! unless validator.valid?(row) }
-          @records[kind].concat(rows)
-        rescue Failure => error
-          raise Failure.new(error.code, location: error.location || { "file" => entry.fetch("path") })
+      @index_bytes = 0
+      count = 0
+      @records.kinds.each do |kind|
+        validator = Contracts.record_schema(kind)
+        each_row(@records[kind]) do |row|
+          count += 1
+          invalid! if count > SourceRecords::MAX_ROWS || !validator.valid?(row)
         end
       end
       @by_kind = ENTITY_KINDS.to_h { |kind| [ kind, index(@records[kind]) ] }
@@ -51,6 +48,9 @@ module Knowledge
       validate_associations!
       validate_metrics!
       true
+    ensure
+      @by_kind = @entities = @entity_kinds = @taxonomies = @terms = nil
+      @locations.clear
     end
 
     private
@@ -60,8 +60,9 @@ module Knowledge
 
       def each_row(rows)
         rows.each do |row|
+          @check.call
           previous = @location
-          @location = @locations.fetch(row.object_id, previous)
+          @location = @records.location(row) || @locations.fetch(row.object_id, previous)
           yield row
         ensure
           @location = previous
@@ -69,8 +70,15 @@ module Knowledge
       end
 
       def index(rows)
-        unique!(rows) { |row| row.fetch("id") }
-        rows.index_by { |row| row.fetch("id") }
+        entries = {}
+        each_row(rows) do |row|
+          id = row.fetch("id")
+          @index_bytes += JSON.generate(row).bytesize
+          invalid! if @index_bytes > MAX_INDEX_BYTES || entries.key?(id)
+          entries[id] = row
+          @locations[row.object_id] = @location
+        end
+        entries
       end
 
       def unique!(rows)
@@ -108,16 +116,18 @@ module Knowledge
       end
 
       def acyclic!(rows)
-        done = Set.new
+        depths = {}
         each_row(rows.values) do |row|
           id = row.fetch("id")
           trail = Set.new
           current = id
-          while current && !done.include?(current)
+          while current && !depths.key?(current)
             invalid! if trail.size >= 32 || !trail.add?(current)
             current = reference!(rows, current).fetch("parentId")
           end
-          done.merge(trail)
+          depth = current ? depths.fetch(current) : 0
+          invalid! if depth + trail.size > 32
+          trail.to_a.reverse_each { |key| depths[key] = (depth += 1) }
         end
       end
 
@@ -155,18 +165,19 @@ module Knowledge
       end
 
       def validate_translations!
-        translations = @records["translation"]
-        unique!(translations) { |row| row.values_at("entityId", "locale") }
-        each_row(translations) do |row|
+        locales = @manifest.fetch("locales")
+        masks = Hash.new(0)
+        each_row(@records["translation"]) do |row|
           reference!(@entities, row.fetch("entityId"))
           life = @entity_kinds.fetch(row.fetch("entityId")) == "life"
           invalid! unless row.fetch("name").nil? == life
+          bit = 1 << locales.index(row.fetch("locale"))
+          id = row.fetch("entityId")
+          invalid! unless (masks[id] & bit).zero?
+          masks[id] |= bit
         end
-        locales = translations.group_by { |row| row.fetch("entityId") }
         each_row(@entities.values) do |row|
-          id = row.fetch("id")
-          actual = locales.fetch(id, []).map { |row| row.fetch("locale") }.sort
-          invalid! unless actual == @manifest.fetch("locales").sort
+          invalid! unless masks[row.fetch("id")] == (1 << locales.size) - 1
         end
       end
 
@@ -174,8 +185,8 @@ module Knowledge
         files = @manifest.fetch("files").index_by { |entry| entry.fetch("path") }
         sections = @records["section"]
         media = @records["media"]
-        index(sections)
-        index(media)
+        unique!(sections) { |row| row.fetch("id") }
+        unique!(media) { |row| row.fetch("id") }
         unique!(sections) { |row| row.values_at("entityId", "key") }
         [ sections, media ].each do |rows|
           unique!(rows) { |row| row.values_at("entityId", "position") }
@@ -194,11 +205,13 @@ module Knowledge
           invalid! if assets.key?(key) && assets.fetch(key) != identity
           assets[key] = identity
         end
-        document_paths = sections.flat_map { |row| row.fetch("documents").values }.uniq.sort
-        asset_paths = media.map { |row| row.fetch("path") }.uniq.sort
-        invalid! unless document_paths == files.values.select { |entry| entry.fetch("kind") == "document" }.map { |entry| entry.fetch("path") }.sort
-        invalid! unless asset_paths == files.values.select { |entry| entry.fetch("kind") == "asset" }.map { |entry| entry.fetch("path") }.sort
-        unique!(media.select { |row| row.fetch("primary") }) { |row| row.fetch("entityId") }
+        document_paths = Set.new
+        each_row(sections) { |row| row.fetch("documents").each_value { |path| document_paths.add(path) } }
+        asset_paths = Set.new
+        each_row(media) { |row| asset_paths.add(row.fetch("path")) }
+        invalid! unless document_paths == files.values.filter_map { |entry| entry.fetch("path") if entry.fetch("kind") == "document" }.to_set
+        invalid! unless asset_paths == files.values.filter_map { |entry| entry.fetch("path") if entry.fetch("kind") == "asset" }.to_set
+        unique!(media.lazy.select { |row| row.fetch("primary") }) { |row| row.fetch("entityId") }
       end
 
       def validate_associations!
@@ -233,7 +246,7 @@ module Knowledge
         unique!(@records["life_metric"]) { |row| row.values_at("lifeId", "sex", "stage") }
         each_row(@records["life_metric"]) do |row|
           reference!(@by_kind.fetch("life"), row.fetch("lifeId"))
-          values = %w[period liveWeightKg leanWeightKg heightCm].flat_map do |prefix|
+          values = %w[period liveWeightKg leanWeightKg heightCm lengthCm].flat_map do |prefix|
             minimum, maximum = row.values_at("#{prefix}Min", "#{prefix}Max")
             invalid! if minimum && maximum && minimum > maximum
             [ minimum, maximum ]

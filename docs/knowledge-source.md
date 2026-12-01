@@ -1,70 +1,64 @@
 # Acervo Externo De Conhecimento
 
-## Localização
+O acervo completo vive em `../veterinary-clinic-data/knowledge`, fora do Git e
+sincronizado pela solução de nuvem do operador. JSON, Markdown e mídias são
+materializados nessa máquina antes de solicitar captura ao Rails. Contratos,
+DDL, SQL e testes pertencem ao monorepo.
 
-O acervo editorial completo vive fora do repositório de código:
+## Autoria
 
-```text
-proprios/
-  veterinary-clinic/             código, contratos, planos e testes
-  veterinary-clinic-data/
-    knowledge/                  entidades, taxonomias, textos e mídias
+`knowledge/` contém somente `source.json` e seus arquivos inventariados. JSON usa
+arrays de um único tipo com IDs e referências explícitos; cada entidade possui
+traduções nos seis idiomas. Taxonomias declaram pai e posição por registro.
+Seções declaram proprietário, título, ordem e caminhos Markdown por idioma.
+Mídias declaram chaves estáveis, caminhos, MIME, legendas e alternativas; seus
+bytes são distribuídos em objetos compartilhados por SHA-256.
+
+Pastas e nomes de arquivos organizam a edição; não atribuem identidade ou tipo.
+O inventário declara o tipo de cada JSON. As definições atuais estão nos
+[contratos](../apps/hub-server/contracts/README.md), na
+[matriz de consumo](../apps/hub-server/contracts/catalog-matrix.md) e no
+[perfil de escala](../apps/hub-server/contracts/corpus.md).
+Guias de autoria, modelos editoriais e relatórios ficam ao lado de `knowledge/`,
+sem fazer parte do inventário de entrada.
+
+Depois de editar o acervo, declarar novos caminhos/tipos no inventário e executar
+em `apps/hub-server`, com o ambiente do operador configurado:
+
+```sh
+mise exec -- bin/rails hub:source:seal
+mise exec -- bin/rails hub:source:audit
 ```
 
-`veterinary-clinic-data` é a pasta sincronizada pela solução de nuvem do operador.
-JSON, Markdown, padrões editoriais e mídias pertencem ao mesmo acervo. Não há
-cópia canônica em `veterinary-clinic/data` nem necessidade de versionar esse acervo
-no Git. A regra `/data/` no `.gitignore` evita reintroduzir arquivos nesse caminho.
+O primeiro comando confere a fonte e atualiza atomicamente tamanhos e SHA-256 dos
+caminhos declarados; não gera SQLite nem descobre tipos. O segundo é somente
+leitura e imprime cobertura, identidade da fonte e resultado da validação.
+O relatório pode ser salvo fora da raiz de autoria.
 
-Os dados já presentes no histórico Git não são removidos por essa mudança de
-localização. Reescrita de histórico não faz parte desta tarefa.
-
-Schemas técnicos, DDL, SQL de projeção e testes pertencem ao repositório de código.
-Fixtures de teste são pequenas e sintéticas; não contêm uma cópia do acervo real.
-Padrões editoriais como `_standards/sections.json` acompanham os dados externos.
-
-## Auditoria Disponível
-
-Executar a partir de `veterinary-clinic`:
+A partir da raiz do monorepo, este comando delega ao mesmo auditor Rails usando
+estado e credenciais temporários, sem acessar o banco operacional do usuário:
 
 ```sh
 pnpm knowledge:audit -- --source ../veterinary-clinic-data/knowledge
 ```
 
-O caminho é obrigatório. Pode ser absoluto ou relativo ao diretório de execução;
-a ferramenta não procura uma fonte alternativa no repositório. Isso permite
-usar outro local de sincronização na máquina do servidor.
+O caminho é obrigatório. Ruby, Bundler e gems já devem estar disponíveis via
+mise; a auditoria não instala dependências.
 
-Atualizações explícitas dos arquivos derivados do acervo:
+## Captura E Build
 
-```sh
-pnpm knowledge:audit -- --source ../veterinary-clinic-data/knowledge --write-inventory
-pnpm knowledge:audit -- --source ../veterinary-clinic-data/knowledge --write-report
-```
+1. Sincronizar e materializar todos os bytes da fonte, incluindo mídias.
+2. Solicitar `POST /admin/source-revisions` com o SHA-256 de `source.json`.
+3. Solicitar `POST /admin/builds` para essa revisão e os idiomas desejados.
+4. Consultar execução e release pela API administrativa.
 
-A execução sem essas opções apenas lê a fonte. Os arquivos derivados ficam junto
-ao acervo externo. O auditor valida o formato de autoria presente; não gera SQLite.
+API e worker usam processos separados. O worker fecha um snapshot imutável e
+executa DuckDB sobre ele, produzindo um SQLite por idioma, `media.json` e objetos
+compartilhados. Integridade, FKs, contratos e hashes são conferidos antes de
+registrar a release. A raiz operacional é externa e disjunta da fonte.
+A captura/build não escreve na autoria nem implementa sincronização de nuvem.
 
-## Contrato Do Pipeline Planejado
-
-1. Sincronizar e materializar localmente todo o acervo necessário, incluindo os
-   bytes de arquivos que o serviço de nuvem disponibiliza sob demanda.
-2. Solicitar pela API Rails a captura e validação da fonte; o job fecha uma revisão
-   estável em staging local, verificando os arquivos e seus hashes.
-3. Solicitar o build pela API; o worker executa DuckDB sobre essa captura e gera
-   SQLite por idioma, objetos de mídia e deltas fora da árvore editorial sincronizada.
-4. Publicar pelo Rails os artefatos finalizados para instalação e atualização no app.
-
-O formato da revisão de fonte, seus manifestos e sua validação pertencem à
-[fase 02 — Acervo e captura pela API](plans/knowledge-server/02-source-revisions.md).
-Um commit do código não identifica uma revisão dos dados externos. O build registra
-a versão das ferramentas e a identidade verificável da captura de entrada.
-
-Saídas e temporários usam a raiz operacional configurada no servidor, fora da
-raiz de entrada. O build não modifica a autoria nem implementa sincronização com
-Google Drive, Dropbox ou outro serviço. A pasta precisa estar pronta antes da
-captura; alterações durante ela impedem a geração de uma release.
-
-O fluxo completo está no [plano do servidor de conhecimento](plans/knowledge-server/README.md),
-começando pela API Rails local. A ferramenta disponível nesta etapa é o auditor
-do acervo externo.
+A [operação do hub](../apps/hub-server/README.md) detalha configuração e comandos.
+Delta, publicação assinada e integração do app seguem as próximas fases do
+[plano](plans/knowledge-server/README.md). A integração da fase 08 prevê o build do app sem catálogo e a obtenção posterior
+do pacote compatível no idioma escolhido.

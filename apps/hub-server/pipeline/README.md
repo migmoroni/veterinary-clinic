@@ -38,11 +38,17 @@ encerra o grupo e aguarda o filho. Linux `PR_SET_PDEATHSIG` encerra o Python se
 perder o worker, inclusive por SIGKILL. O filho confere o PID após armar o sinal
 para cobrir a corrida de inicialização.
 
-DuckDB recebe 512 MiB de memória, dois threads e até 4 GiB de spill privativo.
+DuckDB recebe 512 MiB de memória, dois threads de consulta, dois de I/O e até
+4 GiB de spill privativo. A configuração de I/O é explícita; o pool não cresce
+com a quantidade de CPUs do host.
 Limites Linux restringem espaço de endereçamento a 4 GiB, arquivo individual a
-2 GiB e CPU a 600 segundos. SQLite usa cache limitado e temporários em memória.
-A fase 05 mede esses limites com o acervo completo; testes pequenos não provam
-escala em gigabytes.
+2 GiB e CPU a 600 segundos. SQLite usa cache limitado. JSONL é ingerido em lotes
+de até 8 MiB ou um registro de até 32 MiB. Os documentos de cada lote passam pela
+projeção SQL e são ordenados por PK num SQLite privativo em `.spill`, com cache
+de 8 MiB e limite de 2 GiB. Cada idioma é exportado por vez, uma linha de texto
+por vez; o arquivo privativo é removido após a cópia. Não há acumulação de todos
+os textos na tabela DuckDB. O staging de 8 GiB inclui esse processamento e os
+arquivos de saída. O [perfil de escala](../contracts/corpus.md) fecha as provas.
 
 Rails verifica novamente inventário/hashes do snapshot antes e depois do filho.
 Python lê apenas os arquivos JSON declarados, com colunas e tipos de ingestão

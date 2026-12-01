@@ -34,8 +34,8 @@ class SourceFixture
 
   def seal!
     files = file_kinds.sort.map do |path, kind|
-      bytes = File.binread(root.join(path))
-      { path: path, kind: kind, bytes: bytes.bytesize, sha256: Digest::SHA256.hexdigest(bytes) }
+      file = root.join(path)
+      { path: path, kind: kind, bytes: file.size, sha256: Digest::SHA256.file(file).hexdigest }
     end
     bytes = JSON.generate(formatVersion: 1, locales: LOCALES, files: files)
     File.binwrite(root.join("source.json"), bytes)
@@ -77,7 +77,7 @@ class SourceFixture
       records["life"] << base.call("life").merge(
         "taxonId" => "life:root", "originPlaceIds" => [ "br" ], "sizeTermId" => nil
       )
-      metrics = %w[periodMin periodMax liveWeightKgMin liveWeightKgMax leanWeightKgMin leanWeightKgMax heightCmMin heightCmMax].to_h { |key| [ key, nil ] }
+      metrics = %w[periodMin periodMax liveWeightKgMin liveWeightKgMax leanWeightKgMin leanWeightKgMax heightCmMin heightCmMax lengthCmMin lengthCmMax].to_h { |key| [ key, nil ] }
       records["life_metric"] << metrics.merge(
         "lifeId" => entity_ids.fetch("life"), "sex" => "male", "stage" => "adult",
         "periodUnit" => "months", "liveWeightKgMin" => 10, "liveWeightKgMax" => 20
