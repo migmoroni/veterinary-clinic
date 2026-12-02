@@ -492,7 +492,10 @@ def export_documents(
 
 
 def export_catalog(connection: duckdb.DuckDBPyConnection, staging: Path, locale: str) -> Artifact:
-    path = staging / f"{locale}.sqlite3"
+    destination = staging / f"{locale}.sqlite3"
+    if os.path.lexists(destination):
+        raise FileExistsError(destination)
+    path = staging / ".spill" / destination.name
     with path.open("xb"):
         pass
     connection.execute("DELETE FROM build_locale")
@@ -541,12 +544,14 @@ def export_catalog(connection: duckdb.DuckDBPyConnection, staging: Path, locale:
     with path.open("rb") as file:
         os.fsync(file.fileno())
         physical = hashlib.file_digest(file, "sha256").hexdigest()
+    size = path.stat().st_size
+    path.rename(destination)
     return {
         "locale": locale,
-        "path": path.name,
+        "path": destination.name,
         "contentDigest": digest,
         "sha256": physical,
-        "bytes": path.stat().st_size,
+        "bytes": size,
     }
 
 

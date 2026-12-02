@@ -80,8 +80,11 @@ Não inclui `catalog_metadata`, caminhos de autoria/máquina, fonte global, comm
 datas ou identidade da release. A comparação física exige o mesmo toolchain;
 o digest lógico é a identidade de conteúdo dentro da versão do schema.
 
-Após commit e fechamento, o Python reabre cada banco somente leitura e exige
-`integrity_check = ok` e `foreign_key_check` vazio. Rails reabre os arquivos com
+Cada SQLite é produzido em `.spill`, incluindo seu journal. Após commit e
+fechamento, o Python reabre o banco somente leitura e exige
+`integrity_check = ok` e `foreign_key_check` vazio. Sincroniza e calcula o hash
+antes de mover o arquivo concluído para `<locale>.sqlite3` no staging privativo.
+Rails reabre os arquivos com
 seu SQLite nativo e repete integridade, metadados, DDL e digest lógico, além de
 verificar nomes, conjunto de idiomas, tamanhos e hashes. Só então grava o
 relatório, depois de conferir textos/relações contra o conjunto editorial

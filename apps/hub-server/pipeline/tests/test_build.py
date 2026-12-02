@@ -200,6 +200,71 @@ class BuildTest(unittest.TestCase):
             else:
                 self.assertNotEqual(original["contentDigest"], edited["contentDigest"])
 
+    def test_sqlite_journals_disappear_only_in_scratch_before_catalog_publication(self):
+        spec = importlib.util.spec_from_file_location("knowledge_build", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+        root = self.root / "source"
+        root.mkdir()
+        stage = self.root / "output"
+        stage.mkdir()
+        payload = request(root, stage, source(root))
+        connect = sqlite3.connect
+        file_digest = hashlib.file_digest
+        commits = []
+        hashed = []
+        case = self
+
+        class MonitoredConnection(sqlite3.Connection):
+            def execute(database, sql, parameters=()):
+                path = database.catalog_path
+                if sql != "COMMIT" or path is None or path.name not in {
+                    f"{locale}.sqlite3" for locale in payload["locales"]
+                }:
+                    return super().execute(sql, parameters)
+                journal = Path(str(path) + "-journal")
+                case.assertTrue(journal.is_file())
+                listed = list(stage.rglob("*"))
+                result = super().execute(sql, parameters)
+                case.assertFalse(journal.exists())
+                for entry in listed:
+                    try:
+                        entry.lstat()
+                    except FileNotFoundError:
+                        case.assertTrue(entry.is_relative_to(stage / ".spill"))
+                case.assertFalse((stage / path.name).exists())
+                commits.append(path.name)
+                return result
+
+        def monitored_connect(path, *args, **kwargs):
+            database = connect(path, *args, factory=MonitoredConnection, **kwargs)
+            database.catalog_path = path if isinstance(path, Path) else None
+            return database
+
+        def hash_unpublished(file, algorithm):
+            if isinstance(file.name, str) and file.name.endswith(".sqlite3"):
+                path = Path(file.name)
+                self.assertEqual(stage / ".spill", path.parent)
+                self.assertFalse((stage / path.name).exists())
+                hashed.append(path.name)
+            return file_digest(file, algorithm)
+
+        with (
+            patch.object(module.sqlite3, "connect", side_effect=monitored_connect),
+            patch.object(module.hashlib, "file_digest", side_effect=hash_unpublished),
+        ):
+            report = module.build(payload)
+        expected = [f"{locale}.sqlite3" for locale in payload["locales"]]
+        self.assertEqual(expected, commits)
+        self.assertEqual(expected, hashed)
+        self.assertFalse((stage / ".spill").exists())
+        for artifact in report["artifacts"]:
+            path = stage / artifact["path"]
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), artifact["sha256"])
+            with contextlib.closing(connect(path)) as database:
+                self.assertEqual([("ok",)], database.execute("PRAGMA integrity_check").fetchall())
+
     def test_sql_error_and_interruption_after_first_locale_do_not_report_success(self):
         spec = importlib.util.spec_from_file_location("knowledge_build", SCRIPT)
         module = importlib.util.module_from_spec(spec)
@@ -228,6 +293,23 @@ class BuildTest(unittest.TestCase):
                 module.build(payload)
         self.assertEqual(1, len(list(stage.glob("*.sqlite3"))))
         self.assertFalse((stage / "report.json").exists())
+
+    def test_export_does_not_overwrite_an_existing_catalog(self):
+        spec = importlib.util.spec_from_file_location("knowledge_build", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+        root = self.root / "source"
+        root.mkdir()
+        stage = self.root / "output"
+        stage.mkdir()
+        payload = request(root, stage, source(root))
+        existing = stage / "en-US.sqlite3"
+        existing.write_bytes(b"existing artifact")
+        with self.assertRaises(FileExistsError):
+            module.build(payload)
+        self.assertEqual(b"existing artifact", existing.read_bytes())
+        self.assertFalse((stage / ".spill").exists())
 
     def test_child_dies_when_its_parent_disappears(self):
         code = (

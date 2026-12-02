@@ -24,6 +24,27 @@ class PipelineProcessTest < ActiveSupport::TestCase
     disappear_during_scan(@stage.join(".spill")) { @process.send(:check_disk!, @stage) }
   end
 
+  test "the monitor accepts a SQLite journal removed by commit during inspection" do
+    path = @stage.join(".spill/pt-BR.sqlite3")
+    database = SQLite3::Database.new(path.to_s)
+    database.execute("PRAGMA journal_mode = DELETE")
+    database.execute("CREATE TABLE entries (id INTEGER PRIMARY KEY)")
+    database.execute("BEGIN")
+    database.execute("INSERT INTO entries VALUES (1)")
+    journal = Pathname.new("#{path}-journal")
+    assert journal.file?
+
+    disappear_during_scan(journal, removal: -> { database.execute("COMMIT") }) do
+      @process.send(:check_disk!, @stage)
+    end
+
+    assert_not journal.exist?
+    assert_equal [ [ "ok" ] ], database.execute("PRAGMA integrity_check")
+    assert_equal [ [ 1 ] ], database.execute("SELECT id FROM entries")
+  ensure
+    database&.close
+  end
+
   test "an artifact removed after listing is an invalid pipeline result" do
     artifact = @stage.join("pt-BR.sqlite3")
     artifact.write("fixture\n")
@@ -67,13 +88,13 @@ class PipelineProcessTest < ActiveSupport::TestCase
   end
 
   private
-    def disappear_during_scan(path)
+    def disappear_during_scan(path, removal: -> { FileUtils.remove_entry(path) })
       original = Dir.method(:glob)
       removed = false
       Dir.define_singleton_method(:glob) do |*arguments|
         paths = original.call(*arguments)
         if !removed && paths.include?(path.to_s)
-          FileUtils.remove_entry(path)
+          removal.call
           removed = true
         end
         paths
