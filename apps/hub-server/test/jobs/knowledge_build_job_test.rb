@@ -98,7 +98,12 @@ class KnowledgeBuildJobTest < ActiveSupport::TestCase
     assert_equal "build_timeout", error.code
     JSON.parse(File.read(marker)).each do |pid|
       path = "/proc/#{pid}/stat"
-      assert !File.exist?(path) || File.read(path).split[2] == "Z", "process #{pid} survived timeout"
+      state = begin
+        File.read(path).split.fetch(2)
+      rescue Errno::ENOENT, Errno::ESRCH
+        nil
+      end
+      assert state.nil? || state == "Z", "process #{pid} survived timeout"
     end
     assert_empty Dir.glob(stages.join(".build-*-*"))
     assert_nil @run.reload.release_id
