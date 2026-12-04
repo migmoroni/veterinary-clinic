@@ -15,7 +15,9 @@ As regras e dependências estão em [contracts.md](contracts.md).
 
 ## Comece Aqui
 
-**Próxima execução: [fase 01 do motor único de validação](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/01-package-contract.md), no repositório de dados.**
+**Próxima execução: [fase 02 do motor único de validação](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/02-extract-validator.md), no repositório de dados.**
+O [contrato do pacote](../../../../veterinary-clinic-data/docs/validator-package.md)
+está aprovado na [validação 01](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/validation-01.md).
 O [plano do validador](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/README.md)
 entrega o pacote Python usado pela autoria e pelo hub. Depois de suas três fases,
 retomar [02 — Contratos da fonte e do SQLite](02-source-revisions.md) aqui.

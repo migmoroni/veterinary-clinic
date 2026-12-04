@@ -4,8 +4,10 @@ Atualizado em: 2026-12-04.
 
 ## Próxima Ação
 
-Executar a [fase 01 do motor único](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/01-package-contract.md)
-no repositório de dados. Suas fases 01–03 entregam o pacote Python e contratos
+Executar a [fase 02 do motor único](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/02-extract-validator.md)
+no repositório de dados. O contrato do pacote, API, protocolo, limites e backend
+estão aprovados na [validação 01](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/validation-01.md).
+Suas fases 02/03 entregam o pacote Python e contratos
 para autoria e hub; o [state desse plano](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/state.md)
 registra seu aceite. O empacotamento ainda não está implementado.
 
@@ -56,7 +58,7 @@ A VPS, CI do executável e distribuição no R2 permanecem futuras e independent
 | Fase | Estado | Prova exigida |
 | --- | --- | --- |
 | 01 — Base Rails | Concluída | API, autenticação, banco vazio e fila persistente reais |
-| Motor único — plano nos dados | Pendente; próxima execução | Pacote instalado, reproduzível e entregue |
+| Motor único — plano nos dados | Contrato aprovado; extração é próxima | Pacote instalado, reproduzível e entregue |
 | 02 — Contratos da fonte e SQLite | Pendente; depende do motor | Dependência fixada, conformidade, matriz e DDL testado |
 | 03 — Captura e build DuckDB | Pendente | API → fila → snapshot composto → SQLite atual |
 | 04 — Editorial e mídia | Pendente | Páginas taxonômicas, recursos, variantes e direitos |
@@ -69,7 +71,7 @@ A VPS, CI do executável e distribuição no R2 permanecem futuras e independent
 
 ## Decisões A Fechar Nas Fases Responsáveis
 
-- Motor único, nos dados: backend, API/protocolo, identidade e entrega do pacote.
+- Motor único, nos dados: extração e entrega reproduzível do pacote conforme contrato aprovado.
 - 02: versão/DDL do SQLite, precisão numérica, matriz de consultas, payloads de
   revisão/seleção, lock/instalação do motor e limites de sua invocação.
 - 03: captura e ativação conjunta dos consumidores, com parâmetros e limites do processo.
