@@ -1,6 +1,7 @@
 # Fase 02 — Contratos Da Fonte E Do SQLite
 
-Estado: pendente; próxima execução. Dependência: [01](01-rails-api.md).
+Estado: pendente. Dependências: [01](01-rails-api.md) e
+[entrega do motor único](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/03-release-and-handoff.md).
 
 Ler [índice](README.md), [state](state.md), [contratos comuns](contracts.md) e
 [contrato entregue pelos dados](../../../../veterinary-clinic-data/docs/knowledge-source-contract.md).
@@ -39,17 +40,28 @@ locales, seleção e idempotência. O inventário é gerado pelo servidor; o aut
 fornece digest de um inventário manual. Snapshot conserva as duas raízes e o
 registro de seções. IDs, escolhas de dependências e ausências são verificáveis.
 
-Definir o pacote reproduzível dos contratos da origem: commit, fingerprint,
-lista e hashes dos arquivos, refs locais e fixture de conformidade. Fechar o
-DDL proposto e a matriz em `sqlite-contract.md` neste plano, com uma única fonte
+Fixar o wheel entregue de `vet-knowledge`, commit, versão, SHA-256, digest normativo,
+protocolo e dependências transitivas com hashes. Fechar a preparação explícita do
+ambiente e dos artefatos para o futuro contexto Docker. A instalação usa entrega
+local verificada; não importa checkout de dados nem resolve branch/versão na rede.
+
+Adotar o protocolo do motor e definir sua invocação supervisionada, limites e
+persistência de diagnósticos. A seleção completa deve caber no transporte; não
+herdar o limite atual de 16 KiB do processo de build sem confrontar 100 mil IDs.
+JSONSchemer cuida dos pedidos HTTP/operacionais, não das regras autorais.
+
+Fechar o DDL proposto e a matriz em `sqlite-contract.md` neste plano, com uma única fonte
 do SQL proposto durante o gate. A fase 03 instala o DDL no caminho canônico do
 produtor e mantém no documento apenas a especificação/matriz, sem cópia paralela.
 
 ## 3. Teste
 
-Conferir schemas JSON 2020-12 com refs locais, registro exato de perfis e casos
-autorais/publicáveis do corpus de conformidade. Validar todos os exemplos de
-produção do repositório dos dados como fixtures temporárias, sem operar o acervo real.
+Invocar o pacote instalado sobre os casos autorais/publicáveis da entrega e todos
+os exemplos de produção como fixtures temporárias. Comparar identidade, validade
+e diagnósticos esperados. Executar sem acesso ao checkout dos dados e sem rede,
+com refs resolvidos pelo próprio pacote e registro exato dos 13 perfis.
+Cobrir dependência ausente, identidade incompatível, pedido grande, timeout,
+cancelamento, saída excessiva/truncada, fonte inválida e falha interna.
 
 Criar SQLite vazio com o DDL proposto; inserir e consultar exemplos de cada perfil,
 FKs globais/locais, números limítrofes, null, Unicode, ordenação, páginas de
@@ -62,21 +74,23 @@ ou migration implícita. Definir os testes de retirada e de templates independen
 
 ## 4. Implementação Mínima
 
-Produzir a especificação verificável, matriz, pacote contratual e fixtures/testes
-de conformidade. Usar JSONSchemer, SQLite e os runners existentes. A ativação dos
-contratos, leitores, DDL e projeções acontece em conjunto na fase 03, com remoção
+Produzir a especificação, matriz, lock da dependência, invocador do motor e provas
+de conformidade. Usar o motor entregue, JSONSchemer para os contratos operacionais,
+SQLite e os runners existentes. A ativação dos contratos, leitores, DDL e
+projeções acontece em conjunto na fase 03, com remoção
 das partes substituídas. Não criar um segundo caminho operacional de captura/build.
 
-Dependências já declaradas atendem aos ensaios iniciais. Se faltar biblioteca,
-passar pelo checkpoint antes de instalar. O contrato público é fechado por seus
-consumidores e pela fonte, sem exigir a mesma organização dos arquivos autorais.
+O pacote e suas dependências Python são declarados no hub e passam pelo checkpoint
+antes de instalar. Não adicionar outra biblioteca de regras autorais em Ruby.
+O contrato público é fechado por seus consumidores e pela fonte, sem exigir a
+mesma organização dos arquivos autorais.
 
 ## 5. Quality Gate
 
 Em `apps/hub-server`, criar e executar:
 
 ```sh
-mise exec -- bin/rails test test/services/source_conformance_test.rb test/services/catalog_contract_test.rb
+mise exec -- bin/rails test test/services/source_conformance_test.rb test/services/validator_process_test.rb test/services/catalog_contract_test.rb
 ```
 
 Na raiz, ampliar a prova existente para o DDL aprovado:

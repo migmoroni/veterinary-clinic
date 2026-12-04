@@ -12,7 +12,7 @@ incluindo a skill `$validate-workspace`, e atualizar o state.
 
 Entregar uma imagem Docker do hub e sua configuração Kamal, construídas e
 validadas na máquina do autor antes de contratar uma VPS. A imagem contém Rails,
-contratos, pipeline Python/DuckDB e dependências de execução; API e worker usam
+contratos, pacote `vet-knowledge`, pipeline Python/DuckDB e dependências de execução; API e worker usam
 a mesma imagem em containers distintos. O código permanece no monorepo.
 
 Esta fase termina com o empacotamento e o ensaio local aprovados. A VPS fica para
@@ -25,7 +25,11 @@ R2 do app ou integração do site. A decisão está no
 Fixar versões de Docker/Buildx e Kamal, imagens base por digest, lockfiles e
 arquitetura de CPU ensaiada. A unidade de build é `apps/hub-server`: declarar
 explicitamente contexto, Dockerfile e exclusões para não incorporar o restante
-do monorepo, acervo, bancos, artefatos ou segredos. O runtime contém o pacote fixado dos contratos de fonte e não depende de
+do monorepo, acervo, bancos, artefatos operacionais ou segredos. A preparação do
+contexto materializa somente os wheels verificados pelo lock, em área ignorada
+pelo Git. O build da imagem recebe esses arquivos locais sem acessar o checkout
+dos dados; pacote ausente ou hash divergente impede o build. O runtime contém
+o motor instalado e seus contratos, e não depende de
 checkout Git, código montado do host ou instalação de gems/pacotes ao iniciar.
 
 Definir `Dockerfile`, `.dockerignore`, `config/deploy.yml` e o destino
@@ -62,7 +66,9 @@ Inicializar bancos novos, materializar `knowledge-test` e
 `knowledge-taxonomies` em outra localização e
 percorrer captura → build DuckDB → SQLite/mídias → publicação → consumo e atualização
 no app. Reaproveitar as provas das fases 08/09 apontadas para a API empacotada.
-Comprovar healthcheck, autorização, integridade, idiomas e proveniência.
+Comprovar healthcheck, autorização, integridade, idiomas e proveniência. Conferir
+versão/hash do motor e seu digest normativo contra a entrega; as regras não podem
+ser carregadas da fonte montada nem de um checkout do host.
 
 Enfileirar trabalho com worker parado, recriar os containers preservando volumes
 e comprovar execução posterior, acesso às releases e preservação dos registros.

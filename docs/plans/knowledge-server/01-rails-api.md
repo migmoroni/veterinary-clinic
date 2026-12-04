@@ -40,4 +40,5 @@ mise exec -- bin/rails test test/integration/platform_test.rb test/jobs/persiste
 A [validação dos dados](../../../../veterinary-clinic-data/docs/plans/knowledge-reform/validation-life-entry.md)
 registra também o gate geral do workspace e os testes atuais do hub em PASS.
 Isso aprova a infraestrutura, sem afirmar integração da fonte reformada.
-Próxima fase: [02](02-source-revisions.md).
+Próxima etapa: [entrega do motor único](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/README.md).
+Depois, executar a [fase 02](02-source-revisions.md).

@@ -6,7 +6,8 @@ armazenamento; não afirma que um worker está ativo.
 
 A integração da fonte composta (`knowledge-taxonomies` com `knowledge` ou
 `knowledge-test`) segue o [plano do servidor](../../docs/plans/knowledge-server/README.md).
-O [state](../../docs/plans/knowledge-server/state.md) aponta a fase 02, de contratos;
+O [state](../../docs/plans/knowledge-server/state.md) aponta primeiro a entrega do
+motor único no repositório de dados. Depois, a fase 02 fixa/testa essa dependência;
 a ativação conjunta da captura e do build está na fase 03. A fonte reformada
 recebe seu aceite operacional nesses gates, além das validações de autoria.
 

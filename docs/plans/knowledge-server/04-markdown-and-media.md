@@ -12,14 +12,19 @@ conteúdo é o ID da entidade, independentemente da pasta ou domínio.
 ## 2. Contrato/Schema
 
 Mapear o envelope editorial vigente, seus documentos por locale, IDs locais,
-seções e referências para o SQLite. Definir o perfil de Markdown aceito e a
-representação pronta para o app, preservando o original. Validar links `entity:`, `source:`, âncoras e caminhos relativos de mídia com Commonmarker 2.10.1.
+seções e referências para o SQLite. Adotar o perfil Markdown validado pelo pacote
+`vet-knowledge` e definir a representação pronta para o app, preservando o original.
+Links, seções, fontes e recursos autorais são validados pelo motor. Commonmarker
+2.10.1 pode preparar a exibição, usando as regras aprovadas e proteção da saída.
+Não reimplementar a validade autoral no renderer.
 HTML autoral é apresentado como texto literal; não vira embed nem é executado.
 As regras e exemplos do contrato editorial da fonte são casos de conformidade.
 
 Recursos preservam identidade local, natureza, uso, variantes, MIME, textos
-alternativos, criadores, fontes, licença e direitos. Usar Marcel 1.2.1 e as
-verificações declaradas para os formatos admitidos. Qualquer dependência adicional
+alternativos, criadores, fontes, licença e direitos. O pacote valida os formatos
+autorais. O hub confere bytes/hashes e segurança dos objetos produzidos; manter
+Marcel 1.2.1 apenas se exercer uma responsabilidade própria nessa verificação,
+removendo dependências sem uso. Qualquer dependência adicional
 é revisada antes da instalação. Não implementar parser ou transcoder próprio.
 
 Bytes são objetos imutáveis compartilhados por SHA-256. Documentos e descritores
@@ -40,8 +45,9 @@ reais do pacote, sem depender de mídia versionada no monorepo.
 
 ## 4. Implementação Mínima
 
-Adaptar os serviços editoriais e de objetos existentes ao envelope atual. Fechar
-renderização, projeções, índices e verificações pelo mesmo fluxo de build.
+Adaptar os serviços editoriais e de objetos existentes ao envelope atual e aos
+resultados/APIs de inspeção do motor, com processamento limitado por proprietário.
+Fechar renderização, projeções, índices e verificações pelo mesmo fluxo de build.
 Copiar/conferir em blocos, sem agregar arquivos em memória ou duplicar por idioma.
 Distribuir fontes, edições e atribuições, inclusive das taxonomias compartilhadas.
 

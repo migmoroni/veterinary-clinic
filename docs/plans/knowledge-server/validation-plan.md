@@ -1,37 +1,40 @@
-# Validação Da Revisão Do Plano
+# Validação Do Plano Com Motor Único
 
-Verificação em 2026-12-04. Escopo: planejamento e guias de entrada.
+Revisão documental em 2026-12-04. Escopo: dependência do pacote de validação e
+pontos de entrada, preservando as demais entregas do servidor.
 
 ## Contrato E Sequência
 
-O plano parte da base Rails implementada e da fonte entregue pelo repositório
-de dados. A fase 02 fecha contratos de entrada e SQLite, matriz e conformidade;
-a fase 03 ativa captura e build juntos. As fases 04/05 completam as provas de
-editorial, dois editoriais independentes, seis idiomas e recursos antes do delta.
-Publicação, app, atualizações e Docker/Kamal têm fases próprias.
+O [plano do motor](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/README.md)
+é executado primeiro no repositório de dados. Suas três fases entregam contratos,
+extração e distribuição do pacote `vet-knowledge`. Depois, a fase 02 do servidor
+fixa/testa a dependência e o DDL; a fase 03 ativa captura/build e remove as regras
+autorais substituídas. A documentação de editorial e Docker respeita essa fronteira.
 
-O state fixa o commit `d3ce2a14fab6f6e7a4f8e844405cd3701b7e0db5` e o fingerprint
-do contrato da fonte. Os 13 perfis incluem `life.entry`, as taxonomias descritivas
-e os templates clinical. A matriz e o DDL são entregas da fase 02; os testes e
-comandos futuros são identificados como entregas a implementar.
+Schemas e regras de autoria pertencem ao pacote; JSONSchemer cuida dos contratos
+operacionais Rails. Projeção, integridade do SQLite, objetos e proteção da saída
+renderizada continuam responsabilidades dos respectivos produtores/consumidores.
+O digest normativo do motor é distinto do fingerprint de entrega e da revisão.
 
-## Verificações Documentais
+## Verificação Documental
 
-| Verificação | Estado |
-| --- | --- |
-| Links locais dos arquivos revisados, incluindo referências entre repositórios | PASS |
-| Arquivos de fase e seus cinco passos obrigatórios | PASS |
-| Próxima ação coerente no índice, state e entrada geral dos planos | PASS |
-| Commit/fingerprint/perfis confrontados com a fonte canônica | PASS |
-| `git diff --check` nos dois repositórios | PASS |
+Conferir links locais, âncoras, sequência dos dois planos, cinco passos por fase,
+estados pendentes, ausência de alterações de código/acervo e `git diff --check`
+nos dois repositórios. O relatório deste trabalho fica em
+`/tmp/knowledge-validator-plan-review.json`.
 
-Os commits dos dados registram implementação e evidência já verificadas:
-`4d3d400e` e `d3ce2a14`. A
-[validação de Life](../../../../veterinary-clinic-data/docs/plans/knowledge-reform/validation-life-entry.md)
-registra 579 testes dos dados e os 14 comandos de validate-workspace em PASS.
-Esse resultado verifica o código a que se refere, sem aprovar a integração
-operacional especificada neste plano.
+Resultado: **PASS** — 24 documentos, 253 links locais e 13 fases com os cinco
+passos obrigatórios. Os índices/state indicam o motor fase 01, seguido da entrega
+do pacote e das fases 02/03 do servidor. `git diff --check` passou nos dois
+repositórios; as alterações estão limitadas a Markdown.
 
-A revisão modifica documentação. Os gates de implementação e a skill geral
-serão executados nas fases correspondentes. Nenhuma fase 02–10 recebe estado
-concluído nesta revisão. A próxima ação está em [state.md](state.md).
+## Limites Da Evidência
+
+O pacote, seu protocolo e os testes novos são entregas planejadas, ainda sem
+aceite de implementação. A fase 01 do servidor mantém sua evidência de base Rails;
+as fases 02–10 continuam pendentes. A
+[validação da fonte](../../../../veterinary-clinic-data/docs/plans/knowledge-reform/validation-life-entry.md)
+registra os testes existentes e não aprova o empacotamento ou a integração.
+
+Os gates específicos e a skill validate-workspace serão executados nas fases
+implementadas. A próxima execução está no [state](state.md).

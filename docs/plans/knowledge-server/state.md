@@ -4,12 +4,17 @@ Atualizado em: 2026-12-04.
 
 ## Próxima Ação
 
-Executar [02 — Contratos da fonte e do SQLite](02-source-revisions.md).
-Fechar o pacote contratual, matriz dos 13 perfis, revisão composta, seleção
-publicável e DDL de consumo, com testes de conformidade. A ativação da captura
-e do build pertence à fase 03. Delta depende do aceite completo da fase 05.
+Executar a [fase 01 do motor único](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/01-package-contract.md)
+no repositório de dados. Suas fases 01–03 entregam o pacote Python e contratos
+para autoria e hub; o [state desse plano](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/state.md)
+registra seu aceite. O empacotamento ainda não está implementado.
 
-Contexto: este state, [índice](README.md), [contratos](contracts.md), fase 02,
+Depois, retomar [02 — Contratos da fonte e do SQLite](02-source-revisions.md):
+fixar a dependência, matriz dos 13 perfis, revisão composta, seleção e DDL de consumo.
+A ativação da captura/build e a remoção das regras autorais Ruby pertencem à fase 03.
+Delta depende do aceite completo da fase 05.
+
+Contexto: este state, [índice](README.md), [contratos](contracts.md), plano do motor,
 [ADR 003](adr/003-composed-source-contract.md) e
 [contrato dos dados](../../../../veterinary-clinic-data/docs/knowledge-source-contract.md).
 
@@ -51,7 +56,8 @@ A VPS, CI do executável e distribuição no R2 permanecem futuras e independent
 | Fase | Estado | Prova exigida |
 | --- | --- | --- |
 | 01 — Base Rails | Concluída | API, autenticação, banco vazio e fila persistente reais |
-| 02 — Contratos da fonte e SQLite | Pendente; próxima | Pacote fixado, conformidade, matriz e DDL testado |
+| Motor único — plano nos dados | Pendente; próxima execução | Pacote instalado, reproduzível e entregue |
+| 02 — Contratos da fonte e SQLite | Pendente; depende do motor | Dependência fixada, conformidade, matriz e DDL testado |
 | 03 — Captura e build DuckDB | Pendente | API → fila → snapshot composto → SQLite atual |
 | 04 — Editorial e mídia | Pendente | Páginas taxonômicas, recursos, variantes e direitos |
 | 05 — Acervos, idiomas e escala | Pendente | Dois editoriais separados, seis locales e orçamento completo |
@@ -63,8 +69,9 @@ A VPS, CI do executável e distribuição no R2 permanecem futuras e independent
 
 ## Decisões A Fechar Nas Fases Responsáveis
 
+- Motor único, nos dados: backend, API/protocolo, identidade e entrega do pacote.
 - 02: versão/DDL do SQLite, precisão numérica, matriz de consultas, payloads de
-  revisão/seleção e pacote reproduzível dos contratos da fonte.
+  revisão/seleção, lock/instalação do motor e limites de sua invocação.
 - 03: captura e ativação conjunta dos consumidores, com parâmetros e limites do processo.
 - 04: política editorial completa e formatos de mídia admitidos pelo consumidor.
 - 05: recursos medidos para dados, documentos e mídias do produtor inteiro.
@@ -84,3 +91,5 @@ Decisões: [001](adr/001-rails-owns-pipeline.md),
 [004](adr/004-catalog-and-private-references.md).
 Cada fase acrescenta evidência própria e atualiza este state de forma compacta.
 A [revisão do plano](validation-plan.md) registra apenas verificações documentais.
+A [decisão do motor](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/adr/001-validator-ownership.md)
+fixa a autoria única das regras e a divisão de responsabilidades.

@@ -4,6 +4,8 @@
 
 1. A fonte de autoria é o contrato do repositório `veterinary-clinic-data`.
    A composição combina `knowledge-taxonomies/` com um editorial escolhido.
+   O pacote Python `vet-knowledge`, mantido nos dados, é o motor único de
+   validação da fonte, executado pela autoria e pelo worker Rails.
 2. O Rails controla API, persistência operacional, Active Job, Solid Queue,
    captura imutável, processo DuckDB, fechamento e publicação dos artefatos.
 3. DuckDB lê os `_entity.json` originais do snapshot com tipos explícitos.
@@ -26,7 +28,7 @@ servidor de prontuários, billing, CMS nem sincronização da pasta de nuvem.
 
 ```text
 veterinary-clinic-data/
-  contracts/knowledge/               autoria e padrões canônicos
+  src/vet_knowledge/                 motor e contratos canônicos empacotados
   knowledge-taxonomies/              classificações compartilhadas
   knowledge/                         objetos oficiais
   knowledge-test/                    objetos de teste
@@ -35,8 +37,8 @@ apps/hub-server/
   app/models/                        execuções, revisões, releases e fila
   app/jobs/                          captura, build e publicação
   app/services/knowledge/             segurança, validação e coordenação
-  contracts/                         API, fonte fixada, revisão, release e DDL
-  pipeline/                          Python/DuckDB, projeções SQL e testes
+  contracts/                         API, revisão, release e DDL público
+  pipeline/                          validador instalado, Python/DuckDB, SQL e testes
   test/                              conformidade e integração Rails
 <raiz operacional externa>/          snapshots, staging, objetos e releases
 packages/engine/src/knowledge/        obtenção, instalação e atualização no app
@@ -50,7 +52,7 @@ Setas significam depende de:
 ```mermaid
 flowchart TD
     DATA[Contrato canônico dos dados] --> STANDARD[Padrões de cada domínio]
-    BUNDLE[Contrato fixado no produtor] --> DATA
+    BUNDLE[Pacote vet-knowledge e seus contratos] --> DATA
     API[Controllers Rails] --> JOB[Active Job e Solid Queue]
     API --> MODEL[Modelos operacionais]
     JOB --> SERVICE[Serviços Rails]
@@ -59,14 +61,15 @@ flowchart TD
     SERVICE --> PROC[Processo Python e DuckDB]
     PROC --> BUNDLE
     PROC --> CATALOG[Contrato SQLite e artefatos]
+    AUTHOR[Autoria e ferramentas dos dados] --> BUNDLE
     APP[Serviços e componentes do app] --> ENGINE[Engine e storage]
     ENGINE --> CATALOG
 ```
 
-A dependência do produtor no contrato dos dados é fixada no build do código.
-O runtime usa os arquivos contratuais incluídos no hub, sem importar um checkout
-irmão ou executar ferramentas da pasta sincronizada. A fonte montada contém
-somente os dados necessários. Rails não importa packages TypeScript; o app não
+A dependência do produtor no motor e nos contratos é fixada na preparação do
+ambiente e incluída no build da imagem. O runtime usa o pacote instalado, sem
+importar um checkout irmão ou executar ferramentas da pasta sincronizada. A fonte
+montada contém somente os dados necessários. Rails não importa packages TypeScript; o app não
 recebe Ruby, Python ou DuckDB. Active Record não se torna outra fonte de autoria.
 
 ## Fonte Canônica E Conformidade
@@ -75,10 +78,11 @@ Referência de entrada:
 [knowledge-source-contract.md](../../../../veterinary-clinic-data/docs/knowledge-source-contract.md).
 O registro e schemas ficam em
 [contracts/knowledge](../../../../veterinary-clinic-data/contracts/knowledge/).
-A fase 02 fixa commit, fingerprint e inventário dos arquivos contratuais
-reproduzidos no produtor, preservando os caminhos relativos de `$ref`.
-As definições são atualizadas na origem; cópias distribuídas são artefatos
-verificados e não uma segunda autoria manual. A imagem do hub contém esse pacote.
+O [plano do motor](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/README.md)
+entrega código, schemas e refs locais no mesmo wheel. A fase 02 fixa versão,
+commit, SHA-256 do artefato, `validationContractDigest`, protocolo e dependências.
+A imagem do hub contém o pacote instalado; não mantém cópias manuais das regras
+ou schemas de autoria. A extração atualiza os caminhos canônicos na origem.
 
 A matriz inclui os 13 perfis vigentes, campos, referências globais e IDs locais.
 `life.entry` aponta por `classification: {id, profile}` a qualquer rank científico
@@ -86,11 +90,22 @@ ou ao nível descritivo `life.breed-classification`. `parentEntryId` é uma rela
 editorial opcional. MeSH é compartilhado entre substance e conditions; ChEBI e
 conceitos regulatórios mantêm suas relações próprias. Clinical fornece templates.
 
-JSON Schema 2020-12 e invariantes de domínio são responsabilidades distintas.
-O produtor usa JSONSchemer e os serviços Rails, com resolução local de schemas.
-Os testes de conformidade cobrem os mesmos casos válidos/inválidos da autoria,
-sem impor completude de publicação ao rascunho. Markdown e mídia usam os parsers
-e verificadores declarados. Divergência com o contrato canônico impede o gate.
+O pacote valida JSON Schema 2020-12, regras dos domínios, referências, seleção,
+idiomas, Markdown e mídia autorais. A invocação supervisionada preserva diagnósticos
+com código, arquivo relativo, JSON Pointer, linha/coluna e ID relacionado quando
+aplicáveis. As provas usam os mesmos casos de conformidade da autoria, sem
+reimplementar regras em Ruby ou impor publicação ao rascunho.
+
+JSONSchemer valida os contratos HTTP e operacionais do Rails. O hub mantém
+segurança da captura, supervisão e controles sobre os artefatos gerados. SQL e
+drivers nativos verificam projeção, DDL, FKs, hashes e integridade do SQLite.
+O renderer protege sua saída; a validade editorial da fonte pertence ao pacote.
+Essas responsabilidades não formam outro motor de validação autoral.
+
+O registro de implementação do pacote é distinto do fingerprint de entrega dos
+dados e do digest da revisão. Aquele fingerprint inclui provas e dados auxiliares;
+não serve como identidade isolada do motor. Editar conteúdo não exige rebuild do
+pacote. Corrigir regra exige nova versão, mesmo quando o schema não muda.
 
 O registro de seções de `knowledge-taxonomies/_standards/sections.json` pertence
 à revisão capturada. Não fixar o seu conteúdo como lista manual do servidor.
@@ -112,6 +127,9 @@ Resumos, páginas taxonômicas, licenças, fontes e edições atravessam o pacot
   placeholders, arquivos especiais e traversal continuam obrigatórios.
 - A revisão registra o contrato fixado, o editorial, inventário e digest.
   A captura finaliza atomicamente antes de disponibilizar uma revisão para build.
+- Revisão/build registram a identidade do motor e de seu contrato. O worker
+  confere a instalação esperada antes de validar; divergência falha sem buscar
+  outra versão ou executar código da fonte.
 - A idempotência vincula operação, chave e payload. Criação e enqueue usam uma
   transação com Solid Queue persistente; falha não retorna sucesso.
 
@@ -172,9 +190,10 @@ Objetos são copiados em fluxo, conferidos e compartilhados por SHA-256 entre
 idiomas e releases. Não há base64 no JSON nem binários agregados em memória.
 Uma mudança de mídia não força retransmitir objetos iguais.
 
-A política de renderização fecha os formatos da fonte, links `entity:`, `source:`, âncoras de seção e caminhos relativos de mídia.
-HTML autoral é texto literal, conforme o contrato da fonte; não executa embeds.
-A renderização preserva essa semântica e valida referências, seções e conteúdo ativo. Preservar as fontes, licenças, atribuições
+A validação autoral de formatos, links `entity:`, `source:`, âncoras de seção e
+caminhos relativos de mídia é do motor. HTML autoral é texto literal, conforme
+o contrato da fonte; não executa embeds. A renderização preserva essa semântica
+e verifica a segurança da saída produzida. Preservar fontes, licenças, atribuições
 e edições declaradas; validar integridade técnica não certifica os fatos clínicos
 do acervo de teste. DuckDB não interpreta Markdown nem transcodifica mídia.
 
@@ -211,13 +230,18 @@ saída e tempo têm orçamento prévio. Medir apenas a prova dos dados não apro
   bancos gerados, mídias editoriais ou segredos no Git do monorepo.
 - Sem geração no app após integrar o pacote, nem conteúdo inicial embarcado.
 - Sem instalação, download ou atualização de dependências sem o checkpoint devido.
+- Sem motor autoral paralelo em Ruby/SQL, imports do checkout de dados em runtime,
+  `PYTHONPATH` para carregar regras ou instalação editable no ambiente operacional.
 
 ## Disciplina E Gates Comuns
 
 Cada fase valida seus contratos antes de escrever lógica. Ao ativar um contrato,
 adaptar todos os consumidores e fixtures envolvidos e remover as partes substituídas.
-A fase 03 ativa captura e build em conjunto; contratos ainda não integrados não
-são anunciados como capacidade operacional. A fase 04 completa o aceite editorial
+A entrega do pacote nos dados precede a fase 02. O teste de instalação usa
+artefatos locais verificados e ambiente preparado após o checkpoint; nenhum gate
+instala dependências automaticamente. A fase 03 ativa captura e build em conjunto;
+contratos ainda não integrados não são anunciados como capacidade operacional.
+A fase 04 completa o aceite editorial
 antes da publicação. O state não herda aprovação de testes de outro contrato.
 
 Testes Rails usam fonte/estado vazios temporários, segredos efêmeros e processos

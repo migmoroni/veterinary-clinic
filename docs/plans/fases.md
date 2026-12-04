@@ -7,7 +7,8 @@ orienta o trabalho da branch `knowledge-duckdb`. A fonte reformada e seus
 contratos estão no repositório `veterinary-clinic-data`. A base Rails está
 implementada; a integração da fonte composta com o produtor é a próxima entrega.
 
-**Começar pela [fase 02 — Contratos da fonte e do SQLite](knowledge-server/02-source-revisions.md).**
+**Começar pelo [motor único de validação — fase 01](../../../veterinary-clinic-data/docs/plans/knowledge-validator/01-package-contract.md), no repositório de dados.**
+Após a entrega desse pacote, retomar a [fase 02 do servidor](knowledge-server/02-source-revisions.md).
 Depois, ativar captura/build e comprovar editoriais, mídia, idiomas e escala pelo
 servidor. O formato incremental depende dessas provas. O
 [state](knowledge-server/state.md) registra o aceite de cada fase.

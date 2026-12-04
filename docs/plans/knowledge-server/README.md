@@ -15,7 +15,10 @@ As regras e dependências estão em [contracts.md](contracts.md).
 
 ## Comece Aqui
 
-**Próxima fase: [02 — Contratos da fonte e do SQLite](02-source-revisions.md).**
+**Próxima execução: [fase 01 do motor único de validação](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/01-package-contract.md), no repositório de dados.**
+O [plano do validador](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/README.md)
+entrega o pacote Python usado pela autoria e pelo hub. Depois de suas três fases,
+retomar [02 — Contratos da fonte e do SQLite](02-source-revisions.md) aqui.
 A [base Rails](01-rails-api.md) está implementada. A integração do contrato de
 [autoria entregue](../../../../veterinary-clinic-data/docs/knowledge-source-contract.md)
 ainda precisa de captura, projeção e testes próprios. Os gates existentes do hub
@@ -32,7 +35,8 @@ oficial participa como autoria incompleta e por seleções publicáveis explíci
 | Fase | Entrega | Depende de |
 | --- | --- | --- |
 | [01](01-rails-api.md) | API, persistência e fila Rails locais | — |
-| [02](02-source-revisions.md) | Contratos de fonte, revisão, seleção e SQLite de consumo | 01 e contrato dos dados |
+| [Motor único](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/README.md) | Pacote de validação, contratos e entrega local | Contrato dos dados |
+| [02](02-source-revisions.md) | Dependência do validador, revisão, seleção e SQLite de consumo | 01 e entrega do motor único |
 | [03](03-duckdb-build.md) | Captura composta e build real com os 13 perfis | 02 |
 | [04](04-markdown-and-media.md) | Páginas, seções, recursos e mídias por proprietário | 03 |
 | [05](05-complete-catalogs-and-scale.md) | Acervos, seis idiomas e escala pelo servidor | 04 |
@@ -51,6 +55,7 @@ Os comandos planejados só dão aceite quando os testes existem e são executado
 - [ADR 001](adr/001-rails-owns-pipeline.md): Rails controla a operação.
 - [ADR 002](adr/002-local-container-packaging.md): imagem e ensaio antes da VPS.
 - [ADR 003](adr/003-composed-source-contract.md): fonte composta e contrato fixado.
+- [Decisão do motor único](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/adr/001-validator-ownership.md): autoria e hub usam o pacote mantido nos dados.
 - [ADR 004](adr/004-catalog-and-private-references.md): SQLite e referências privadas.
 - [state.md](state.md): próxima ação e resultados verificáveis.
 

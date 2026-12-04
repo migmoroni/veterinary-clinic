@@ -12,14 +12,17 @@ Todos os perfis têm projeção explícita desde este corte operacional.
 
 ## 2. Contrato/Schema
 
-Instalar o pacote fixado dos contratos e o DDL nos caminhos canônicos do hub.
+Usar a instalação fixada de `vet-knowledge` e instalar o DDL canônico do hub.
 Fechar config, revisão, requisições, protocolo do filho, relatório e metadados
-de release. O fingerprint contratual acompanha a revisão e o relatório do build.
+de release. Versão/hash do motor, digest normativo e protocolo acompanham a revisão
+e o relatório do build, separados da identidade do conteúdo localizado.
 `HUB_SOURCE_ROOT` contém as raízes irmãs; a requisição escolhe somente o editorial.
 
 Gerar o inventário técnico durante a captura, incluindo bytes, hashes e arquivos
 necessários ao conjunto. Conferir origem antes/depois e o snapshot fechado.
-A captura valida autoria; o build valida publicação da seleção para cada locale.
+A captura invoca o motor em autoria; o build invoca o mesmo motor para publicação
+da seleção em cada locale, sempre sobre os arquivos capturados. Ambos preservam
+os diagnósticos e falham se a identidade instalada não corresponder ao lock.
 Um rascunho fora da seleção pode existir; dado inválido ou dependência faltante falha.
 
 DuckDB 2.0.1 lê listas de `_entity.json` originais em lotes com tipos explícitos.
@@ -41,13 +44,18 @@ Recusar mistura de editoriais, colisão de IDs, fonte alterada, symlink, travers
 placeholder, arquivo especial, contrato incompatível e seleção incompleta.
 Mover pastas/reordenar chaves preserva IDs e digest lógico. Alterar apenas uma
 tradução preserva o outro locale. Cobrir queda, timeout, disco, repetição,
-cancelamento e interrupção entre filesystem e banco operacional.
+cancelamento e interrupção entre filesystem e banco operacional. Comprovar pelo
+worker real a identidade executada e a propagação dos diagnósticos da autoria.
+Rodar em ambiente com pacote instalado e sem código do checkout de dados.
 
 ## 4. Implementação Mínima
 
 Adequar em conjunto os serviços atuais de captura, requisições, leitores,
 fixtures, pipeline, SQL, auditoria e verificadores dos artefatos. Remover os
-contratos operacionais substituídos e suas rotinas. Reutilizar a infraestrutura
+contratos operacionais substituídos e suas rotinas, incluindo as regras de
+autoria/publicação em Ruby e seus parsers/verificadores sem outra responsabilidade.
+Manter testes de comportamento da fonte executando o pacote, sem copiar suas
+regras ou manter comparação operacional entre dois validadores. Reutilizar a infraestrutura
 Rails, os controles de filesystem/processo e os drivers já declarados.
 
 O aceite compara a projeção às fontes originais e reabre o SQLite para conferir
@@ -60,7 +68,7 @@ mídia antes da publicação. Atualizar os comandos operacionais e guias do hub.
 Em `apps/hub-server`:
 
 ```sh
-mise exec -- bin/rails test test/integration/source_revisions_test.rb test/services/source_contract_test.rb test/integration/builds_test.rb test/jobs/knowledge_build_job_test.rb test/services/build_protocol_test.rb test/services/pipeline_process_test.rb
+mise exec -- bin/rails test test/integration/source_revisions_test.rb test/services/source_conformance_test.rb test/services/validator_process_test.rb test/integration/builds_test.rb test/jobs/knowledge_build_job_test.rb test/services/build_protocol_test.rb test/services/pipeline_process_test.rb
 pipeline/.venv/bin/python -m unittest discover -s pipeline/tests -p 'test_*.py'
 ```
 
