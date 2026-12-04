@@ -77,7 +77,7 @@ recebe Ruby, Python ou DuckDB. Active Record não se torna outra fonte de autori
 Referência de entrada:
 [knowledge-source-contract.md](../../../../veterinary-clinic-data/docs/knowledge-source-contract.md).
 O registro e schemas ficam em
-[contracts/knowledge](../../../../veterinary-clinic-data/contracts/knowledge/).
+[contracts/knowledge](../../../../veterinary-clinic-data/src/vet_knowledge/contracts/knowledge/).
 O [plano do motor](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/README.md)
 entrega código, schemas e refs locais no mesmo wheel. A fase 02 fixa versão,
 commit, SHA-256 do artefato, `validationContractDigest`, protocolo e dependências.
