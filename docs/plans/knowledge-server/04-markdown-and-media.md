@@ -1,89 +1,57 @@
-# Fase 04 — Markdown E Mídias
+# Fase 04 — Páginas, Documentos E Mídias
 
-Dependência: [fase 03](03-duckdb-build.md) aprovada.
-
-## Contexto E Regras Comuns
-
-Ler o [índice](README.md), o [estado](state.md) e os [contratos](contracts.md).
-Após o gate específico, cumprir os [gates comuns](contracts.md#disciplina-e-gates-comuns),
-incluindo a skill `$validate-workspace`, e atualizar o state.
+Estado: pendente. Dependência: [03](03-duckdb-build.md) aprovada.
+Ler [state](state.md) e [contratos](contracts.md).
 
 ## 1. Especificação
 
-Adicionar documentos e mídias ao mesmo build operado pelo Rails. Definir seções,
-links a entidades/arquivos, formatos aceitos e apresentação necessária ao app.
-Mídias são parte obrigatória do contrato, mesmo sem arquivos editoriais no Git.
+Fechar a cobertura editorial do pacote: páginas de objetos e classificações,
+resumos, documentos, seções, fontes e recursos multimídia. A propriedade do
+conteúdo é o ID da entidade, independentemente da pasta ou domínio.
 
 ## 2. Contrato/Schema
 
-Fixar documentos por entidade/idioma e descritores com `assetKey`, caminho relativo,
-hash, tamanho, MIME, ordem e texto alternativo localizado. A identidade editorial
-do asset é distinta do hash de seus bytes. Declarar parser Markdown e política de
-links/renderização; rejeitar HTML/scripts não permitidos. DuckDB armazena o texto
-e suas relações, sem assumir parsing semântico ou processamento de mídia.
+Mapear o envelope editorial vigente, seus documentos por locale, IDs locais,
+seções e referências para o SQLite. Definir o perfil de Markdown aceito e a
+representação pronta para o app, preservando o original. Validar links `entity:`, `source:`, âncoras e caminhos relativos de mídia com Commonmarker 2.10.1.
+HTML autoral é apresentado como texto literal; não vira embed nem é executado.
+As regras e exemplos do contrato editorial da fonte são casos de conformidade.
 
-### Dependências Da Fase
+Recursos preservam identidade local, natureza, uso, variantes, MIME, textos
+alternativos, criadores, fontes, licença e direitos. Usar Marcel 1.2.1 e as
+verificações declaradas para os formatos admitidos. Qualquer dependência adicional
+é revisada antes da instalação. Não implementar parser ou transcoder próprio.
 
-Dependência autorizada e instalada:
-[`commonmarker` `2.10.1`](https://github.com/gjtorikian/commonmarker/tree/v2.10.1)
-está no `Gemfile`, com versão e checksums no `Gemfile.lock`. O parser CommonMark
-expõe a árvore do documento para verificar HTML e destinos de links antes da
-projeção. A distribuição nativa `x86_64-linux` declara suporte ao Ruby `4.0`.
-Não implementar um parser próprio. A dependência pertence ao Rails produtor.
-
-Instalação realizada em `apps/hub-server`, via mise:
-
-```sh
-mise exec -- bundle lock --add-checksums
-mise exec -- bundle install
-```
-
-As versões existentes foram preservadas. A resolução acrescentou somente os
-pacotes nativos e seus SHA-256; não acrescentou `rb_sys` nem outras dependências.
-Para identificação de MIME, o Rails inclui `marcel` `1.2.1` no lockfile e no
-ambiente; ele identifica o tipo pelos bytes, mas não prova conformidade completa
-nem segurança de renderização.
-
-Fontes verificadas em 2026-11-30:
-[pacote nativo](https://rubygems.org/gems/commonmarker/versions/2.10.1-x86_64-linux),
-[dependências da distribuição fonte](https://rubygems.org/gems/commonmarker/versions/2.10.1/dependencies)
-e [Marcel](https://github.com/rails/marcel).
-
-### Contrato Implementado
-
-O [contrato editorial](../../../apps/hub-server/contracts/editorial.md) fecha
-autoria, links, perfil Markdown, formatos e apresentação. O produtor fornece
-Markdown e HTML pronto, assets com chave editorial estável e mídia com
-alternativa localizada. O SQLite usa FKs para referências a entidades e assets.
-Objetos ficam em armazenamento compartilhado por hash. O manifesto da release
-descreve os objetos necessários sem inserir binários no SQLite ou no Git.
-O worker compara a projeção com os dados preparados, verifica manifesto/objetos
-e fecha a release pelo mesmo fluxo atômico.
+Bytes são objetos imutáveis compartilhados por SHA-256. Documentos e descritores
+permanecem no SQLite do locale. O manifesto externo permite comprovar conjunto,
+hashes, tamanho e disponibilidade antes de fechar a release.
 
 ## 3. Teste
 
-Gerar arquivos sintéticos fora do checkout e executar pela API. Cobrir documento
-inválido, referência inexistente, symlink/escape de caminho, mudança de bytes,
-MIME divergente e leitura interrompida. A mesma mídia usada por dois idiomas é
-armazenada uma vez. Texto alternativo e relações continuam corretos por locale.
+Exercitar páginas de `life.taxon`, `breeds`, MeSH, ChEBI e conceitos regulatórios,
+além dos objetos editoriais. Uma classificação publica sua página sem exigir
+objetos editoriais correspondentes. Documento de um pai não preenche o filho.
+
+Criar mídia sintética temporária para cada natureza/variante admitida; cobrir
+locale neutro/específico, dois proprietários com IDs locais iguais, arquivo
+compartilhado, mudança de uma variante, ausência de direitos, MIME falso,
+referência quebrada, symlink e interrupção. Verificar SQLite e bytes pelos caminhos
+reais do pacote, sem depender de mídia versionada no monorepo.
 
 ## 4. Implementação Mínima
 
-Usar serviços Rails para validar e capturar arquivos em blocos, reaproveitando a
-revisão imutável. Produzir objetos por hash e passar texto/metadados tipados à
-projeção. Preservar bytes originais validados; thumbnails ou transcodificação
-precisam de necessidade e dependência próprias. Não criar CMS nem armazenamento
-de binários em tabelas SQL.
+Adaptar os serviços editoriais e de objetos existentes ao envelope atual. Fechar
+renderização, projeções, índices e verificações pelo mesmo fluxo de build.
+Copiar/conferir em blocos, sem agregar arquivos em memória ou duplicar por idioma.
+Distribuir fontes, edições e atribuições, inclusive das taxonomias compartilhadas.
 
 ## 5. Quality Gate
 
+Em `apps/hub-server`:
+
 ```sh
-bin/rails test test/integration/editorial_build_test.rb test/services/media_integrity_test.rb
-bin/rails test test/services/editorial_contract_test.rb test/services/markdown_document_test.rb test/services/editorial_projection_test.rb
-pipeline/.venv/bin/python -m unittest discover -s pipeline/tests -p 'test_*.py'
-pipeline/.venv/bin/ruff check pipeline
-pipeline/.venv/bin/mypy --strict pipeline/src
+mise exec -- bin/rails test test/integration/editorial_build_test.rb test/services/media_integrity_test.rb test/services/editorial_contract_test.rb test/services/markdown_document_test.rb test/services/editorial_projection_test.rb
 ```
 
-Exigir catálogo, textos e todos os objetos coerentes no resultado do job. Completar
-os gates comuns e a skill. Próxima fase: 05.
+Completar os [gates Python e gerais](contracts.md#disciplina-e-gates-comuns).
+Aceite exige SQLite, documentos e objetos coerentes. Próxima fase: [05](05-complete-catalogs-and-scale.md).

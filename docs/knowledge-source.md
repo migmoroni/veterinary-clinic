@@ -1,64 +1,58 @@
-# Acervo Externo De Conhecimento
+# Fonte Externa De Conhecimento
 
-O acervo completo vive em `../veterinary-clinic-data/knowledge`, fora do Git e
-sincronizado pela solução de nuvem do operador. JSON, Markdown e mídias são
-materializados nessa máquina antes de solicitar captura ao Rails. Contratos,
-DDL, SQL e testes pertencem ao monorepo.
+A autoria vive no repositório próprio `veterinary-clinic-data`. JSON e Markdown
+seguem seus contratos; mídias podem ser materializadas pela sincronização de
+nuvem na máquina que opera o produtor. O monorepo contém Rails, pipeline e app.
 
-## Autoria
+## Composição E Autoria
 
-`knowledge/` contém somente `source.json` e seus arquivos inventariados. JSON usa
-arrays de um único tipo com IDs e referências explícitos; cada entidade possui
-traduções nos seis idiomas. Taxonomias declaram pai e posição por registro.
-Seções declaram proprietário, título, ordem e caminhos Markdown por idioma.
-Mídias declaram chaves estáveis, caminhos, MIME, legendas e alternativas; seus
-bytes são distribuídos em objetos compartilhados por SHA-256.
-
-Pastas e nomes de arquivos organizam a edição; não atribuem identidade ou tipo.
-O inventário declara o tipo de cada JSON. As definições atuais estão nos
-[contratos](../apps/hub-server/contracts/README.md), na
-[matriz de consumo](../apps/hub-server/contracts/catalog-matrix.md) e no
-[perfil de escala](../apps/hub-server/contracts/corpus.md).
-Guias de autoria, modelos editoriais e relatórios ficam ao lado de `knowledge/`,
-sem fazer parte do inventário de entrada.
-
-Depois de editar o acervo, declarar novos caminhos/tipos no inventário e executar
-em `apps/hub-server`, com o ambiente do operador configurado:
-
-```sh
-mise exec -- bin/rails hub:source:seal
-mise exec -- bin/rails hub:source:audit
+```text
+veterinary-clinic-data/
+  knowledge-taxonomies/             classificações compartilhadas
+  knowledge/                        objetos oficiais
+  knowledge-test/                   objetos demonstrativos
 ```
 
-O primeiro comando confere a fonte e atualiza atomicamente tamanhos e SHA-256 dos
-caminhos declarados; não gera SQLite nem descobre tipos. O segundo é somente
-leitura e imprime cobertura, identidade da fonte e resultado da validação.
-O relatório pode ser salvo fora da raiz de autoria.
+Uma execução combina as taxonomias com um único editorial. Objetos e definições
+têm `_entity.json`, páginas em `_content/` e recursos locais em `_media/`.
+As pastas organizam a autoria; os IDs e campos explícitos definem as relações.
+`life.entry` referencia sua classificação sem limitar os objetos a Animalia nem
+a um rank terminal. Taxonomias também podem ter resumo, página, fontes e mídia.
 
-A partir da raiz do monorepo, este comando delega ao mesmo auditor Rails usando
-estado e credenciais temporários, sem acessar o banco operacional do usuário:
+Contratos, modelos e validações de autoria:
+
+- [Guia dos dados](../../veterinary-clinic-data/knowledge-authoring.md).
+- [Composição](../../veterinary-clinic-data/docs/source-composition.md).
+- [Contrato de entrada do produtor](../../veterinary-clinic-data/docs/knowledge-source-contract.md).
+
+No repositório de dados, com as dependências já preparadas:
 
 ```sh
-pnpm knowledge:audit -- --source ../veterinary-clinic-data/knowledge
+mise run check
+mise run check:publication
+mise run check:duckdb
+mise run check:handoff
 ```
 
-O caminho é obrigatório. Ruby, Bundler e gems já devem estar disponíveis via
-mise; a auditoria não instala dependências.
+A autoria oficial aceita fatos ausentes. O teste exemplifica a estrutura completa;
+seus fatos não recebem certificação clínica. Publicação exige seleção fechada e
+conteúdo suficiente no idioma escolhido.
 
-## Captura E Build
+## Integração Com O Hub
 
-1. Sincronizar e materializar todos os bytes da fonte, incluindo mídias.
-2. Solicitar `POST /admin/source-revisions` com o SHA-256 de `source.json`.
-3. Solicitar `POST /admin/builds` para essa revisão e os idiomas desejados.
-4. Consultar execução e release pela API administrativa.
+O [plano do servidor](plans/knowledge-server/README.md) começa a integração do
+contrato atual na [fase 02](plans/knowledge-server/02-source-revisions.md).
+A [fase 03](plans/knowledge-server/03-duckdb-build.md) ativa a captura composta
+e o build juntos. O [state](plans/knowledge-server/state.md) registra as provas
+operacionais e a fase disponível; a aprovação da leitura no repositório de dados
+não comprova geração SQLite pelo hub.
 
-API e worker usam processos separados. O worker fecha um snapshot imutável e
-executa DuckDB sobre ele, produzindo um SQLite por idioma, `media.json` e objetos
-compartilhados. Integridade, FKs, contratos e hashes são conferidos antes de
-registrar a release. A raiz operacional é externa e disjunta da fonte.
-A captura/build não escreve na autoria nem implementa sincronização de nuvem.
+O fluxo especificado é sincronizar/materializar arquivos, solicitar captura pelo
+Rails escolhendo o editorial, obter revisão imutável e solicitar build com seleção
+e locales explícitos. O servidor gera inventário e hashes, lê os originais pelo
+DuckDB e produz um SQLite por idioma com as mídias necessárias. A autoria não
+mantém inventário global. A operação usa estado externo e não escreve na fonte.
 
-A [operação do hub](../apps/hub-server/README.md) detalha configuração e comandos.
-Delta, publicação assinada e integração do app seguem as próximas fases do
-[plano](plans/knowledge-server/README.md). A integração da fase 08 prevê o build do app sem catálogo e a obtenção posterior
-do pacote compatível no idioma escolhido.
+O app é empacotado sem conhecimento e obtém o pacote pela API após instalar,
+conforme a [fase 08](plans/knowledge-server/08-app-consumption.md). CI do executável
+e VPS seguem o [roteiro futuro de validação local](plans/future/local-knowledge-app-validation.md).

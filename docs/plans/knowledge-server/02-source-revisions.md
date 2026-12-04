@@ -1,62 +1,91 @@
-# Fase 02 — Acervo E Captura Pela API
+# Fase 02 — Contratos Da Fonte E Do SQLite
 
-Dependência: [fase 01](01-rails-api.md) aprovada.
+Estado: pendente; próxima execução. Dependência: [01](01-rails-api.md).
 
-## Contexto E Regras Comuns
-
-Ler o [índice](README.md), o [estado](state.md) e os [contratos](contracts.md).
-Após o gate específico, cumprir os [gates comuns](contracts.md#disciplina-e-gates-comuns),
-incluindo a skill `$validate-workspace`, e atualizar o state.
+Ler [índice](README.md), [state](state.md), [contratos comuns](contracts.md) e
+[contrato entregue pelos dados](../../../../veterinary-clinic-data/docs/knowledge-source-contract.md).
 
 ## 1. Especificação
 
-Implementar pelo servidor o primeiro trabalho real: capturar e validar uma revisão
-do acervo configurado. Montar a matriz domínio → ID → relações → traduções →
-consumidores → tabelas de saída. Cobrir produtos, fabricantes, princípios ativos,
-condições, vida/animais, geografia, taxonomias e protocolos de tratamento.
+Fechar o contrato do produtor para a fonte composta e o SQLite de consumo antes
+de alterar captura/build. A fonte já tem autoria, padrões, validações e exemplos.
+O objetivo é consumi-la com fidelidade e definir o pacote que o app consultará.
 
-Consultar os defaults e queries em `packages/types`, `packages/core-local` e
-`packages/modules`, além da abertura de bancos em `packages/engine/src/storage`.
-Resolver diferenças de identidade antes da geração. Necessidade de migrar dados
-privados exige solicitação explícita; não implementar um conversor nesta fase.
+Começar com `knowledge-test` e `knowledge-taxonomies`, incluindo os 13 perfis.
+A autoria oficial pode continuar incompleta; ela requer seleção publicável explícita.
+Inventariar os consumidores reais em `packages/engine/src/storage`,
+`packages/core-local`, `packages/types`, `packages/app-services` e módulos.
 
 ## 2. Contrato/Schema
 
-Fixar em `apps/hub-server/contracts` os schemas fechados de autoria, revisão,
-execução, parâmetros de build e DDL SQLite. Definir entidade, tradução, taxonomia,
-seção, associação e descritor de mídia. Escolher e declarar um validador maduro;
-campos desconhecidos, JSON com chaves duplicadas e relações quebradas são erros.
+Entregar uma matriz perfil → campo → ID/relação → tabela/coluna → consulta do app.
+Cobrir os 13 perfis do registro canônico e os campos presentes em seus exemplos.
+Separar identidade global de IDs locais qualificados por proprietário. Incluir:
 
-Os arquivos declarativos e a matriz de consumidores ficam em
-[contracts](../../../apps/hub-server/contracts/README.md). O estado da sua
-validação e da implementação da captura está no [state](state.md).
+- `life.entry`, classificação tipada, ranks livres e `parentEntryId`;
+- páginas de táxons, `breeds`, MeSH/ChEBI e seus múltiplos vínculos;
+- produto individual, composição, apresentações e atribuições regulatórias;
+- condições, causalidade, localidades, fontes, direitos e versões externas;
+- templates clinical com etapas ordenadas e período até o próximo item;
+- documentos, seções, recursos, variantes e locale.
 
-Fechar `POST /admin/source-revisions` e `GET /admin/runs/:id`. A revisão é uma
-captura imutável com lista de caminhos relativos, tamanhos, hashes e prova de
-completude. Definir a condição verificável de fonte estabilizada antes da cópia;
-comparar com a revisão fechada após copiar, sem aceitar mistura de estados da
-sincronização. O manifesto não inclui seu próprio hash de forma circular.
+Fechar a versão do DDL SQLite, as constraints, índices e representação numérica.
+Quantidades, intervalos e coordenadas precisam de limites e prova de precisão;
+não assumir que todo número pode virar REAL. A referência é o valor autoral,
+com comparação exata quando exigida pelo tipo, sem tolerância inventada no teste.
+
+Definir os payloads fechados de captura e build: editorial enumerado, revisão,
+locales, seleção e idempotência. O inventário é gerado pelo servidor; o autor não
+fornece digest de um inventário manual. Snapshot conserva as duas raízes e o
+registro de seções. IDs, escolhas de dependências e ausências são verificáveis.
+
+Definir o pacote reproduzível dos contratos da origem: commit, fingerprint,
+lista e hashes dos arquivos, refs locais e fixture de conformidade. Fechar o
+DDL proposto e a matriz em `sqlite-contract.md` neste plano, com uma única fonte
+do SQL proposto durante o gate. A fase 03 instala o DDL no caminho canônico do
+produtor e mantém no documento apenas a especificação/matriz, sem cópia paralela.
 
 ## 3. Teste
 
-Pela API e worker reais, capturar uma fixture externa, reiniciar e consultar o
-resultado. Cobrir repetição idempotente, fonte ausente, placeholders sem bytes,
-alteração durante captura, path traversal, symlinks externos, disco insuficiente,
-locale obrigatório ausente, IDs duplicados e relações cíclicas. Testar constraints
-do DDL em SQLite nativo e sua leitura pela versão usada pelo engine.
+Conferir schemas JSON 2020-12 com refs locais, registro exato de perfis e casos
+autorais/publicáveis do corpus de conformidade. Validar todos os exemplos de
+produção do repositório dos dados como fixtures temporárias, sem operar o acervo real.
+
+Criar SQLite vazio com o DDL proposto; inserir e consultar exemplos de cada perfil,
+FKs globais/locais, números limítrofes, null, Unicode, ordenação, páginas de
+classificações e duas traduções. Recusar referências quebradas, incoerência de
+perfil, precisão perdida e constraints ausentes. Abrir com SQLite Rails e rusqlite.
+
+Comparar IDs usados pelo app com as identidades editoriais e classificatórias.
+Uma necessidade de converter dados privados é apresentada ao usuário, sem aliases
+ou migration implícita. Definir os testes de retirada e de templates independentes.
 
 ## 4. Implementação Mínima
 
-Adicionar modelos de execução/revisão, validações, job e serviços Rails de captura
-em blocos. Registrar fonte e versão do código separadamente. Usar staging fora da
-árvore sincronizada e só finalizar a revisão após todas as verificações. Começar
-com fixtures do contrato; a reorganização completa do acervo ocorre na fase 05.
+Produzir a especificação verificável, matriz, pacote contratual e fixtures/testes
+de conformidade. Usar JSONSchemer, SQLite e os runners existentes. A ativação dos
+contratos, leitores, DDL e projeções acontece em conjunto na fase 03, com remoção
+das partes substituídas. Não criar um segundo caminho operacional de captura/build.
+
+Dependências já declaradas atendem aos ensaios iniciais. Se faltar biblioteca,
+passar pelo checkpoint antes de instalar. O contrato público é fechado por seus
+consumidores e pela fonte, sem exigir a mesma organização dos arquivos autorais.
 
 ## 5. Quality Gate
 
+Em `apps/hub-server`, criar e executar:
+
 ```sh
-bin/rails test test/integration/source_revisions_test.rb test/services/source_contract_test.rb test/models/knowledge_run_test.rb
+mise exec -- bin/rails test test/services/source_conformance_test.rb test/services/catalog_contract_test.rb
 ```
 
-Exigir revisão real e imutável obtida pela API; repetir a solicitação sem duplicar
-trabalho. Completar os gates comuns e a skill. Próxima fase: 03.
+Na raiz, ampliar a prova existente para o DDL aprovado:
+
+```sh
+cargo test -p vet-engine --test knowledge_catalog_contract
+```
+
+Esses testes são entregas da fase, não capacidades já implementadas. Exigir os
+13 perfis, a matriz completa e o DDL proposto testado; terminar com os
+[gates comuns](contracts.md#disciplina-e-gates-comuns). Registrar as decisões e
+artefatos em state. Próxima fase: [03](03-duckdb-build.md).

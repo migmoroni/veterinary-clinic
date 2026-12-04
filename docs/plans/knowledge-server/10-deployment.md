@@ -1,6 +1,6 @@
 # Fase 10 — Imagem Docker, Kamal E Ensaio Local
 
-Dependência: [fase 09](09-incremental-updates.md) aprovada.
+Estado: pendente. Dependência: [fase 09](09-incremental-updates.md) aprovada.
 
 ## Contexto E Regras Comuns
 
@@ -25,7 +25,7 @@ R2 do app ou integração do site. A decisão está no
 Fixar versões de Docker/Buildx e Kamal, imagens base por digest, lockfiles e
 arquitetura de CPU ensaiada. A unidade de build é `apps/hub-server`: declarar
 explicitamente contexto, Dockerfile e exclusões para não incorporar o restante
-do monorepo, acervo, bancos, artefatos ou segredos. O runtime não depende de
+do monorepo, acervo, bancos, artefatos ou segredos. O runtime contém o pacote fixado dos contratos de fonte e não depende de
 checkout Git, código montado do host ou instalação de gems/pacotes ao iniciar.
 
 Definir `Dockerfile`, `.dockerignore`, `config/deploy.yml` e o destino
@@ -41,8 +41,8 @@ em registry ou conectar a uma VPS. Usar o mesmo alvo de imagem de produção;
 Fechar comandos, ambiente e permissões dos papéis web e worker, incluindo
 `bin/jobs`, healthcheck e parada do processo DuckDB. Executar ambos no mesmo host,
 com armazenamento local persistente compartilhado para bancos operacionais e
-fila, snapshots, staging e artefatos. Montar o acervo sincronizado como somente
-leitura e fornecer segredos em execução. Atualizar a imagem preserva esses
+fila, snapshots, staging e artefatos. Montar a raiz sincronizada com `knowledge-taxonomies` e o editorial
+selecionado como somente leitura e fornecer segredos em execução. Atualizar a imagem preserva esses
 dados; a inicialização de bancos novos usa os schemas canônicos, sem migrations.
 
 Definir limites de recursos a partir das medições, rotação de logs, retenção e
@@ -58,7 +58,8 @@ de API e worker pela identidade imutável dessa imagem, sem montar código do
 checkout. O teste deve conferir comandos, ambiente e mounts contra a configuração
 resolvida do Kamal, para que o ensaio não valide outra topologia.
 
-Inicializar bancos novos, materializar a fonte de teste em outra localização e
+Inicializar bancos novos, materializar `knowledge-test` e
+`knowledge-taxonomies` em outra localização e
 percorrer captura → build DuckDB → SQLite/mídias → publicação → consumo e atualização
 no app. Reaproveitar as provas das fases 08/09 apontadas para a API empacotada.
 Comprovar healthcheck, autorização, integridade, idiomas e proveniência.

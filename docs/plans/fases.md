@@ -3,11 +3,14 @@
 ## Trabalho Atual — Comece Aqui
 
 O [roteiro de conteúdos: DuckDB, Rails e app](knowledge-server/README.md)
-concentra o trabalho da branch `knowledge-duckdb`. As fases 01 — API Rails local,
-02 — Acervo e captura pela API, 03 — Build DuckDB pelo worker,
-04 — Markdown e mídia e 05 — Acervo completo e escala estão concluídas.
-A próxima execução é a
-[**fase 06 — Formato incremental**](knowledge-server/06-incremental-format.md).
+orienta o trabalho da branch `knowledge-duckdb`. A fonte reformada e seus
+contratos estão no repositório `veterinary-clinic-data`. A base Rails está
+implementada; a integração da fonte composta com o produtor é a próxima entrega.
+
+**Começar pela [fase 02 — Contratos da fonte e do SQLite](knowledge-server/02-source-revisions.md).**
+Depois, ativar captura/build e comprovar editoriais, mídia, idiomas e escala pelo
+servidor. O formato incremental depende dessas provas. O
+[state](knowledge-server/state.md) registra o aceite de cada fase.
 
 ## Demais Iniciativas Do Projeto
 

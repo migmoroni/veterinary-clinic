@@ -1,83 +1,69 @@
-# Fase 08 — App Consumindo O Pacote Pronto
+# Fase 08 — Consumo Do Pacote No App
 
-Dependência: [fase 07](07-publication.md) aprovada.
-
-## Contexto E Regras Comuns
-
-Ler o [índice](README.md), o [estado](state.md) e os [contratos](contracts.md).
-Após o gate específico, cumprir os [gates comuns](contracts.md#disciplina-e-gates-comuns),
-incluindo a skill `$validate-workspace`, e atualizar o state.
+Estado: pendente. Dependência: [07](07-publication.md) aprovada.
+Ler [state](state.md), [contratos](contracts.md) e [ADR 004](adr/004-catalog-and-private-references.md).
 
 ## 1. Especificação
 
-Substituir funcionalmente a geração interna do catálogo pelo consumo dos artefatos
-do Rails. Adaptar todos os consumidores, incluindo catálogo, pesquisa, protocolos,
-taxonomias, geografia e resolução de mídia. O app é compilado e empacotado sem
-catálogo de conhecimento e sem depender de uma release disponível no servidor.
+Substituir a geração interna pelo pacote pronto. O app é compilado/empacotado
+sem catálogo, sem acervo e sem depender do servidor. Após instalar, seleciona e
+obtém o conteúdo compatível no locale escolhido, mantendo uso offline do pacote válido.
 
-Após a instalação, o app descobre pelo manifesto e obtém o pacote compatível
-necessário para o idioma escolhido. A primeira obtenção baixa o SQLite completo
-e todas as mídias necessárias; seu uso offline fica disponível após verificar e
-ativar esse conjunto. Definir ausência de pacote, primeira obtenção e troca de
-idioma, mantendo utilizáveis as funções que não dependem do catálogo.
+Adaptar catálogo, pesquisa, classificações, geografia, produtos, substâncias,
+condições, páginas taxonômicas, protocolos, fontes, mídia e referências clínicas.
+A matriz da fase 02 orienta os tipos, queries, repositories, serviços e componentes.
 
 ## 2. Contrato/Schema
 
-Criar contratos de leitura/instalação no engine e nas fronteiras TypeScript.
-Definir abertura somente leitura, seleção do catálogo ativo e resolução de assets
-pelos descritores do mesmo SQLite. A instalação usa staging, valida assinatura,
-hashes e relações, fecha conexões, ativa o conjunto e invalida caches.
+Fechar descoberta, download em staging, assinatura, hashes, validação, ativação e
+abertura somente leitura. Estados: ausente, baixando, verificando, pronto e falha.
+Troca de idioma tem seleção/instalação explícitas. Funções independentes do
+catálogo permanecem utilizáveis quando ele falta.
 
-Definir estados observáveis de pacote ausente, download, verificação, pronto e
-falha, com possibilidade de nova tentativa. A seleção usa idioma, compatibilidade
-do app e identidade da release publicada; verificar os artefatos pelos hashes e
-assinatura do manifesto. Sem base instalada, usar snapshot completo. A ausência
-do pacote não cria um catálogo vazio nem aciona seeds ou fontes internas.
+IDs globais e IDs locais qualificados mantêm seus espaços. Uma referência privada
+não resolvida no pacote ativo mantém o histórico e apresenta indisponibilidade;
+não aponta a outra entidade nem é apagada. Fechar a apresentação e as restrições
+de novas ações clínicas sem o conteúdo necessário. Não criar FK entre arquivos.
 
-Manter referências privadas por tipo/ID e os overrides privados existentes. Não
-alterar o schema privado, recalcular fatos clínicos ou converter bases. Resolver
-qualquer divergência de IDs segundo a decisão da fase 02 antes de integrar.
+Aplicar clinical materializa IDs, estrutura, ordem e períodos no banco privado.
+A origem do molde pode ser registrada como proveniência, sem controlar instâncias.
+A instância pode ser editada conforme a função do app e independe do catálogo após criar.
+
+Revisar DDLs canônicos, tipos e constraints locais quando a integração exigir.
+Não criar migrations nem converter bancos existentes. Se preservar dados exigir
+conversão, apresentar a dependência ao usuário antes de executar essa parte.
 
 ## 3. Teste
 
-Construir o app sem acervo nem servidor disponível e conferir que o executável
-não inclui SQLite, JSON editorial ou mídias do catálogo. Instalar em perfil novo
-e iniciar sem rede: mostrar o estado de conteúdo ausente e permitir o uso das
-funções independentes dele, sem criar um banco público substituto.
+Buildar/empacotar sem acervo nem servidor e inspecionar o executável: nenhum
+SQLite, JSON ou mídia editorial inicial. Em perfil novo, iniciar offline e
+conferir estado ausente. Depois obter o pacote pela API real, consultar todos os
+domínios, renderizar páginas/mídia e registrar uso clínico de um produto por um pet.
+Reiniciar offline e conferir consultas e fatos registrados.
 
-Disponibilizar Rails, selecionar o idioma e obter a release compatível pela API.
-Validar a primeira instalação completa, consultar entidades/relações, renderizar
-texto e mídia e criar uma referência clínica. Desligar o servidor e reiniciar o
-app, comprovando o uso offline do conteúdo instalado. Cobrir idioma indisponível,
-release incompatível, pacote corrompido, falta de espaço, perda de rede e reinício
-durante download/verificação/ativação, sem tratar arquivos parciais como instalados.
-Verificar consultas reais e renderização, não apenas o instalador isolado.
-Garantir que a atualização do catálogo não escreve nos bancos privados e que a
-conexão pública recusa escrita.
+Retirar um produto e uma classificação de uma release; o histórico conserva IDs
+sem referências resolvidas para entidades incorretas. Aplicar um protocolo,
+editar sua instância e atualizar/retirar o molde: a organização privada permanece.
+Cobrir locale ausente, pacote incompatível/corrompido, disco, rede, concorrência e
+reinício em cada etapa. Atualização pública isolada não altera bytes privados.
 
 ## 4. Implementação Mínima
 
-Adaptar `packages/engine/src/storage`, criar `engine/knowledge` e ajustar tipos,
-queries, serviços e componentes atuais. Remover seeds públicos, imports de JSON
-editorial, geração do banco público e caminhos de `system_media` sem função no
-novo contrato. Preservar mídia privada e configurações do usuário. Não introduzir
-fallback, leitura dupla ou feature flag para o modelo substituído.
-
-Implementar descoberta, seleção, download e instalação inicial pela API do hub,
-com estados de ausência e erro nos consumidores. A build do app não lê a pasta
-do acervo, não incorpora releases e não inicia jobs do servidor.
+Adaptar engine/storage, tipos, queries, app-services e componentes. Implementar
+instalação e resolução de mídia pelo contrato publicado. Remover geração interna,
+seeds públicos, imports editoriais e caminhos substituídos de mídia pública.
+Preservar mídia privada e configurações. Não manter aliases, fallback ou leitura dupla.
 
 ## 5. Quality Gate
 
-Na raiz do repositório:
+Na raiz, criar e executar:
 
 ```sh
 cargo test -p vet-engine --test knowledge_installation
 pnpm --filter vet-app test:run knowledge-consumption
 ```
 
-Criar esses testes com servidor real temporário, pacote produzido pelo worker e
-queries do app. Registrar a prova do executável empacotado sem catálogo, da
-primeira obtenção pela API e do uso offline após instalar o conteúdo. Completar
-os gates comuns e a skill, inclusive build do aplicativo sem depender do hub.
-Próxima fase: 09.
+Exigir servidor/worker reais temporários e pacote gerado por eles. Registrar
+prova do executável sem conteúdo, primeira obtenção, consultas e uso offline.
+Completar os [gates comuns](contracts.md#disciplina-e-gates-comuns).
+Próxima fase: [09](09-incremental-updates.md).

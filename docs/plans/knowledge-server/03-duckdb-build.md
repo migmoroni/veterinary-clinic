@@ -1,68 +1,69 @@
-# Fase 03 — Primeiro Build DuckDB Pelo Worker
+# Fase 03 — Captura Composta E Build DuckDB Pelo Worker
 
-Dependência: [fase 02](02-source-revisions.md) aprovada.
-
-## Contexto E Regras Comuns
-
-Ler o [índice](README.md), o [estado](state.md) e os [contratos](contracts.md).
-Após o gate específico, cumprir os [gates comuns](contracts.md#disciplina-e-gates-comuns),
-incluindo a skill `$validate-workspace`, e atualizar o state.
+Estado: pendente. Dependência: [02](02-source-revisions.md) aprovada.
+Ler [state](state.md) e [contratos](contracts.md).
 
 ## 1. Especificação
 
-Adicionar `POST /admin/builds` para uma revisão validada e dois idiomas de fixture.
-O worker Rails executa DuckDB e registra o resultado consultável pela API. A
-fixture relaciona produto, fabricante, princípios ativos, taxonomia e traduções.
-O primeiro build já percorre servidor, fila e processo real.
+Ativar o contrato aprovado no fluxo real: API → Solid Queue → captura composta
+imutável → DuckDB → SQLite localizado → release consultável. O primeiro aceite
+usa taxonomias compartilhadas e `knowledge-test`, em `pt-BR` e `en-US`.
+Todos os perfis têm projeção explícita desde este corte operacional.
 
 ## 2. Contrato/Schema
 
-Definir o protocolo interno do processo: revisão, locales, staging, limites,
-versões, saída estruturada e códigos de erro. Rails controla os parâmetros e a
-vida do processo. Usar o [binding Python de DuckDB](https://duckdb.org/docs/2.0/clients/python/overview)
-com versão fixada e `sqlite3` da biblioteca padrão para criar o DDL explícito e
-inserir resultados em lotes. Declarar Python, DuckDB, Ruff e Mypy antes de instalar.
+Instalar o pacote fixado dos contratos e o DDL nos caminhos canônicos do hub.
+Fechar config, revisão, requisições, protocolo do filho, relatório e metadados
+de release. O fingerprint contratual acompanha a revisão e o relatório do build.
+`HUB_SOURCE_ROOT` contém as raízes irmãs; a requisição escolhe somente o editorial.
 
-Versões declaradas: Python `3.14.10`, DuckDB `2.0.1`, Ruff `0.17.6` e Mypy
-`2.4.1`. O [protocolo interno](../../../apps/hub-server/pipeline/README.md) e os
-[schemas](../../../apps/hub-server/contracts/README.md) fecham os parâmetros,
-relatório e release. A instalação foi autorizada; requirements fixam todas as
-dependências e hashes dos wheels para Linux x86_64/CPython 3.14.
+Gerar o inventário técnico durante a captura, incluindo bytes, hashes e arquivos
+necessários ao conjunto. Conferir origem antes/depois e o snapshot fechado.
+A captura valida autoria; o build valida publicação da seleção para cada locale.
+Um rascunho fora da seleção pode existir; dado inválido ou dependência faltante falha.
 
-Não inferir DDL a partir dos JSONs nem exportar por `CREATE TABLE AS SELECT` como
-contrato público. O relatório externo registra proveniência, arquivos e hashes.
-Dados localizados inalterados mantêm identidade de conteúdo, mesmo com outro build.
+DuckDB 2.0.1 lê listas de `_entity.json` originais em lotes com tipos explícitos.
+Python 3.14.10 e `sqlite3` inserem os resultados no DDL aprovado. JSONL, arrays
+normalizados em disco ou outra árvore intermediária não participam da operação.
+Tabelas temporárias internas são detalhes limitados do processamento SQL.
+
+Supervisão mantém lock, timeout, limites, cancelamento, encerramento ao perder o
+worker e recuperação de staging. Rename e commit operacional fecham a release;
+existência de diretório não representa sucesso. Proveniência é externa ao SQLite.
 
 ## 3. Teste
 
-Solicitar o build pela API, executar o job e abrir os SQLite com SQLite comum e
-`rusqlite`, conferindo relações, precisão, Unicode e índices esperados. Repetir
-com outra ordem de descoberta e outro caminho absoluto. Alterar uma tradução e
-provar estabilidade dos outros idiomas e IDs. Cobrir erro SQL, timeout, queda do
-processo, repetição do job e interrupção após gerar só parte dos arquivos.
+Pela API/worker reais, capturar as duas raízes, executar o build e abrir os
+mesmos SQLite com Rails e rusqlite. Conferir os 13 perfis, relações, locale,
+valores, ausência de inferência pela pasta e os testemunhos de joins dos dados.
+
+Recusar mistura de editoriais, colisão de IDs, fonte alterada, symlink, traversal,
+placeholder, arquivo especial, contrato incompatível e seleção incompleta.
+Mover pastas/reordenar chaves preserva IDs e digest lógico. Alterar apenas uma
+tradução preserva o outro locale. Cobrir queda, timeout, disco, repetição,
+cancelamento e interrupção entre filesystem e banco operacional.
 
 ## 4. Implementação Mínima
 
-Implementar projeções SQL específicas em `apps/hub-server/pipeline`, executadas
-por um serviço Rails com argumentos separados, sem shell interpolado. A camada
-Python só projeta/exporta; não mantém fila, publicação ou ledger próprios.
-Começar com um build por vez. Limitar memória, disco temporário e tempo; encerrar
-o processo filho quando a execução for cancelada ou perder seu worker.
+Adequar em conjunto os serviços atuais de captura, requisições, leitores,
+fixtures, pipeline, SQL, auditoria e verificadores dos artefatos. Remover os
+contratos operacionais substituídos e suas rotinas. Reutilizar a infraestrutura
+Rails, os controles de filesystem/processo e os drivers já declarados.
 
-Registrar `Release` como resultado validado e ainda não publicado. O job retorna
-sucesso somente após fechar arquivos e verificar `integrity_check` e
-`foreign_key_check`. A publicação será implementada na fase 07.
+O aceite compara a projeção às fontes originais e reabre o SQLite para conferir
+DDL, FKs, integridade e digest lógico. Documentos e descritores conhecidos pela
+fonte atravessam esse primeiro build; a fase 04 fecha a cobertura editorial e de
+mídia antes da publicação. Atualizar os comandos operacionais e guias do hub.
 
 ## 5. Quality Gate
 
+Em `apps/hub-server`:
+
 ```sh
-bin/rails test test/integration/builds_test.rb test/jobs/knowledge_build_job_test.rb test/services/build_protocol_test.rb
+mise exec -- bin/rails test test/integration/source_revisions_test.rb test/services/source_contract_test.rb test/integration/builds_test.rb test/jobs/knowledge_build_job_test.rb test/services/build_protocol_test.rb test/services/pipeline_process_test.rb
 pipeline/.venv/bin/python -m unittest discover -s pipeline/tests -p 'test_*.py'
 ```
 
-Exigir API → fila → DuckDB → SQLite reais. Testes isolados do processo complementam
-essa prova. O teste HTTP abre os mesmos arquivos com o SQLite nativo do Rails e
-com `rusqlite`, compilando o exemplo de inspeção do engine via Cargo offline.
-Cobrir também limites do processo, término ao perder o pai, lock entre workers e
-interrupção antes do commit operacional, além de adulteração de DDL ou conteúdo.
-Completar os gates comuns e a skill. Próxima fase: 04.
+Usar fixtures atuais e comprovar a descoberta/execução dos testes. O gate exige
+API, fila e filho reais. Completar os [gates comuns](contracts.md#disciplina-e-gates-comuns).
+Próxima fase: [04](04-markdown-and-media.md).

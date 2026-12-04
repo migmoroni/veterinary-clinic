@@ -1,64 +1,60 @@
-# Fase 05 — Acervo Completo E Escala
+# Fase 05 — Acervos, Idiomas E Escala Pelo Servidor
 
-Dependência: [fase 04](04-markdown-and-media.md) aprovada.
-
-## Contexto E Regras Comuns
-
-Ler o [índice](README.md), o [estado](state.md) e os [contratos](contracts.md).
-Após o gate específico, cumprir os [gates comuns](contracts.md#disciplina-e-gates-comuns),
-incluindo a skill `$validate-workspace`, e atualizar o state.
+Estado: pendente. Dependência: [04](04-markdown-and-media.md) aprovada.
+Ler [state](state.md) e [contratos](contracts.md).
 
 ## 1. Especificação
 
-Reorganizar o acervo externo integralmente no contrato aprovado e concluir as
-projeções de todos os domínios e seis idiomas. Preservar cobertura, IDs, relações,
-hierarquias, traduções, seções e arquivos. Trabalhar na fonte externa atual;
-não repetir cópia de branch nem introduzir um importador de formatos anteriores.
+Comprovar o produtor completo sobre a fonte reformada. Executar separadamente
+os dois editoriais com a mesma base de taxonomias, sem reorganizar ou enriquecer
+a autoria. O teste inteiro precisa gerar pacotes nos seis locales. O oficial
+é validado como autoria e por seleções publicáveis explícitas.
 
 ## 2. Contrato/Schema
 
-Concluir campos, tabelas e índices com a matriz de consumidores. Registrar
-inventário de cobertura e alterações editoriais intencionais. Definir limites de
-linhas, valores numéricos, texto e mídia, além de orçamento de disco para revisão,
-staging e saída. O perfil inicial de escala exige pelo menos 1 GiB de dados/textos
-e 1 GiB de mídias sintéticas, com uma execução de um idioma e outra de seis.
+Fechar cobertura por perfil/campo/relação e confronto com os SQLite. Os seis
+idiomas são `pt-BR`, `pt-PT`, `gn-PY`, `en-US`, `es-ES`, `fr-FR`, sem fallback.
+Registrar as lacunas oficiais separadamente dos critérios técnicos do produtor.
 
-Adotar inicialmente limite DuckDB de 512 MiB e pico agregado de 1 GiB para worker
-e processo de transformação; medir web separadamente. A execução de seis idiomas
-deve manter o orçamento, processando lotes/locales com memória limitada. Registrar
-hardware, tempo, RSS e disco. Esses valores são metas, não resultados medidos;
-qualquer revisão exige decisão registrada antes de repetir o aceite.
+Antes de medir, fixar cenários, hardware, tempo, disco, RSS e contagens. O ensaio
+operacional exige pelo menos 1 GiB de dados/textos e, em cenário separado, 1 GiB
+de mídias com dois mil arquivos pequenos. Executar um locale e seis locales.
+A fonte autoral mantém seus limites por arquivo/composição; gerar pelo menos
+50 mil entidades para o cenário de dados, respeitando o teto de 100 mil.
+
+DuckDB começa limitado a 512 MiB e RSS agregado de worker/filho a 1 GiB.
+Processar locales e resultados em lotes. Medir web separadamente e contabilizar
+snapshot, staging, spill, objetos e saída. Orçamento é definido antes do teste;
+exceder um limite não autoriza aumentá-lo para aprovar a mesma execução.
 
 ## 3. Teste
 
-Executar o acervo real pelo servidor e conferir cobertura de cada domínio/idioma
-contra o inventário da fonte. Executar também o perfil sintético em escala,
-incluindo mídias compartilhadas e texto extenso. Provar que operações de status
-da API continuam respondendo durante o build. Erro em um locale não publica um
-conjunto incompleto e não altera releases anteriores.
+Solicitar captura/build pela API/worker para as fontes externas somente leitura,
+com estado/credenciais temporários. Conferir IDs, atributos, números, relações,
+páginas taxonômicas, recursos, fontes e idioma contra o inventário capturado.
+
+O teste sintético cria os volumes completos fora do Git e usa o mesmo produtor.
+Provar limites, limpeza e status responsivo durante trabalho. Falha no sexto
+locale não registra conjunto parcial nem altera uma release já concluída.
+Uma edição de texto, fato neutro ou mídia muda somente as unidades correspondentes.
 
 ## 4. Implementação Mínima
 
-Completar SQL específico por domínio e contratos de autoria. Adaptar a auditoria
-do acervo ao contrato canônico, removendo suas suposições substituídas sem manter
-leitura dupla. Usar resultados em lotes, limites de memória e disco temporário;
-não materializar o corpus inteiro em Ruby/Python nem duplicar mídia por idioma.
+Completar cobertura, índices e limites; medir os processos reais. O gerador de
+fixtures produz diretamente o modelo de autoria. Não reduzir volumes, ignorar
+campos, usar outra forma de entrada ou executar somente o script Python para o aceite.
+A prova de leitura/escala do repositório de dados é referência de entrada,
+não substituto da medição do servidor completo gerando SQLite e objetos.
 
 ## 5. Quality Gate
 
+Em `apps/hub-server`:
+
 ```sh
-bin/rails test test/integration/corpus_build_test.rb test/integration/scale_build_test.rb
+mise exec -- bin/rails test test/integration/corpus_build_test.rb test/integration/scale_build_test.rb
 ```
 
-O teste de escala gera o volume exigido e falha quando o orçamento é excedido;
-não pode ser omitido pelo runner. A evidência complementar do acervo real registra
-IDs de execução/revisão e relatório, sem copiar os dados para o Git. Completar
-os gates comuns e a skill. Próxima fase: 06.
-
-## Contrato Da Execução
-
-O [perfil canônico](../../../apps/hub-server/contracts/corpus.md) fecha os limites,
-o processamento em lotes e por idioma, o armazenamento temporário e as provas.
-O [guia da fonte](../../knowledge-source.md) descreve autoria, selagem e auditoria.
-O gate específico usa fontes sintéticas temporárias; a prova complementar lê o
-acervo externo pelo mesmo servidor, sem credenciais ou banco do operador.
+Exigir volume e orçamento inteiros, sem casos ignorados. Registrar revisão,
+execuções, locales, cobertura, duração, RSS e espaço. Limpar somente fixtures e
+estado temporários. Completar os [gates comuns](contracts.md#disciplina-e-gates-comuns).
+Próxima fase: [06](06-incremental-format.md).

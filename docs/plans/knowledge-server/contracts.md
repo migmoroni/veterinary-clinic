@@ -1,206 +1,241 @@
-# Contratos E Arquitetura Do Servidor De Conhecimento
-
-Regras comuns a todas as fases do [plano](README.md).
+# Contratos Comuns Do Servidor De Conhecimento
 
 ## Invariantes E Fronteiras
 
-1. **A primeira implementação é a API Rails.** Toda operação de validação,
-   captura, build e publicação nasce no servidor, inclusive na máquina do autor.
-   Active Job e uma fila persistente executam o trabalho fora da requisição HTTP.
-2. O acervo completo está em `veterinary-clinic-data/knowledge`, fora do Git:
-   JSON, Markdown, padrões editoriais e mídias. A nuvem materializa a pasta na
-   máquina do servidor antes da captura; o servidor processa uma revisão estável.
-3. DuckDB é uma ferramenta interna do worker. Rails controla configuração,
-   execuções, erros e releases. Há um único fluxo operacional pela API, sem
-   ferramenta de geração independente para o operador administrar.
-4. O produto entregue é um SQLite comum por idioma com todos os catálogos e
-   textos, mais arquivos de mídia imutáveis por hash. O app consome esse pacote,
-   sem DuckDB e sem gerar o banco público a partir de fontes editoriais. O build
-   do app não inclui conhecimento nem depende do hub; após a instalação, o app
-   obtém a release compatível para o idioma escolhido e passa a usá-la offline.
-5. IDs persistem entre versões e idiomas. Referências guardadas no banco privado
-   continuam válidas; atualizar conteúdo não reescreve fatos clínicos.
-6. Atualização incremental é obrigatória: deltas para bases compatíveis e somente
-   mídias ausentes. Instalação e troca de versão são atômicas e recuperáveis.
-7. O hub oferta conteúdos adicionais. Prontuários, sincronização privada, billing
-   e o servidor de dados sensíveis pertencem a outro escopo.
-8. A CI futura do `vet-app` permanece neste repositório: GitHub Actions gera os
-   executáveis, Cloudflare R2 os armazena e o site oferece os downloads. Esse
-   fluxo não passa pelo hub e não condiciona a execução deste plano.
-9. O hub possui imagem Docker e configuração Kamal próprias, mantidas no monorepo.
-   Construção e ensaio em containers locais fazem parte da entrega, antes de
-   contratar uma VPS. A implantação remota futura não condiciona o aceite local.
+1. A fonte de autoria é o contrato do repositório `veterinary-clinic-data`.
+   A composição combina `knowledge-taxonomies/` com um editorial escolhido.
+2. O Rails controla API, persistência operacional, Active Job, Solid Queue,
+   captura imutável, processo DuckDB, fechamento e publicação dos artefatos.
+3. DuckDB lê os `_entity.json` originais do snapshot com tipos explícitos.
+   SQL projeta as relações; `sqlite3` cria o DDL público e insere em lotes.
+4. Cada pacote de idioma reúne os domínios selecionados em um SQLite de consumo.
+   Documentos e descritores pertencem a esse banco; bytes de mídia são externos.
+5. A autoria aceita dados incompletos. A publicação exige seleção fechada,
+   dependências válidas e conteúdo suficiente no idioma solicitado.
+6. A identidade é o ID declarado. Pastas, nomes, ranks, tradução e hashes não
+   geram IDs. Taxonomias têm conteúdo próprio e permanecem referenciáveis.
+7. O app obtém conteúdo após instalar; seu build independe da fonte e do hub.
+   O banco privado conserva fatos clínicos e referências lógicas ao catálogo.
+8. Operação local e ensaio Docker/Kamal precedem VPS e CI do executável.
+
+O [Meta-Harness](../../meta-harness-simple.md) e o [AGENTS.md](../../../AGENTS.md)
+regem execução, validações e pedidos de dependências. A entrega não inclui
+servidor de prontuários, billing, CMS nem sincronização da pasta de nuvem.
 
 ## Topologia E Dependências
 
 ```text
+veterinary-clinic-data/
+  contracts/knowledge/               autoria e padrões canônicos
+  knowledge-taxonomies/              classificações compartilhadas
+  knowledge/                         objetos oficiais
+  knowledge-test/                    objetos de teste
 apps/hub-server/
-  Dockerfile                       imagem de execução do hub, incluindo o pipeline
-  .dockerignore                    exclusões do contexto de build
-  app/controllers/                 API administrativa e distribuição pública
-  app/models/                      execuções, revisões de fonte e releases
-  app/jobs/                        Active Job; fila e recuperação pelo Rails
-  app/services/knowledge/          captura, validação, build e publicação
-  config/                          ambiente, banco, fila e raízes de arquivos
-    deploy.yml                     configuração comum do Kamal
-    deploy.local.yml               destino de configuração/build para ensaio local
-  db/                              schemas canônicos do hub e da fila
-  contracts/                       contratos declarativos e DDL dos catálogos
-  pipeline/                        componente interno Python/DuckDB, SQL e testes
-  test/                            testes Rails e integração do fluxo completo
-../veterinary-clinic-data/knowledge/ fonte editorial sincronizada, somente leitura no build
-<raiz operacional configurada>/     snapshots, staging, artefatos e logs; fora do Git
-packages/engine/src/knowledge/      instalação e atualização no cliente
-packages/engine/src/storage/        consulta somente leitura do catálogo instalado
-packages/core-local/                queries do app
-packages/app-services/              coordenação do consumo e idioma
+  app/controllers/                   administração e distribuição HTTP
+  app/models/                        execuções, revisões, releases e fila
+  app/jobs/                          captura, build e publicação
+  app/services/knowledge/             segurança, validação e coordenação
+  contracts/                         API, fonte fixada, revisão, release e DDL
+  pipeline/                          Python/DuckDB, projeções SQL e testes
+  test/                              conformidade e integração Rails
+<raiz operacional externa>/          snapshots, staging, objetos e releases
+packages/engine/src/knowledge/        obtenção, instalação e atualização no app
+packages/engine/src/storage/          leitura do catálogo instalado
+packages/core-local/                 queries locais
+packages/app-services/               coordenação e estados do app
 ```
 
-Setas significam **depende de**:
+Setas significam depende de:
 
 ```mermaid
 flowchart TD
-    API[Controllers Rails] --> JOB[Active Job]
-    API --> MODEL[Modelos operacionais Active Record]
-    JOB --> SERVICE[Serviços de conhecimento Rails]
+    DATA[Contrato canônico dos dados] --> STANDARD[Padrões de cada domínio]
+    BUNDLE[Contrato fixado no produtor] --> DATA
+    API[Controllers Rails] --> JOB[Active Job e Solid Queue]
+    API --> MODEL[Modelos operacionais]
+    JOB --> SERVICE[Serviços Rails]
     SERVICE --> MODEL
-    SERVICE --> PROC[Processo interno Python e DuckDB]
-    SERVICE --> CONTRACT[Contratos declarativos]
-    PROC --> CONTRACT
-    APP[App e serviços locais] --> ENGINE[Engine de conhecimento e storage]
-    ENGINE --> ARTIFACT[Contrato dos artefatos publicados]
-    CONTRACT --> ARTIFACT
+    SERVICE --> BUNDLE
+    SERVICE --> PROC[Processo Python e DuckDB]
+    PROC --> BUNDLE
+    PROC --> CATALOG[Contrato SQLite e artefatos]
+    APP[Serviços e componentes do app] --> ENGINE[Engine e storage]
+    ENGINE --> CATALOG
 ```
 
-O processo interno recebe parâmetros fechados do worker e devolve arquivos e
-relatório. Não possui API, fila, publicação ou configuração operacional própria.
-Seus testes podem executá-lo isoladamente; o aceite de um build exige API, fila
-e worker reais. Rails não importa packages TypeScript ou o engine; o cliente
-não importa código Ruby/Python. Contratos compartilhados são dados declarativos.
+A dependência do produtor no contrato dos dados é fixada no build do código.
+O runtime usa os arquivos contratuais incluídos no hub, sem importar um checkout
+irmão ou executar ferramentas da pasta sincronizada. A fonte montada contém
+somente os dados necessários. Rails não importa packages TypeScript; o app não
+recebe Ruby, Python ou DuckDB. Active Record não se torna outra fonte de autoria.
 
-## Contratos Comuns
+## Fonte Canônica E Conformidade
 
-### Execuções E API
+Referência de entrada:
+[knowledge-source-contract.md](../../../../veterinary-clinic-data/docs/knowledge-source-contract.md).
+O registro e schemas ficam em
+[contracts/knowledge](../../../../veterinary-clinic-data/contracts/knowledge/).
+A fase 02 fixa commit, fingerprint e inventário dos arquivos contratuais
+reproduzidos no produtor, preservando os caminhos relativos de `$ref`.
+As definições são atualizadas na origem; cópias distribuídas são artefatos
+verificados e não uma segunda autoria manual. A imagem do hub contém esse pacote.
 
-Configuração do servidor identifica a raiz do acervo e uma raiz operacional
-distinta. Requisições não fornecem caminhos arbitrários, comandos ou URLs de
-fontes. A administração usa credencial do operador fora do Git e dos logs. A API
-começa em localhost; distribuição remota recebe configuração explícita.
+A matriz inclui os 13 perfis vigentes, campos, referências globais e IDs locais.
+`life.entry` aponta por `classification: {id, profile}` a qualquer rank científico
+ou ao nível descritivo `life.breed-classification`. `parentEntryId` é uma relação
+editorial opcional. MeSH é compartilhado entre substance e conditions; ChEBI e
+conceitos regulatórios mantêm suas relações próprias. Clinical fornece templates.
 
-| Recurso planejado | Responsabilidade | Fase |
+JSON Schema 2020-12 e invariantes de domínio são responsabilidades distintas.
+O produtor usa JSONSchemer e os serviços Rails, com resolução local de schemas.
+Os testes de conformidade cobrem os mesmos casos válidos/inválidos da autoria,
+sem impor completude de publicação ao rascunho. Markdown e mídia usam os parsers
+e verificadores declarados. Divergência com o contrato canônico impede o gate.
+
+O registro de seções de `knowledge-taxonomies/_standards/sections.json` pertence
+à revisão capturada. Não fixar o seu conteúdo como lista manual do servidor.
+Resumos, páginas taxonômicas, licenças, fontes e edições atravessam o pacote.
+
+## Configuração, API E Captura
+
+- `HUB_SOURCE_ROOT` identifica a pasta que contém as raízes de autoria.
+  `HUB_STATE_ROOT` é externa, gravável e disjunta, inclusive por ancestralidade.
+- A captura escolhe `knowledge` ou `knowledge-test` por enumeração fechada.
+  A requisição não informa caminho, comando ou URL. O outro editorial e pastas
+  como `.git`, `backups` e `nao-usar` não participam da descoberta.
+- O inventário de caminhos, tamanhos e SHA-256 é produzido pela captura Rails.
+  O autor não mantém `source.json`, JSONL, CSV nem listas manuais de arquivos.
+- O snapshot conserva as duas raízes, os arquivos originais e o registro de
+  seções. O worker compara inventário/bytes antes e depois; falha diante de
+  alteração observada. A estabilização da sincronização precede a captura.
+- Caminhos e descritores seguros, `NOFOLLOW`, limites, recusa de symlinks,
+  placeholders, arquivos especiais e traversal continuam obrigatórios.
+- A revisão registra o contrato fixado, o editorial, inventário e digest.
+  A captura finaliza atomicamente antes de disponibilizar uma revisão para build.
+- A idempotência vincula operação, chave e payload. Criação e enqueue usam uma
+  transação com Solid Queue persistente; falha não retorna sucesso.
+
+| Recurso | Responsabilidade | Fase |
 | --- | --- | --- |
-| `GET /up` e `GET /admin/status` | Saúde e estado operacional autenticado | 01 |
-| `POST /admin/source-revisions` | Enfileirar captura e validação da fonte configurada | 02 |
-| `GET /admin/runs/:id` | Consultar estado e resultado da execução | 02 |
-| `POST /admin/builds` | Enfileirar build de uma revisão validada, para locales explícitos | 03 |
-| `GET /admin/releases/:id` | Inspecionar resultado sem torná-lo público | 03 |
-| `POST /admin/publications` | Promover release validada para um canal | 07 |
-| `GET /knowledge/manifest` | Descobrir conteúdo compatível com idioma e capacidades do app | 07 |
-| `GET /knowledge/artifacts/:id` | Obter exclusivamente artefatos publicados | 07 |
+| `GET /up`, `GET /admin/status` | Saúde e status administrativo | 01 |
+| `POST /admin/source-revisions`, `GET /admin/runs/:id` | Captura composta e resultado | 03 |
+| `POST /admin/builds`, `GET /admin/releases/:id` | Build com seleção e locales explícitos | 03 |
+| `POST /admin/publications` | Promoção de uma release pronta | 07 |
+| `GET /knowledge/manifest` | Compatibilidade, idioma e atualização disponível | 07 |
+| `GET /knowledge/artifacts/:id` | Bytes imutáveis publicados | 07 |
 
-Cada fase fecha payloads, limites e códigos de erro antes de implementar suas
-rotas. Criações assíncronas retornam `202` e identidade consultável. A chave de
-idempotência pertence à operação e ao payload: repetição não duplica trabalho;
-mesma chave com payload diferente é conflito. Não aceitar campos desconhecidos.
+A fase 02 fecha os payloads antes da ativação conjunta na fase 03. A seleção
+informa todos os IDs ou um conjunto explícito cujo fechamento de dependências
+é verificado e registrado. Rascunhos não são descartados silenciosamente.
+A administração usa Bearer e `no-store`; segredos e caminhos absolutos não
+aparecem nos relatórios públicos. Processos web e worker são separados.
 
-Os modelos registram estado de negócio, proveniência e artefatos; Solid Queue
-mantém despacho, tentativas e workers. Não criar um segundo agendador. Distinguir
-enfileiramento, execução, validação e publicação. Uma execução interrompida não
-se torna bem-sucedida por existir um arquivo no disco. Fixar a consistência entre
-registro operacional e fila, inclusive falha ao enfileirar, antes de aceitar jobs.
+## SQLite, Identidades E Precisão
 
-### Fonte, Identidades E Pacotes
+O DDL tem versão própria, tabelas `STRICT`, PKs não nulas, FKs, checks,
+unicidade e índices das consultas reais. A fase 02 fecha o modelo com a matriz
+perfil → campo → relação → tabela/coluna → consulta do consumidor.
+Uma base global de identidades pode unir os perfis; dados e relações pesquisáveis
+têm projeção explícita. JSON não serve como substituto universal dessas tabelas.
 
-O acervo externo atualizado é a base de autoria; sua organização pode mudar.
-Preservar entidades, relações, documentos, traduções, seções e semântica. A fase
-02 define JSON tipado, documentos Markdown e referências relativas a mídias,
-confrontando o acervo com os consumidores reais do app. A fase 05 completa a
-reorganização. Não usar tamanho de fixtures ou ausência de mídia no Git como
-limite do modelo: o alvo inclui acervos de gigabytes.
+IDs locais de documentos, recursos, fontes, componentes, apresentações, autorizações
+e etapas são qualificados pelo proprietário. Ordem de arrays com semântica,
+como as etapas de clinical, é preservada. Não concatenar IDs para inventar
+identidades globais. Características e classificações não são inferidas da pasta.
 
-O conjunto inicial de idiomas é `pt-BR`, `pt-PT`, `gn-PY`, `en-US`, `es-ES` e
-`fr-FR`. Cada idioma anunciado precisa estar completo; sem fallback silencioso.
-O app é distribuído sem catálogo. A primeira obtenção seleciona uma release pelo
-manifesto e baixa o snapshot e as mídias necessários; o uso offline do conhecimento
-começa após sua validação e ativação. Enquanto o pacote estiver ausente, o app
-expõe esse estado e mantém utilizáveis as funções que não dependem dele.
+Ausência de fato mantém seu significado; não gerar zero, vazio, traduções ou
+relacionamentos para completar um registro. A fase 02 define representação exata
+para decimais, limites numéricos e comparações com a fonte; conversão silenciosa
+para DOUBLE/REAL não dá aceite. Unicode, null, intervalos e unidades são testados.
 
-IDs não derivam de nome, tradução, posição, pasta ou hash de conteúdo. Entidades
-inativas preservam identidade e informação suficiente para referências históricas.
+O pacote contém somente o locale solicitado. Conteúdo neutro e relações são
+preservados. O digest lógico inclui schema e conteúdo em ordem canônica, com
+representação numérica fechada. Proveniência global da fonte, commit, horário,
+caminhos de máquina e identidade da release ficam no relatório externo. Editar
+somente uma tradução não muda a identidade dos demais idiomas.
 
-O SQLite possui DDL explícito, tabelas por domínio, PKs não nulas, FKs, CHECKs,
-unicidade e índices das queries reais. JSON não substitui relações pesquisáveis.
-Documentos e descritores de mídia ficam nesse banco; os bytes são objetos externos
-compartilhados por SHA-256. Não existe um segundo banco público só de mídias.
+Captura, build, formato de distribuição e publicação possuem identidades/versões
+separadas. O hash físico é calculado após fechar o arquivo e fica no descritor
+externo. Rails reabre o SQLite com seu driver nativo para conferir DDL,
+metadados, integridade, FKs e digest, além das verificações do produtor Python.
 
-Separar versão do schema, versão do formato de distribuição, identidade do
-conteúdo por idioma e identidade da release. `sourceDigest` identifica uma revisão
-de dados; o commit identifica o código. O hash físico fica no descritor externo,
-calculado após fechar o arquivo, nunca dentro do próprio banco. Datas e números
-de publicação não forçam regravar catálogos cujo conteúdo permanece igual.
+## Documentos E Mídias
 
-O banco privado guarda referências lógicas aos IDs públicos. A dose administrada
-e os demais fatos do atendimento permanecem privados. Não criar FKs entre arquivos
-nem migrar dados privados para ajustar identidades sem solicitação específica.
+Um documento é identificado pelo proprietário, ID local e locale. O Markdown
+original, seções, referências e conteúdo preparado para exibição pertencem ao
+mesmo catálogo, inclusive quando o proprietário é uma classificação.
 
-### Empacotamento E Operação Local
+Recursos têm identidade editorial distinta do hash de bytes; variantes mantêm
+locale, MIME, natureza, uso, direitos e textos alternativos. Caminhos autorais
+ficam na revisão e no relatório; descritores públicos apontam aos objetos por hash.
+Objetos são copiados em fluxo, conferidos e compartilhados por SHA-256 entre
+idiomas e releases. Não há base64 no JSON nem binários agregados em memória.
+Uma mudança de mídia não força retransmitir objetos iguais.
 
-A [fase 10](10-deployment.md) entrega uma imagem exclusiva de `apps/hub-server`,
-com contratos e pipeline internos, executada por API e worker em containers
-distintos no mesmo host. O ensaio usa a imagem de execução sem montar código do
-monorepo. O Dockerfile define seu conteúdo e Kamal coordena construção e deploy.
+A política de renderização fecha os formatos da fonte, links `entity:`, `source:`, âncoras de seção e caminhos relativos de mídia.
+HTML autoral é texto literal, conforme o contrato da fonte; não executa embeds.
+A renderização preserva essa semântica e valida referências, seções e conteúdo ativo. Preservar as fontes, licenças, atribuições
+e edições declaradas; validar integridade técnica não certifica os fatos clínicos
+do acervo de teste. DuckDB não interpreta Markdown nem transcodifica mídia.
 
-Acervo sincronizado, bancos operacionais/fila, snapshots e pacotes publicados
-permanecem fora da imagem, em armazenamento persistente; o acervo é montado como
-somente leitura. Segredos são fornecidos em execução. Trocar a imagem preserva
-os dados. A validação local não exige VPS, domínio público ou publicação em registry;
-o destino remoto é configurado e validado quando sua implantação for solicitada.
-Ver [ADR 002](adr/002-local-container-packaging.md).
+## Referências Privadas E Templates
 
-### Restrições De Implementação
+O banco privado armazena IDs públicos como referências lógicas, sem FK entre
+arquivos. Quando um pacote retira uma entidade, o histórico conserva o ID e os
+fatos registrados. A consulta sinaliza conteúdo indisponível e não substitui a
+entidade por outra. Definir apresentação e restrições de novas ações na fase 08.
 
-- Sem migrations, backfills, importadores de versões anteriores ou caminhos de
-  compatibilidade. Manter o schema canônico de bancos novos, inclusive no Rails;
-  geradores não devem acrescentar migrations por convenção.
-- Sem job síncrono na requisição, fila apenas em memória na operação local,
-  interpolação em shell ou cópia do acervo para Active Record.
-- Sem geração operacional paralela por script pnpm/Python e sem serviço HTTP
-  separado para DuckDB. O worker é o responsável pelo processo e por seu término.
-- Sem inferência de schema público, parser Markdown ou criptografia próprios,
-  tipos livres, `any`, supressões de lint ou testes ignorados para obter aprovação.
-- Sem acervo real, mídia editorial, bancos gerados ou segredos no Git; sem ler
-  uma pasta sincronizada mutável depois de validar o snapshot.
-- Sem geração de catálogos no build/runtime do cliente após sua integração.
-  O estado final usa exclusivamente o pacote publicado.
+Clinical é molde: ao aplicar um protocolo, o app cria estrutura, IDs, etapas e
+períodos próprios. Editar/atualizar/retirar o template não modifica instâncias.
+Atualização de conteúdo não escreve nos bancos privados. A fase 08 audita os
+IDs efetivamente usados pelos consumidores e os DDLs canônicos necessários;
+conversão de bancos existentes ou de referências depende de solicitação explícita.
+Ver [ADR 004](adr/004-catalog-and-private-references.md).
+
+## Recursos, Segurança E Restrições
+
+A fonte tem limites de 100 mil entidades, 500 mil entradas, manifesto de 2 MiB,
+Markdown de 4 MiB e mídia de 8 GiB por arquivo, conforme o contrato dos dados.
+A fase 05 mede o produtor completo com DuckDB limitado a 512 MiB e RSS agregado
+worker/filho de até 1 GiB; web é medido separadamente. Spill, staging, discos,
+saída e tempo têm orçamento prévio. Medir apenas a prova dos dados não aprova o servidor.
+
+- Sem migrations, backfills, conversores, aliases de contrato ou leitura dupla.
+- Sem JSONL/CSV ou outra árvore editorial como etapa intermediária. Tabelas
+  temporárias internas do DuckDB e índices técnicos limitados são permitidos.
+- Sem parser Markdown, criptografia ou framework de validação próprios; sem
+  `any`, supressões, testes ignorados ou budgets alterados para mascarar falhas.
+- Sem fila em memória, job síncrono HTTP, shell interpolado, acervo em Active
+  Record ou processo Python com administração operacional própria.
+- Sem leitura da fonte sincronizada após fechar a revisão; sem conteúdo real,
+  bancos gerados, mídias editoriais ou segredos no Git do monorepo.
+- Sem geração no app após integrar o pacote, nem conteúdo inicial embarcado.
+- Sem instalação, download ou atualização de dependências sem o checkpoint devido.
 
 ## Disciplina E Gates Comuns
 
-Seguir o [Meta-Harness](../../meta-harness-simple.md) e o
-[AGENTS.md](../../../AGENTS.md). Cada arquivo de fase tem seu próprio ciclo de
-especificação, contrato, testes, implementação mínima e gate. Ler o índice,
-o state, estes contratos e o arquivo da fase atual; não carregar outros planos como dependência.
+Cada fase valida seus contratos antes de escrever lógica. Ao ativar um contrato,
+adaptar todos os consumidores e fixtures envolvidos e remover as partes substituídas.
+A fase 03 ativa captura e build em conjunto; contratos ainda não integrados não
+são anunciados como capacidade operacional. A fase 04 completa o aceite editorial
+antes da publicação. O state não herda aprovação de testes de outro contrato.
 
-Todos os caminhos de testes, rotas e comandos novos indicados nas fases são
-entregas planejadas. Não existem por terem sido escritos aqui. A fase correspondente cria
-os testes e prova que eles foram descobertos e executados; zero testes, casos
-obrigatórios ignorados ou doubles substituindo toda a integração não dão aceite.
-Não criar um framework de testes próprio.
+Testes Rails usam fonte/estado vazios temporários, segredos efêmeros e processos
+reais quando verificam fila, captura, build ou HTTP. O acervo real é somente
+leitura e complementa fixtures, sem usar o banco operacional do autor.
+Zero testes, casos obrigatórios ignorados ou doubles de toda a integração falham.
 
-Os gates Rails usam o diretório `apps/hub-server`. As checagens comuns de Bundler,
-schema canônico, suíte Rails completa, Zeitwerk, Solid Queue e RuboCop fazem parte
-da skill geral, com raízes e bancos temporários. O gate específico da fase prova
-seus critérios próprios; a skill confere também os demais testes implementados.
-
-Desde a fase 03, alterações no componente Python também exigem, nesse diretório:
+Em mudanças Python, executar em `apps/hub-server`:
 
 ```sh
 pipeline/.venv/bin/ruff check pipeline
+pipeline/.venv/bin/ruff format --check pipeline
 pipeline/.venv/bin/mypy --strict pipeline/src
+pipeline/.venv/bin/python -m unittest discover -s pipeline/tests -p 'test_*.py'
 ```
 
-Depois executar a skill
-[$validate-workspace](../../../.agents/skills/validate-workspace/SKILL.md) e
-registrar todos os resultados em state. Esse gate geral não substitui os testes
-específicos de cada fase. Dependências, instalações e correções seguem os checkpoints
-aplicáveis. As versões são fixadas e declaradas antes da implementação que as usa;
-ambiguidade estrutural não autoriza inventar uma alternativa silenciosa.
+Concluir implementações com a
+[skill validate-workspace](../../../.agents/skills/validate-workspace/SKILL.md)
+e registrar os resultados específicos e gerais. A skill não instala ferramentas
+automaticamente. Corrigir causas de falha dentro da autorização vigente;
+necessidade de dependência ou ambiguidade estrutural exige o checkpoint aplicável.

@@ -24,7 +24,10 @@ precisa e recebe por ele as atualizações de conteúdo.
 ## Topologia E Dependências
 
 ```text
-veterinary-clinic-data/knowledge/   acervo externo sincronizado, fora do Git
+veterinary-clinic-data/
+  knowledge-taxonomies/           classificações compartilhadas
+  knowledge/                      objetos oficiais
+  knowledge-test/                 objetos de teste
 apps/hub-server/                   Rails, worker e pipeline Python/DuckDB
 <raiz operacional configurada>/    releases locais prontas, fora do Git
 apps/vet-app/                      build local sem conteúdo; obtenção pela API no app
@@ -45,7 +48,8 @@ origem HTTP configurada para testar a obtenção e a atualização dos pacotes.
    [fase 08 — consumo no app](../knowledge-server/08-app-consumption.md).
 
 2. **Gerar e publicar o catálogo A.** Operar pela API Rails: capturar uma revisão
-   estável do acervo, executar DuckDB e publicar SQLite e mídias. Registrar a
+   estável das taxonomias com um editorial escolhido, executar DuckDB e
+   publicar SQLite e mídias. O ensaio inicial usa `knowledge-test`. Registrar a
    identidade de A, idiomas, versão do schema e hashes. A implementação segue
    as [fases de produção e publicação](../knowledge-server/README.md).
 

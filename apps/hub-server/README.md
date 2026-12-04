@@ -4,6 +4,12 @@ API Rails com Active Record, SQLite operacional e Active Job/Solid Queue.
 A web e o worker usam processos distintos e o mesmo SQLite. O status consulta
 armazenamento; não afirma que um worker está ativo.
 
+A integração da fonte composta (`knowledge-taxonomies` com `knowledge` ou
+`knowledge-test`) segue o [plano do servidor](../../docs/plans/knowledge-server/README.md).
+O [state](../../docs/plans/knowledge-server/state.md) aponta a fase 02, de contratos;
+a ativação conjunta da captura e do build está na fase 03. A fonte reformada
+recebe seu aceite operacional nesses gates, além das validações de autoria.
+
 ## Ambiente
 
 Executar os comandos neste diretório (`apps/hub-server`). O `mise.toml` fixa

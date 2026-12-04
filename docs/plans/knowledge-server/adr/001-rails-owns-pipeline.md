@@ -31,8 +31,9 @@ criar infraestrutura de operação adicional para o gerador. O custo explícito 
 manter Ruby/Rails, Python/DuckDB e o worker no ambiente produtor. O app recebe
 SQLite e mídias prontos e não recebe essas dependências.
 
-O banco operacional do Rails e os catálogos SQLite publicados têm contratos e
-ciclos distintos. O acervo editorial permanece na pasta externa sincronizada;
+A [ADR 003](003-composed-source-contract.md) define a fonte composta e o pacote
+contratual fixado no produtor. O banco operacional do Rails e os catálogos
+SQLite publicados têm contratos e ciclos distintos. O acervo editorial permanece na pasta externa sincronizada;
 não é carregado como uma segunda fonte de autoria em Active Record.
 
 ## Fronteiras
