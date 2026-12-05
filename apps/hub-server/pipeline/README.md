@@ -1,5 +1,9 @@
 # Processo Interno De Build
 
+O [validador instalado](validator.md) possui identidade, dependências, preparo
+offline e invocação supervisionada fixados para a fonte composta. Os contratos
+de consumo estão na fase 02; sua ativação na captura/build ocorre na fase 03.
+
 O worker Rails é a entrada operacional. Python `3.14.10` vem do mise; o ambiente
 `pipeline/.venv` usa DuckDB `2.0.1`, Ruff `0.17.6` e Mypy `2.4.1`, com dependências
 e hashes fixados nos requirements. Os wheels são de CPython 3.14/Linux x86_64;

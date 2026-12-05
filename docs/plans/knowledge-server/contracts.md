@@ -79,8 +79,10 @@ Referência de entrada:
 O registro e schemas ficam em
 [contracts/knowledge](../../../../veterinary-clinic-data/src/vet_knowledge/contracts/knowledge/).
 O [motor entregue](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/validation-03.md)
-contém código, schemas e refs locais no wheel `vet-knowledge 0.1.0`. A fase 02 fixa versão,
-commit, SHA-256 do artefato, `validationContractDigest`, protocolo e dependências.
+contém código, schemas e refs locais no wheel `vet-knowledge 0.1.0`. O
+[lock do hub](../../../apps/hub-server/pipeline/validator.lock.json) fixa versão,
+commit, SHA-256 do artefato, `validationContractDigest`, protocolo e dependências,
+com [aceite na fase 02](validation-02.md).
 A imagem do hub contém o pacote instalado; não mantém cópias manuais das regras
 ou schemas de autoria. Os caminhos canônicos da origem ficam em `src/vet_knowledge/`.
 
@@ -151,8 +153,9 @@ aparecem nos relatórios públicos. Processos web e worker são separados.
 ## SQLite, Identidades E Precisão
 
 O DDL tem versão própria, tabelas `STRICT`, PKs não nulas, FKs, checks,
-unicidade e índices das consultas reais. A fase 02 fecha o modelo com a matriz
-perfil → campo → relação → tabela/coluna → consulta do consumidor.
+unicidade e índices das consultas reais. O [contrato aprovado](sqlite-contract.md)
+fecha o modelo com a matriz perfil → campo → relação → tabela/coluna → consulta
+do consumidor e o DDL de versão 2, ativados no produtor na fase 03.
 Uma base global de identidades pode unir os perfis; dados e relações pesquisáveis
 têm projeção explícita. JSON não serve como substituto universal dessas tabelas.
 
@@ -162,8 +165,8 @@ como as etapas de clinical, é preservada. Não concatenar IDs para inventar
 identidades globais. Características e classificações não são inferidas da pasta.
 
 Ausência de fato mantém seu significado; não gerar zero, vazio, traduções ou
-relacionamentos para completar um registro. A fase 02 define representação exata
-para decimais, limites numéricos e comparações com a fonte; conversão silenciosa
+relacionamentos para completar um registro. O contrato define coeficiente e
+expoente decimais exatos, limites numéricos e comparação com a fonte; conversão silenciosa
 para DOUBLE/REAL não dá aceite. Unicode, null, intervalos e unidades são testados.
 
 O pacote contém somente o locale solicitado. Conteúdo neutro e relações são
@@ -254,7 +257,9 @@ Em mudanças Python, executar em `apps/hub-server`:
 ```sh
 pipeline/.venv/bin/ruff check pipeline
 pipeline/.venv/bin/ruff format --check pipeline
-pipeline/.venv/bin/mypy --strict pipeline/src
+pipeline/.venv/bin/ruff check --config pipeline/pyproject.toml script/prepare_validator_artifacts.py
+pipeline/.venv/bin/ruff format --check --config pipeline/pyproject.toml script/prepare_validator_artifacts.py
+pipeline/.venv/bin/mypy --strict pipeline/src script/prepare_validator_artifacts.py
 pipeline/.venv/bin/python -m unittest discover -s pipeline/tests -p 'test_*.py'
 ```
 

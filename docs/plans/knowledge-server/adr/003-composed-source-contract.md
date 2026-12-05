@@ -1,6 +1,7 @@
 # ADR 003 — Fonte Composta E Contrato Fixado No Produtor
 
-Status: adotada para implementação nas fases 02/03.
+Status: contratos e invocação aprovados na [fase 02](../validation-02.md);
+ativação operacional na fase 03.
 
 ## Decisão
 

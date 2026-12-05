@@ -1,6 +1,6 @@
 # Fase 02 — Contratos Da Fonte E Do SQLite
 
-Estado: pendente. Dependências: [01](01-rails-api.md) e
+Estado: concluída, com [aceite verificável](validation-02.md). Dependências: [01](01-rails-api.md) e
 [entrega do motor único](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/03-release-and-handoff.md).
 
 Ler [índice](README.md), [state](state.md), [contratos comuns](contracts.md) e
@@ -99,7 +99,6 @@ Na raiz, ampliar a prova existente para o DDL aprovado:
 cargo test -p vet-engine --test knowledge_catalog_contract
 ```
 
-Esses testes são entregas da fase, não capacidades já implementadas. Exigir os
-13 perfis, a matriz completa e o DDL proposto testado; terminar com os
-[gates comuns](contracts.md#disciplina-e-gates-comuns). Registrar as decisões e
-artefatos em state. Próxima fase: [03](03-duckdb-build.md).
+O [aceite](validation-02.md) registra os 13 perfis, a matriz completa, o DDL
+proposto, a invocação instalada e os gates específicos/gerais. A operação de
+captura/build é ativada na próxima fase: [03](03-duckdb-build.md).

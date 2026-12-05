@@ -1,7 +1,8 @@
 # Fase 03 — Captura Composta E Build DuckDB Pelo Worker
 
 Estado: pendente. Dependência: [02](02-source-revisions.md) aprovada.
-Ler [state](state.md) e [contratos](contracts.md).
+Ler [state](state.md), [contratos](contracts.md), o
+[SQLite aprovado](sqlite-contract.md) e a [matriz de campos](contracts/catalog-fields.json).
 
 ## 1. Especificação
 

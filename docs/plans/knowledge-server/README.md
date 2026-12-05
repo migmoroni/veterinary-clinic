@@ -15,18 +15,19 @@ As regras e dependências estão em [contracts.md](contracts.md).
 
 ## Comece Aqui
 
-**Próxima execução: [02 — Contratos da fonte e do SQLite](02-source-revisions.md).**
+**Próxima execução: [03 — Captura composta e build DuckDB](03-duckdb-build.md).**
 O [motor de validação](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/README.md)
 está entregue, com [aceite completo](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/validation-03.md).
-A fase 02 fixa `vet-knowledge 0.1.0`, testa sua invocação/conformidade e fecha
-revisão, seleção e DDL de consumo.
+A [fase 02 está concluída](validation-02.md): `vet-knowledge 0.1.0` fixado,
+invocação/conformidade verificadas e contratos de revisão, seleção e SQLite fechados.
 A [base Rails](01-rails-api.md) está implementada. A integração do contrato de
 [autoria entregue](../../../../veterinary-clinic-data/docs/knowledge-source-contract.md)
 ainda precisa de captura, projeção e testes próprios. Os gates existentes do hub
 não comprovam essa integração. O [state](state.md) distingue o que está verificado
 do que depende da execução das fases.
 
-A fase 02 fecha os contratos e sua conformidade antes da mudança operacional.
+Os [contratos de SQLite e fonte](sqlite-contract.md) e a
+[auditoria dos consumidores](app-consumers.md) orientam a implementação.
 A fase 03 ativa captura e build juntos, com o contrato único e testes reais.
 O primeiro aceite usa `knowledge-test` com as taxonomias compartilhadas; o acervo
 oficial participa como autoria incompleta e por seleções publicáveis explícitas.
