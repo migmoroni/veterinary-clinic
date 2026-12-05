@@ -1,0 +1,5289 @@
+{
+  "schemaVersion": 2,
+  "common": [
+    {
+      "field": "/id",
+      "columns": [
+        "entities.id"
+      ],
+      "queries": [
+        "read:entities"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/profile",
+      "columns": [
+        "entities.profile"
+      ],
+      "queries": [
+        "read:entities"
+      ],
+      "locale": "neutral",
+      "relations": [
+        {
+          "fromTable": "entities",
+          "fromColumns": [
+            "profile",
+            "schema_version"
+          ],
+          "targetTable": "profiles",
+          "targetColumns": [
+            "profile",
+            "schema_version"
+          ],
+          "scope": "global"
+        }
+      ]
+    },
+    {
+      "field": "/schemaVersion",
+      "columns": [
+        "entities.schema_version"
+      ],
+      "queries": [
+        "read:entities"
+      ],
+      "locale": "neutral",
+      "relations": [
+        {
+          "fromTable": "entities",
+          "fromColumns": [
+            "profile",
+            "schema_version"
+          ],
+          "targetTable": "profiles",
+          "targetColumns": [
+            "profile",
+            "schema_version"
+          ],
+          "scope": "global"
+        }
+      ]
+    },
+    {
+      "field": "/localizedContent/name/*",
+      "columns": [
+        "entities.name"
+      ],
+      "queries": [
+        "read:entities"
+      ],
+      "locale": "selected",
+      "relations": []
+    },
+    {
+      "field": "/localizedContent/aliases/*/*",
+      "columns": [
+        "aliases.name"
+      ],
+      "queries": [
+        "read:aliases"
+      ],
+      "locale": "selected",
+      "relations": []
+    },
+    {
+      "field": "/localizedContent/summary/*",
+      "columns": [
+        "entities.summary"
+      ],
+      "queries": [
+        "read:entities"
+      ],
+      "locale": "selected",
+      "relations": []
+    },
+    {
+      "field": "/identifiers/*/system",
+      "columns": [
+        "identifiers.system"
+      ],
+      "queries": [
+        "read:identifiers"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/identifiers/*/value",
+      "columns": [
+        "identifiers.value"
+      ],
+      "queries": [
+        "read:identifiers"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/identifiers/*/version",
+      "columns": [
+        "identifiers.version"
+      ],
+      "queries": [
+        "read:identifiers"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/identifiers/*/sourceId",
+      "columns": [
+        "identifiers.source_id"
+      ],
+      "queries": [
+        "read:identifiers"
+      ],
+      "locale": "neutral",
+      "relations": [
+        {
+          "fromTable": "identifiers",
+          "fromColumns": [
+            "entity_id",
+            "source_id"
+          ],
+          "targetTable": "sources",
+          "targetColumns": [
+            "entity_id",
+            "id"
+          ],
+          "scope": "owner"
+        }
+      ]
+    },
+    {
+      "field": "/sources/*/id",
+      "columns": [
+        "sources.id"
+      ],
+      "queries": [
+        "read:sources"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/sources/*/title",
+      "columns": [
+        "sources.title"
+      ],
+      "queries": [
+        "read:sources"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/sources/*/url",
+      "columns": [
+        "sources.url"
+      ],
+      "queries": [
+        "read:sources"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/sources/*/published",
+      "columns": [
+        "sources.published"
+      ],
+      "queries": [
+        "read:sources"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/sources/*/accessed",
+      "columns": [
+        "sources.accessed"
+      ],
+      "queries": [
+        "read:sources"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/sources/*/license/name",
+      "columns": [
+        "sources.license_name"
+      ],
+      "queries": [
+        "read:sources"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/sources/*/license/url",
+      "columns": [
+        "sources.license_url"
+      ],
+      "queries": [
+        "read:sources"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/sources/*/authors/*",
+      "columns": [
+        "source_authors.name"
+      ],
+      "queries": [
+        "read:source_authors"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/editorial/documents/*/id",
+      "columns": [
+        "documents.id"
+      ],
+      "queries": [
+        "read:documents"
+      ],
+      "locale": "selected",
+      "relations": []
+    },
+    {
+      "field": "/editorial/documents/*/status",
+      "columns": [
+        "documents.status"
+      ],
+      "queries": [
+        "read:documents"
+      ],
+      "locale": "selected",
+      "relations": []
+    },
+    {
+      "field": "/editorial/documents/*/path",
+      "columns": [
+        "@revision.files.path",
+        "documents.markdown",
+        "documents.html"
+      ],
+      "queries": [
+        "read:documents"
+      ],
+      "locale": "selected",
+      "relations": []
+    },
+    {
+      "field": "/editorial/documents/*/sectionSources/*/*",
+      "columns": [
+        "section_sources.source_id"
+      ],
+      "queries": [
+        "read:section_sources"
+      ],
+      "locale": "selected",
+      "relations": [
+        {
+          "fromTable": "section_sources",
+          "fromColumns": [
+            "entity_id",
+            "source_id"
+          ],
+          "targetTable": "sources",
+          "targetColumns": [
+            "entity_id",
+            "id"
+          ],
+          "scope": "owner"
+        }
+      ]
+    },
+    {
+      "field": "/editorial/resources/*/id",
+      "columns": [
+        "resources.id"
+      ],
+      "queries": [
+        "read:resources"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/editorial/resources/*/kind",
+      "columns": [
+        "resources.kind"
+      ],
+      "queries": [
+        "read:resources"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/editorial/resources/*/use",
+      "columns": [
+        "resources.use"
+      ],
+      "queries": [
+        "read:resources"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/editorial/resources/*/localizedContent/alt/*",
+      "columns": [
+        "resources.alt"
+      ],
+      "queries": [
+        "read:resources"
+      ],
+      "locale": "selected",
+      "relations": []
+    },
+    {
+      "field": "/editorial/resources/*/localizedContent/caption/*",
+      "columns": [
+        "resources.caption"
+      ],
+      "queries": [
+        "read:resources"
+      ],
+      "locale": "selected",
+      "relations": []
+    },
+    {
+      "field": "/editorial/resources/*/license/name",
+      "columns": [
+        "resources.license_name"
+      ],
+      "queries": [
+        "read:resources"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/editorial/resources/*/license/url",
+      "columns": [
+        "resources.license_url"
+      ],
+      "queries": [
+        "read:resources"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/editorial/resources/*/creators/*",
+      "columns": [
+        "resource_creators.name"
+      ],
+      "queries": [
+        "read:resource_creators"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/editorial/resources/*/sourceIds/*",
+      "columns": [
+        "resource_sources.source_id"
+      ],
+      "queries": [
+        "read:resource_sources"
+      ],
+      "locale": "neutral",
+      "relations": [
+        {
+          "fromTable": "resource_sources",
+          "fromColumns": [
+            "entity_id",
+            "source_id"
+          ],
+          "targetTable": "sources",
+          "targetColumns": [
+            "entity_id",
+            "id"
+          ],
+          "scope": "owner"
+        }
+      ]
+    },
+    {
+      "field": "/editorial/resources/*/variants/*/locale",
+      "columns": [
+        "resource_variants.locale"
+      ],
+      "queries": [
+        "read:resource_variants"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/editorial/resources/*/variants/*/mimeType",
+      "columns": [
+        "resource_variants.mime_type"
+      ],
+      "queries": [
+        "read:resource_variants"
+      ],
+      "locale": "neutral",
+      "relations": []
+    },
+    {
+      "field": "/editorial/resources/*/variants/*/path",
+      "columns": [
+        "@revision.files.path",
+        "resource_variants.sha256",
+        "media_objects.bytes"
+      ],
+      "queries": [
+        "read:media_objects",
+        "read:resource_variants"
+      ],
+      "locale": "neutral",
+      "relations": [
+        {
+          "fromTable": "resource_variants",
+          "fromColumns": [
+            "sha256"
+          ],
+          "targetTable": "media_objects",
+          "targetColumns": [
+            "sha256"
+          ],
+          "scope": "global"
+        }
+      ]
+    }
+  ],
+  "profiles": {
+    "knowledge.vocabulary": {
+      "table": "vocabularies",
+      "query": "knowledge.vocabulary",
+      "fields": [
+        {
+          "field": "/data/scope/*",
+          "columns": [
+            "vocabulary_scopes.scope"
+          ],
+          "queries": [
+            "read:vocabulary_scopes"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "vocabulary_scopes",
+              "fromColumns": [
+                "scope",
+                "schema_version"
+              ],
+              "targetTable": "profiles",
+              "targetColumns": [
+                "profile",
+                "schema_version"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/purpose",
+          "columns": [
+            "vocabularies.purpose"
+          ],
+          "queries": [
+            "read:vocabularies"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/structure",
+          "columns": [
+            "vocabularies.structure"
+          ],
+          "queries": [
+            "read:vocabularies"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/selection/min",
+          "columns": [
+            "vocabularies.selection_min"
+          ],
+          "queries": [
+            "read:vocabularies"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "vocabularies",
+              "fromColumns": [
+                "selection_min"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/selection/max",
+          "columns": [
+            "vocabularies.selection_max"
+          ],
+          "queries": [
+            "read:vocabularies"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "vocabularies",
+              "fromColumns": [
+                "selection_max"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/concepts/*/id",
+          "columns": [
+            "concepts.id"
+          ],
+          "queries": [
+            "read:concepts"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/concepts/*/role",
+          "columns": [
+            "concepts.role"
+          ],
+          "queries": [
+            "read:concepts"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/concepts/*/localizedContent/name/*",
+          "columns": [
+            "concepts.name"
+          ],
+          "queries": [
+            "read:concepts"
+          ],
+          "locale": "selected",
+          "relations": []
+        },
+        {
+          "field": "/data/concepts/*/localizedContent/aliases/*/*",
+          "columns": [
+            "concept_aliases.name"
+          ],
+          "queries": [
+            "read:concept_aliases"
+          ],
+          "locale": "selected",
+          "relations": []
+        },
+        {
+          "field": "/data/concepts/*/children",
+          "columns": [
+            "concepts.parent_id"
+          ],
+          "queries": [
+            "read:concepts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "concepts",
+              "fromColumns": [
+                "vocabulary_id",
+                "parent_id"
+              ],
+              "targetTable": "concepts",
+              "targetColumns": [
+                "vocabulary_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/concepts/*/matches/*/relation",
+          "columns": [
+            "concept_matches.relation"
+          ],
+          "queries": [
+            "read:concept_matches"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/concepts/*/matches/*/target/vocabularyId",
+          "columns": [
+            "concept_matches.target_vocabulary_id"
+          ],
+          "queries": [
+            "read:concept_matches"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "concept_matches",
+              "fromColumns": [
+                "target_vocabulary_id",
+                "target_concept_id"
+              ],
+              "targetTable": "concepts",
+              "targetColumns": [
+                "vocabulary_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/concepts/*/matches/*/target/conceptId",
+          "columns": [
+            "concept_matches.target_concept_id"
+          ],
+          "queries": [
+            "read:concept_matches"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "concept_matches",
+              "fromColumns": [
+                "target_vocabulary_id",
+                "target_concept_id"
+              ],
+              "targetTable": "concepts",
+              "targetColumns": [
+                "vocabulary_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        }
+      ]
+    },
+    "geo.place": {
+      "table": "places",
+      "query": "geo.place",
+      "fields": [
+        {
+          "field": "/data/kind",
+          "columns": [
+            "places.kind"
+          ],
+          "queries": [
+            "read:places"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/parentId",
+          "columns": [
+            "places.parent_id"
+          ],
+          "queries": [
+            "read:places"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "places",
+              "fromColumns": [
+                "parent_id"
+              ],
+              "targetTable": "places",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/centroid/latitude",
+          "columns": [
+            "places.latitude"
+          ],
+          "queries": [
+            "read:places"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "places",
+              "fromColumns": [
+                "latitude"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/centroid/longitude",
+          "columns": [
+            "places.longitude"
+          ],
+          "queries": [
+            "read:places"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "places",
+              "fromColumns": [
+                "longitude"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        }
+      ]
+    },
+    "life.taxon": {
+      "table": "life_taxa",
+      "query": "life.taxon",
+      "fields": [
+        {
+          "field": "/data/scientificName",
+          "columns": [
+            "life_taxa.scientific_name"
+          ],
+          "queries": [
+            "read:life_taxa"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/taxonRank",
+          "columns": [
+            "life_taxa.rank"
+          ],
+          "queries": [
+            "read:life_taxa"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/taxonomicStatus",
+          "columns": [
+            "life_taxa.taxonomic_status"
+          ],
+          "queries": [
+            "read:life_taxa"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/parentNameUsageID",
+          "columns": [
+            "life_taxa.parent_id"
+          ],
+          "queries": [
+            "read:life_taxa"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "life_taxa",
+              "fromColumns": [
+                "parent_id"
+              ],
+              "targetTable": "life_taxa",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/acceptedNameUsageID",
+          "columns": [
+            "life_taxa.accepted_id"
+          ],
+          "queries": [
+            "read:life_taxa"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "life_taxa",
+              "fromColumns": [
+                "accepted_id"
+              ],
+              "targetTable": "life_taxa",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/nameAccordingToSourceId",
+          "columns": [
+            "life_taxa.name_source_id"
+          ],
+          "queries": [
+            "read:life_taxa"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "life_taxa",
+              "fromColumns": [
+                "entity_id",
+                "name_source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/nomenclaturalCode",
+          "columns": [
+            "life_taxa.nomenclatural_code"
+          ],
+          "queries": [
+            "read:life_taxa"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/externalMatches/*/relation",
+          "columns": [
+            "external_matches.relation"
+          ],
+          "queries": [
+            "read:external_matches"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/externalMatches/*/identifier/system",
+          "columns": [
+            "external_matches.system"
+          ],
+          "queries": [
+            "read:external_matches"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/externalMatches/*/identifier/value",
+          "columns": [
+            "external_matches.value"
+          ],
+          "queries": [
+            "read:external_matches"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/externalMatches/*/identifier/version",
+          "columns": [
+            "external_matches.version"
+          ],
+          "queries": [
+            "read:external_matches"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/externalMatches/*/identifier/sourceId",
+          "columns": [
+            "external_matches.source_id"
+          ],
+          "queries": [
+            "read:external_matches"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "external_matches",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        }
+      ]
+    },
+    "life.breed-classification": {
+      "table": "breed_classifications",
+      "query": "life.breed-classification",
+      "fields": [
+        {
+          "field": "/data/taxonId",
+          "columns": [
+            "breed_classifications.taxon_id"
+          ],
+          "queries": [
+            "read:breed_classifications"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "breed_classifications",
+              "fromColumns": [
+                "taxon_id"
+              ],
+              "targetTable": "life_taxa",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        }
+      ]
+    },
+    "substance.definition": {
+      "table": "substances",
+      "query": "substance.definition",
+      "fields": [
+        {
+          "field": "/data/nature",
+          "columns": [
+            "substances.nature"
+          ],
+          "queries": [
+            "read:substances"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/compositionKind",
+          "columns": [
+            "substances.composition_kind"
+          ],
+          "queries": [
+            "read:substances"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/definitionSourceId",
+          "columns": [
+            "substances.definition_source_id"
+          ],
+          "queries": [
+            "read:substances"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "substances",
+              "fromColumns": [
+                "entity_id",
+                "definition_source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/names/*/system",
+          "columns": [
+            "substance_names.system"
+          ],
+          "queries": [
+            "read:substance_names"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/names/*/text",
+          "columns": [
+            "substance_names.name"
+          ],
+          "queries": [
+            "read:substance_names"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/names/*/language",
+          "columns": [
+            "substance_names.language"
+          ],
+          "queries": [
+            "read:substance_names"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/names/*/sourceId",
+          "columns": [
+            "substance_names.source_id"
+          ],
+          "queries": [
+            "read:substance_names"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "substance_names",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/names/*/status",
+          "columns": [
+            "substance_names.status"
+          ],
+          "queries": [
+            "read:substance_names"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/names/*/code",
+          "columns": [
+            "substance_names.code"
+          ],
+          "queries": [
+            "read:substance_names"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/classifications/*/system",
+          "columns": [
+            "substance_classifications.system"
+          ],
+          "queries": [
+            "read:substance_classifications"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/classifications/*/code",
+          "columns": [
+            "substance_classifications.code"
+          ],
+          "queries": [
+            "read:substance_classifications"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/classifications/*/version",
+          "columns": [
+            "substance_classifications.version"
+          ],
+          "queries": [
+            "read:substance_classifications"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/classifications/*/sourceId",
+          "columns": [
+            "substance_classifications.source_id"
+          ],
+          "queries": [
+            "read:substance_classifications"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "substance_classifications",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/conceptId",
+          "columns": [
+            "substance_classifications.concept_id"
+          ],
+          "queries": [
+            "read:substance_classifications"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "substance_classifications",
+              "fromColumns": [
+                "concept_id",
+                "concept_profile"
+              ],
+              "targetTable": "entities",
+              "targetColumns": [
+                "id",
+                "profile"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/relation",
+          "columns": [
+            "substance_classifications.relation"
+          ],
+          "queries": [
+            "read:substance_classifications"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/relationships/*/type",
+          "columns": [
+            "substance_relationships.relation"
+          ],
+          "queries": [
+            "read:substance_relationships"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/relationships/*/substanceId",
+          "columns": [
+            "substance_relationships.substance_id"
+          ],
+          "queries": [
+            "read:substance_relationships"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "substance_relationships",
+              "fromColumns": [
+                "substance_id"
+              ],
+              "targetTable": "substances",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/relationships/*/sourceId",
+          "columns": [
+            "substance_relationships.source_id"
+          ],
+          "queries": [
+            "read:substance_relationships"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "substance_relationships",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/externalMatches/*/relation",
+          "columns": [
+            "external_matches.relation"
+          ],
+          "queries": [
+            "read:external_matches"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/externalMatches/*/identifier/system",
+          "columns": [
+            "external_matches.system"
+          ],
+          "queries": [
+            "read:external_matches"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/externalMatches/*/identifier/value",
+          "columns": [
+            "external_matches.value"
+          ],
+          "queries": [
+            "read:external_matches"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/externalMatches/*/identifier/version",
+          "columns": [
+            "external_matches.version"
+          ],
+          "queries": [
+            "read:external_matches"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/externalMatches/*/identifier/sourceId",
+          "columns": [
+            "external_matches.source_id"
+          ],
+          "queries": [
+            "read:external_matches"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "external_matches",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        }
+      ]
+    },
+    "condition.monograph": {
+      "table": "conditions",
+      "query": "condition.monograph",
+      "fields": [
+        {
+          "field": "/data/definitionSourceId",
+          "columns": [
+            "conditions.definition_source_id"
+          ],
+          "queries": [
+            "read:conditions"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "conditions",
+              "fromColumns": [
+                "entity_id",
+                "definition_source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/selection/vocabularyId",
+          "columns": [
+            "selections.vocabulary_id"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selections",
+              "fromColumns": [
+                "vocabulary_id"
+              ],
+              "targetTable": "vocabularies",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/selection/conceptIds/*",
+          "columns": [
+            "selection_concepts.concept_id"
+          ],
+          "queries": [
+            "read:selection_concepts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selection_concepts",
+              "fromColumns": [
+                "vocabulary_id",
+                "concept_id"
+              ],
+              "targetTable": "concepts",
+              "targetColumns": [
+                "vocabulary_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/sourceId",
+          "columns": [
+            "selections.source_id"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selections",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/context/scope",
+          "columns": [
+            "selections.context_scope"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/classifications/*/context/placeIds/*",
+          "columns": [
+            "selection_places.place_id"
+          ],
+          "queries": [
+            "read:selection_places"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selection_places",
+              "fromColumns": [
+                "place_id"
+              ],
+              "targetTable": "places",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/context/asOf",
+          "columns": [
+            "selections.context_as_of"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/relevantTaxa/*/taxonId",
+          "columns": [
+            "condition_taxa.taxon_id"
+          ],
+          "queries": [
+            "read:condition_taxa"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "condition_taxa",
+              "fromColumns": [
+                "taxon_id"
+              ],
+              "targetTable": "life_taxa",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/relevantTaxa/*/sourceId",
+          "columns": [
+            "condition_taxa.source_id"
+          ],
+          "queries": [
+            "read:condition_taxa"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "condition_taxa",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/etiologicAgents/*/taxonId",
+          "columns": [
+            "condition_taxa.taxon_id"
+          ],
+          "queries": [
+            "read:condition_taxa"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "condition_taxa",
+              "fromColumns": [
+                "taxon_id"
+              ],
+              "targetTable": "life_taxa",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/etiologicAgents/*/sourceId",
+          "columns": [
+            "condition_taxa.source_id"
+          ],
+          "queries": [
+            "read:condition_taxa"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "condition_taxa",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/causativeSubstances/*/substanceId",
+          "columns": [
+            "condition_substances.substance_id"
+          ],
+          "queries": [
+            "read:condition_substances"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "condition_substances",
+              "fromColumns": [
+                "substance_id"
+              ],
+              "targetTable": "substances",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/causativeSubstances/*/sourceId",
+          "columns": [
+            "condition_substances.source_id"
+          ],
+          "queries": [
+            "read:condition_substances"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "condition_substances",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/externalMatches/*/relation",
+          "columns": [
+            "external_matches.relation"
+          ],
+          "queries": [
+            "read:external_matches"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/externalMatches/*/identifier/system",
+          "columns": [
+            "external_matches.system"
+          ],
+          "queries": [
+            "read:external_matches"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/externalMatches/*/identifier/value",
+          "columns": [
+            "external_matches.value"
+          ],
+          "queries": [
+            "read:external_matches"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/externalMatches/*/identifier/version",
+          "columns": [
+            "external_matches.version"
+          ],
+          "queries": [
+            "read:external_matches"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/externalMatches/*/identifier/sourceId",
+          "columns": [
+            "external_matches.source_id"
+          ],
+          "queries": [
+            "read:external_matches"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "external_matches",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/meshClassifications/*/conceptId",
+          "columns": [
+            "condition_mesh.concept_id"
+          ],
+          "queries": [
+            "read:condition_mesh"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "condition_mesh",
+              "fromColumns": [
+                "concept_id"
+              ],
+              "targetTable": "mesh_concepts",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/meshClassifications/*/relation",
+          "columns": [
+            "condition_mesh.relation"
+          ],
+          "queries": [
+            "read:condition_mesh"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/meshClassifications/*/sourceId",
+          "columns": [
+            "condition_mesh.source_id"
+          ],
+          "queries": [
+            "read:condition_mesh"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "condition_mesh",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        }
+      ]
+    },
+    "catalog.organization": {
+      "table": "organizations",
+      "query": "catalog.organization",
+      "fields": [
+        {
+          "field": "/data/definitionSourceId",
+          "columns": [
+            "organizations.definition_source_id"
+          ],
+          "queries": [
+            "read:organizations"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "organizations",
+              "fromColumns": [
+                "entity_id",
+                "definition_source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/website",
+          "columns": [
+            "organizations.website"
+          ],
+          "queries": [
+            "read:organizations"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/contacts/*/purpose",
+          "columns": [
+            "organization_contacts.purpose"
+          ],
+          "queries": [
+            "read:organization_contacts"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/contacts/*/email",
+          "columns": [
+            "organization_contacts.email"
+          ],
+          "queries": [
+            "read:organization_contacts"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/contacts/*/telephone",
+          "columns": [
+            "organization_contacts.telephone"
+          ],
+          "queries": [
+            "read:organization_contacts"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/contacts/*/sourceId",
+          "columns": [
+            "organization_contacts.source_id"
+          ],
+          "queries": [
+            "read:organization_contacts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "organization_contacts",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/locations/*/placeId",
+          "columns": [
+            "organization_places.place_id"
+          ],
+          "queries": [
+            "read:organization_places"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "organization_places",
+              "fromColumns": [
+                "place_id"
+              ],
+              "targetTable": "places",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/locations/*/address",
+          "columns": [
+            "organization_places.address"
+          ],
+          "queries": [
+            "read:organization_places"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/locations/*/sourceId",
+          "columns": [
+            "organization_places.source_id"
+          ],
+          "queries": [
+            "read:organization_places"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "organization_places",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/serviceAreas/*/placeId",
+          "columns": [
+            "organization_places.place_id"
+          ],
+          "queries": [
+            "read:organization_places"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "organization_places",
+              "fromColumns": [
+                "place_id"
+              ],
+              "targetTable": "places",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/serviceAreas/*/sourceId",
+          "columns": [
+            "organization_places.source_id"
+          ],
+          "queries": [
+            "read:organization_places"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "organization_places",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/categories/vocabularyId",
+          "columns": [
+            "selections.vocabulary_id"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selections",
+              "fromColumns": [
+                "vocabulary_id"
+              ],
+              "targetTable": "vocabularies",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/categories/conceptIds/*",
+          "columns": [
+            "selection_concepts.concept_id"
+          ],
+          "queries": [
+            "read:selection_concepts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selection_concepts",
+              "fromColumns": [
+                "vocabulary_id",
+                "concept_id"
+              ],
+              "targetTable": "concepts",
+              "targetColumns": [
+                "vocabulary_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/selection/vocabularyId",
+          "columns": [
+            "selections.vocabulary_id"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selections",
+              "fromColumns": [
+                "vocabulary_id"
+              ],
+              "targetTable": "vocabularies",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/selection/conceptIds/*",
+          "columns": [
+            "selection_concepts.concept_id"
+          ],
+          "queries": [
+            "read:selection_concepts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selection_concepts",
+              "fromColumns": [
+                "vocabulary_id",
+                "concept_id"
+              ],
+              "targetTable": "concepts",
+              "targetColumns": [
+                "vocabulary_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/sourceId",
+          "columns": [
+            "selections.source_id"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selections",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/context/scope",
+          "columns": [
+            "selections.context_scope"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/classifications/*/context/placeIds/*",
+          "columns": [
+            "selection_places.place_id"
+          ],
+          "queries": [
+            "read:selection_places"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selection_places",
+              "fromColumns": [
+                "place_id"
+              ],
+              "targetTable": "places",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/context/asOf",
+          "columns": [
+            "selections.context_as_of"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": []
+        }
+      ]
+    },
+    "catalog.product": {
+      "table": "products",
+      "query": "catalog.product",
+      "fields": [
+        {
+          "field": "/data/kind",
+          "columns": [
+            "products.kind"
+          ],
+          "queries": [
+            "read:products"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/definitionSourceId",
+          "columns": [
+            "products.definition_source_id"
+          ],
+          "queries": [
+            "read:products"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "products",
+              "fromColumns": [
+                "entity_id",
+                "definition_source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/contentUnit",
+          "columns": [
+            "products.content_unit"
+          ],
+          "queries": [
+            "read:products"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/categories/vocabularyId",
+          "columns": [
+            "selections.vocabulary_id"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selections",
+              "fromColumns": [
+                "vocabulary_id"
+              ],
+              "targetTable": "vocabularies",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/categories/conceptIds/*",
+          "columns": [
+            "selection_concepts.concept_id"
+          ],
+          "queries": [
+            "read:selection_concepts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selection_concepts",
+              "fromColumns": [
+                "vocabulary_id",
+                "concept_id"
+              ],
+              "targetTable": "concepts",
+              "targetColumns": [
+                "vocabulary_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/selection/vocabularyId",
+          "columns": [
+            "selections.vocabulary_id"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selections",
+              "fromColumns": [
+                "vocabulary_id"
+              ],
+              "targetTable": "vocabularies",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/selection/conceptIds/*",
+          "columns": [
+            "selection_concepts.concept_id"
+          ],
+          "queries": [
+            "read:selection_concepts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selection_concepts",
+              "fromColumns": [
+                "vocabulary_id",
+                "concept_id"
+              ],
+              "targetTable": "concepts",
+              "targetColumns": [
+                "vocabulary_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/sourceId",
+          "columns": [
+            "selections.source_id"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selections",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/context/scope",
+          "columns": [
+            "selections.context_scope"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/classifications/*/context/placeIds/*",
+          "columns": [
+            "selection_places.place_id"
+          ],
+          "queries": [
+            "read:selection_places"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selection_places",
+              "fromColumns": [
+                "place_id"
+              ],
+              "targetTable": "places",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/context/asOf",
+          "columns": [
+            "selections.context_as_of"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/organizations/*/organizationId",
+          "columns": [
+            "product_organizations.organization_id"
+          ],
+          "queries": [
+            "read:product_organizations"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_organizations",
+              "fromColumns": [
+                "organization_id"
+              ],
+              "targetTable": "organizations",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/organizations/*/role",
+          "columns": [
+            "product_organizations.role"
+          ],
+          "queries": [
+            "read:product_organizations"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/organizations/*/sourceId",
+          "columns": [
+            "product_organizations.source_id"
+          ],
+          "queries": [
+            "read:product_organizations"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_organizations",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/applicableTaxa/*/taxonId",
+          "columns": [
+            "product_taxa.taxon_id"
+          ],
+          "queries": [
+            "read:product_taxa"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_taxa",
+              "fromColumns": [
+                "taxon_id"
+              ],
+              "targetTable": "life_taxa",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/applicableTaxa/*/sourceId",
+          "columns": [
+            "product_taxa.source_id"
+          ],
+          "queries": [
+            "read:product_taxa"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_taxa",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/targets/*/target/id",
+          "columns": [
+            "product_targets.target_id"
+          ],
+          "queries": [
+            "read:product_targets"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_targets",
+              "fromColumns": [
+                "target_id",
+                "target_profile"
+              ],
+              "targetTable": "entities",
+              "targetColumns": [
+                "id",
+                "profile"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/targets/*/target/profile",
+          "columns": [
+            "product_targets.target_profile"
+          ],
+          "queries": [
+            "read:product_targets"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_targets",
+              "fromColumns": [
+                "target_id",
+                "target_profile"
+              ],
+              "targetTable": "entities",
+              "targetColumns": [
+                "id",
+                "profile"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/targets/*/target/vocabularyId",
+          "columns": [
+            "product_targets.vocabulary_id"
+          ],
+          "queries": [
+            "read:product_targets"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_targets",
+              "fromColumns": [
+                "vocabulary_id"
+              ],
+              "targetTable": "vocabularies",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/targets/*/target/conceptIds/*",
+          "columns": [
+            "product_target_concepts.concept_id"
+          ],
+          "queries": [
+            "read:product_target_concepts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_target_concepts",
+              "fromColumns": [
+                "vocabulary_id",
+                "concept_id"
+              ],
+              "targetTable": "concepts",
+              "targetColumns": [
+                "vocabulary_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/targets/*/purpose",
+          "columns": [
+            "product_targets.purpose"
+          ],
+          "queries": [
+            "read:product_targets"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/targets/*/sourceId",
+          "columns": [
+            "product_targets.source_id"
+          ],
+          "queries": [
+            "read:product_targets"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_targets",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/formulation/form/vocabularyId",
+          "columns": [
+            "selections.vocabulary_id"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selections",
+              "fromColumns": [
+                "vocabulary_id"
+              ],
+              "targetTable": "vocabularies",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/formulation/form/conceptIds/*",
+          "columns": [
+            "selection_concepts.concept_id"
+          ],
+          "queries": [
+            "read:selection_concepts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selection_concepts",
+              "fromColumns": [
+                "vocabulary_id",
+                "concept_id"
+              ],
+              "targetTable": "concepts",
+              "targetColumns": [
+                "vocabulary_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/formulation/routes/vocabularyId",
+          "columns": [
+            "selections.vocabulary_id"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selections",
+              "fromColumns": [
+                "vocabulary_id"
+              ],
+              "targetTable": "vocabularies",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/formulation/routes/conceptIds/*",
+          "columns": [
+            "selection_concepts.concept_id"
+          ],
+          "queries": [
+            "read:selection_concepts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selection_concepts",
+              "fromColumns": [
+                "vocabulary_id",
+                "concept_id"
+              ],
+              "targetTable": "concepts",
+              "targetColumns": [
+                "vocabulary_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/formulation/components/*/id",
+          "columns": [
+            "product_components.id"
+          ],
+          "queries": [
+            "read:product_components"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/formulation/components/*/substanceId",
+          "columns": [
+            "product_components.substance_id"
+          ],
+          "queries": [
+            "read:product_components"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_components",
+              "fromColumns": [
+                "substance_id"
+              ],
+              "targetTable": "substances",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/formulation/components/*/role",
+          "columns": [
+            "product_components.role"
+          ],
+          "queries": [
+            "read:product_components"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/formulation/components/*/sourceId",
+          "columns": [
+            "product_components.source_id"
+          ],
+          "queries": [
+            "read:product_components"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_components",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/formulation/components/*/strength/numerator/value",
+          "columns": [
+            "product_components.numerator"
+          ],
+          "queries": [
+            "read:product_components"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_components",
+              "fromColumns": [
+                "numerator"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/formulation/components/*/strength/numerator/unit",
+          "columns": [
+            "product_components.numerator_unit"
+          ],
+          "queries": [
+            "read:product_components"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/formulation/components/*/strength/denominator/value",
+          "columns": [
+            "product_components.denominator"
+          ],
+          "queries": [
+            "read:product_components"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_components",
+              "fromColumns": [
+                "denominator"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/formulation/components/*/strength/denominator/unit",
+          "columns": [
+            "product_components.denominator_unit"
+          ],
+          "queries": [
+            "read:product_components"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/presentations/*/id",
+          "columns": [
+            "product_presentations.id"
+          ],
+          "queries": [
+            "read:product_presentations"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/presentations/*/localizedContent/name/*",
+          "columns": [
+            "product_presentations.name"
+          ],
+          "queries": [
+            "read:product_presentations"
+          ],
+          "locale": "selected",
+          "relations": []
+        },
+        {
+          "field": "/data/presentations/*/packageCount",
+          "columns": [
+            "product_presentations.package_count"
+          ],
+          "queries": [
+            "read:product_presentations"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_presentations",
+              "fromColumns": [
+                "package_count"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/presentations/*/content/value",
+          "columns": [
+            "product_presentations.content_value"
+          ],
+          "queries": [
+            "read:product_presentations"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_presentations",
+              "fromColumns": [
+                "content_value"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/presentations/*/content/unit",
+          "columns": [
+            "product_presentations.content_unit"
+          ],
+          "queries": [
+            "read:product_presentations"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/presentations/*/sourceId",
+          "columns": [
+            "product_presentations.source_id"
+          ],
+          "queries": [
+            "read:product_presentations"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_presentations",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/presentations/*/gtin",
+          "columns": [
+            "product_presentations.gtin"
+          ],
+          "queries": [
+            "read:product_presentations"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/presentations/*/availability/*/placeId",
+          "columns": [
+            "presentation_availability.place_id"
+          ],
+          "queries": [
+            "read:presentation_availability"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "presentation_availability",
+              "fromColumns": [
+                "place_id"
+              ],
+              "targetTable": "places",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/presentations/*/availability/*/status",
+          "columns": [
+            "presentation_availability.status"
+          ],
+          "queries": [
+            "read:presentation_availability"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/presentations/*/availability/*/asOf",
+          "columns": [
+            "presentation_availability.as_of"
+          ],
+          "queries": [
+            "read:presentation_availability"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/presentations/*/availability/*/sourceId",
+          "columns": [
+            "presentation_availability.source_id"
+          ],
+          "queries": [
+            "read:presentation_availability"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "presentation_availability",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/authorizations/*/identifier/system",
+          "columns": [
+            "product_authorizations.identifier_system"
+          ],
+          "queries": [
+            "read:product_authorizations"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/authorizations/*/identifier/value",
+          "columns": [
+            "product_authorizations.identifier_value"
+          ],
+          "queries": [
+            "read:product_authorizations"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/authorizations/*/identifier/version",
+          "columns": [
+            "product_authorizations.identifier_version"
+          ],
+          "queries": [
+            "read:product_authorizations"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/authorizations/*/authorityId",
+          "columns": [
+            "product_authorizations.authority_id"
+          ],
+          "queries": [
+            "read:product_authorizations"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_authorizations",
+              "fromColumns": [
+                "authority_id"
+              ],
+              "targetTable": "organizations",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/authorizations/*/holderId",
+          "columns": [
+            "product_authorizations.holder_id"
+          ],
+          "queries": [
+            "read:product_authorizations"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_authorizations",
+              "fromColumns": [
+                "holder_id"
+              ],
+              "targetTable": "organizations",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/authorizations/*/jurisdictionId",
+          "columns": [
+            "product_authorizations.jurisdiction_id"
+          ],
+          "queries": [
+            "read:product_authorizations"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_authorizations",
+              "fromColumns": [
+                "jurisdiction_id"
+              ],
+              "targetTable": "places",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/authorizations/*/sourceId",
+          "columns": [
+            "product_authorizations.source_id"
+          ],
+          "queries": [
+            "read:product_authorizations"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_authorizations",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/authorizations/*/presentationIds/*",
+          "columns": [
+            "authorization_presentations.presentation_id"
+          ],
+          "queries": [
+            "read:authorization_presentations"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "authorization_presentations",
+              "fromColumns": [
+                "entity_id",
+                "presentation_id"
+              ],
+              "targetTable": "product_presentations",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/authorizations/*/id",
+          "columns": [
+            "product_authorizations.id"
+          ],
+          "queries": [
+            "read:product_authorizations"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/marketAreas/*/placeId",
+          "columns": [
+            "product_market_areas.place_id"
+          ],
+          "queries": [
+            "read:product_market_areas"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_market_areas",
+              "fromColumns": [
+                "place_id"
+              ],
+              "targetTable": "places",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/marketAreas/*/sourceId",
+          "columns": [
+            "product_market_areas.source_id"
+          ],
+          "queries": [
+            "read:product_market_areas"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_market_areas",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/applicableLifeStages/*/stage",
+          "columns": [
+            "product_life_stages.stage"
+          ],
+          "queries": [
+            "read:product_life_stages"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/applicableLifeStages/*/sourceId",
+          "columns": [
+            "product_life_stages.source_id"
+          ],
+          "queries": [
+            "read:product_life_stages"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_life_stages",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/therapeuticSpectrum/kind",
+          "columns": [
+            "product_spectra.kind"
+          ],
+          "queries": [
+            "read:product_spectra"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/therapeuticSpectrum/sourceId",
+          "columns": [
+            "product_spectra.source_id"
+          ],
+          "queries": [
+            "read:product_spectra"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_spectra",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/regulatory/*/conceptId",
+          "columns": [
+            "product_regulatory.concept_id"
+          ],
+          "queries": [
+            "read:product_regulatory"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_regulatory",
+              "fromColumns": [
+                "concept_id"
+              ],
+              "targetTable": "regulatory_concepts",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/regulatory/*/jurisdictionId",
+          "columns": [
+            "product_regulatory.jurisdiction_id"
+          ],
+          "queries": [
+            "read:product_regulatory"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_regulatory",
+              "fromColumns": [
+                "jurisdiction_id"
+              ],
+              "targetTable": "places",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/regulatory/*/authorityId",
+          "columns": [
+            "product_regulatory.authority_id"
+          ],
+          "queries": [
+            "read:product_regulatory"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_regulatory",
+              "fromColumns": [
+                "authority_id"
+              ],
+              "targetTable": "organizations",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/regulatory/*/asOf",
+          "columns": [
+            "product_regulatory.as_of"
+          ],
+          "queries": [
+            "read:product_regulatory"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/regulatory/*/sourceId",
+          "columns": [
+            "product_regulatory.source_id"
+          ],
+          "queries": [
+            "read:product_regulatory"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_regulatory",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/regulatory/*/scope/level",
+          "columns": [
+            "product_regulatory.scope"
+          ],
+          "queries": [
+            "read:product_regulatory"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/regulatory/*/scope/presentationIds/*",
+          "columns": [
+            "regulatory_presentations.presentation_id"
+          ],
+          "queries": [
+            "read:regulatory_presentations"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "regulatory_presentations",
+              "fromColumns": [
+                "entity_id",
+                "presentation_id"
+              ],
+              "targetTable": "product_presentations",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/regulatory/*/authorizationId",
+          "columns": [
+            "product_regulatory.authorization_id"
+          ],
+          "queries": [
+            "read:product_regulatory"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "product_regulatory",
+              "fromColumns": [
+                "entity_id",
+                "authorization_id"
+              ],
+              "targetTable": "product_authorizations",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/regulatory/*/validFrom",
+          "columns": [
+            "product_regulatory.valid_from"
+          ],
+          "queries": [
+            "read:product_regulatory"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/regulatory/*/validUntil",
+          "columns": [
+            "product_regulatory.valid_until"
+          ],
+          "queries": [
+            "read:product_regulatory"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/regulatory/*/notes/*",
+          "columns": [
+            "product_regulatory.notes"
+          ],
+          "queries": [
+            "read:product_regulatory"
+          ],
+          "locale": "neutral",
+          "relations": []
+        }
+      ]
+    },
+    "clinical.protocol": {
+      "table": "protocols",
+      "query": "clinical.protocol",
+      "fields": [
+        {
+          "field": "/data/kind",
+          "columns": [
+            "protocols.kind"
+          ],
+          "queries": [
+            "read:protocols"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/definitionSourceId",
+          "columns": [
+            "protocols.definition_source_id"
+          ],
+          "queries": [
+            "read:protocols"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocols",
+              "fromColumns": [
+                "entity_id",
+                "definition_source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/applicability/*/subject/id",
+          "columns": [
+            "protocol_applicability.subject_id"
+          ],
+          "queries": [
+            "read:protocol_applicability"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_applicability",
+              "fromColumns": [
+                "subject_id",
+                "subject_profile"
+              ],
+              "targetTable": "entities",
+              "targetColumns": [
+                "id",
+                "profile"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/applicability/*/subject/profile",
+          "columns": [
+            "protocol_applicability.subject_profile"
+          ],
+          "queries": [
+            "read:protocol_applicability"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_applicability",
+              "fromColumns": [
+                "subject_id",
+                "subject_profile"
+              ],
+              "targetTable": "entities",
+              "targetColumns": [
+                "id",
+                "profile"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/applicability/*/sourceId",
+          "columns": [
+            "protocol_applicability.source_id"
+          ],
+          "queries": [
+            "read:protocol_applicability"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_applicability",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/productOptions/*/productId",
+          "columns": [
+            "protocol_product_options.product_id"
+          ],
+          "queries": [
+            "read:protocol_product_options"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_product_options",
+              "fromColumns": [
+                "product_id",
+                "presentation_id"
+              ],
+              "targetTable": "product_presentations",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            },
+            {
+              "fromTable": "protocol_product_options",
+              "fromColumns": [
+                "product_id"
+              ],
+              "targetTable": "products",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/productOptions/*/presentationId",
+          "columns": [
+            "protocol_product_options.presentation_id"
+          ],
+          "queries": [
+            "read:protocol_product_options"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_product_options",
+              "fromColumns": [
+                "product_id",
+                "presentation_id"
+              ],
+              "targetTable": "product_presentations",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/productOptions/*/sourceId",
+          "columns": [
+            "protocol_product_options.source_id"
+          ],
+          "queries": [
+            "read:protocol_product_options"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_product_options",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/substanceOptions/*/substanceId",
+          "columns": [
+            "protocol_substance_options.substance_id"
+          ],
+          "queries": [
+            "read:protocol_substance_options"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_substance_options",
+              "fromColumns": [
+                "substance_id"
+              ],
+              "targetTable": "substances",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/substanceOptions/*/sourceId",
+          "columns": [
+            "protocol_substance_options.source_id"
+          ],
+          "queries": [
+            "read:protocol_substance_options"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_substance_options",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/indications/*/conditionId",
+          "columns": [
+            "protocol_indications.condition_id"
+          ],
+          "queries": [
+            "read:protocol_indications"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_indications",
+              "fromColumns": [
+                "condition_id"
+              ],
+              "targetTable": "conditions",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/indications/*/sourceId",
+          "columns": [
+            "protocol_indications.source_id"
+          ],
+          "queries": [
+            "read:protocol_indications"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_indications",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/start/kind",
+          "columns": [
+            "protocol_starts.kind"
+          ],
+          "queries": [
+            "read:protocol_starts"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/start/age/basis",
+          "columns": [
+            "protocol_starts.age_basis"
+          ],
+          "queries": [
+            "read:protocol_starts"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/start/age/unit",
+          "columns": [
+            "protocol_starts.age_unit"
+          ],
+          "queries": [
+            "read:protocol_starts"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/start/age/min",
+          "columns": [
+            "protocol_starts.age_min"
+          ],
+          "queries": [
+            "read:protocol_starts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_starts",
+              "fromColumns": [
+                "age_min"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/start/age/max",
+          "columns": [
+            "protocol_starts.age_max"
+          ],
+          "queries": [
+            "read:protocol_starts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_starts",
+              "fromColumns": [
+                "age_max"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/start/sourceId",
+          "columns": [
+            "protocol_starts.source_id"
+          ],
+          "queries": [
+            "read:protocol_starts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_starts",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/start/conditionId",
+          "columns": [
+            "protocol_starts.condition_id"
+          ],
+          "queries": [
+            "read:protocol_starts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_starts",
+              "fromColumns": [
+                "condition_id"
+              ],
+              "targetTable": "conditions",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/steps/*/id",
+          "columns": [
+            "protocol_steps.id"
+          ],
+          "queries": [
+            "read:protocol_steps"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/steps/*/kind",
+          "columns": [
+            "protocol_steps.kind"
+          ],
+          "queries": [
+            "read:protocol_steps"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/steps/*/localizedContent/name/*",
+          "columns": [
+            "protocol_steps.name"
+          ],
+          "queries": [
+            "read:protocol_steps"
+          ],
+          "locale": "selected",
+          "relations": []
+        },
+        {
+          "field": "/data/steps/*/localizedContent/summary/*",
+          "columns": [
+            "protocol_steps.summary"
+          ],
+          "queries": [
+            "read:protocol_steps"
+          ],
+          "locale": "selected",
+          "relations": []
+        },
+        {
+          "field": "/data/steps/*/sourceId",
+          "columns": [
+            "protocol_steps.source_id"
+          ],
+          "queries": [
+            "read:protocol_steps"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_steps",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/steps/*/intervalToNext/basis",
+          "columns": [
+            "protocol_steps.interval_basis"
+          ],
+          "queries": [
+            "read:protocol_steps"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/steps/*/intervalToNext/unit",
+          "columns": [
+            "protocol_steps.interval_unit"
+          ],
+          "queries": [
+            "read:protocol_steps"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/steps/*/intervalToNext/value",
+          "columns": [
+            "protocol_steps.interval_value"
+          ],
+          "queries": [
+            "read:protocol_steps"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_steps",
+              "fromColumns": [
+                "interval_value"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/steps/*/dosages/*/target/id",
+          "columns": [
+            "protocol_dosages.target_id"
+          ],
+          "queries": [
+            "read:protocol_dosages"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_dosages",
+              "fromColumns": [
+                "target_id",
+                "target_profile"
+              ],
+              "targetTable": "entities",
+              "targetColumns": [
+                "id",
+                "profile"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/steps/*/dosages/*/target/profile",
+          "columns": [
+            "protocol_dosages.target_profile"
+          ],
+          "queries": [
+            "read:protocol_dosages"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_dosages",
+              "fromColumns": [
+                "target_id",
+                "target_profile"
+              ],
+              "targetTable": "entities",
+              "targetColumns": [
+                "id",
+                "profile"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/steps/*/dosages/*/amount/value",
+          "columns": [
+            "protocol_dosages.amount_value"
+          ],
+          "queries": [
+            "read:protocol_dosages"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_dosages",
+              "fromColumns": [
+                "amount_value"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/steps/*/dosages/*/amount/unit",
+          "columns": [
+            "protocol_dosages.amount_unit"
+          ],
+          "queries": [
+            "read:protocol_dosages"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/steps/*/dosages/*/perBodyMass/value",
+          "columns": [
+            "protocol_dosages.per_body_mass_value"
+          ],
+          "queries": [
+            "read:protocol_dosages"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_dosages",
+              "fromColumns": [
+                "per_body_mass_value"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/steps/*/dosages/*/perBodyMass/unit",
+          "columns": [
+            "protocol_dosages.per_body_mass_unit"
+          ],
+          "queries": [
+            "read:protocol_dosages"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/steps/*/dosages/*/route/vocabularyId",
+          "columns": [
+            "protocol_dosages.route_vocabulary_id"
+          ],
+          "queries": [
+            "read:protocol_dosages"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_dosages",
+              "fromColumns": [
+                "route_vocabulary_id",
+                "route_concept_id"
+              ],
+              "targetTable": "concepts",
+              "targetColumns": [
+                "vocabulary_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/steps/*/dosages/*/route/conceptId",
+          "columns": [
+            "protocol_dosages.route_concept_id"
+          ],
+          "queries": [
+            "read:protocol_dosages"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_dosages",
+              "fromColumns": [
+                "route_vocabulary_id",
+                "route_concept_id"
+              ],
+              "targetTable": "concepts",
+              "targetColumns": [
+                "vocabulary_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/steps/*/dosages/*/sourceId",
+          "columns": [
+            "protocol_dosages.source_id"
+          ],
+          "queries": [
+            "read:protocol_dosages"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_dosages",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/ending/kind",
+          "columns": [
+            "protocol_endings.kind"
+          ],
+          "queries": [
+            "read:protocol_endings"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/ending/fromStepId",
+          "columns": [
+            "protocol_endings.from_step_id"
+          ],
+          "queries": [
+            "read:protocol_endings"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_endings",
+              "fromColumns": [
+                "entity_id",
+                "from_step_id"
+              ],
+              "targetTable": "protocol_steps",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/ending/mode",
+          "columns": [
+            "protocol_endings.mode"
+          ],
+          "queries": [
+            "read:protocol_endings"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/ending/additionalCycles",
+          "columns": [
+            "protocol_endings.additional_cycles"
+          ],
+          "queries": [
+            "read:protocol_endings"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_endings",
+              "fromColumns": [
+                "additional_cycles"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/courseDuration/period/basis",
+          "columns": [
+            "protocol_durations.basis"
+          ],
+          "queries": [
+            "read:protocol_durations"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/courseDuration/period/unit",
+          "columns": [
+            "protocol_durations.unit"
+          ],
+          "queries": [
+            "read:protocol_durations"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/courseDuration/period/value",
+          "columns": [
+            "protocol_durations.value"
+          ],
+          "queries": [
+            "read:protocol_durations"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_durations",
+              "fromColumns": [
+                "value"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/courseDuration/sourceId",
+          "columns": [
+            "protocol_durations.source_id"
+          ],
+          "queries": [
+            "read:protocol_durations"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_durations",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/review/reviewer",
+          "columns": [
+            "protocol_reviews.reviewer"
+          ],
+          "queries": [
+            "read:protocol_reviews"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/review/reviewedOn",
+          "columns": [
+            "protocol_reviews.reviewed_on"
+          ],
+          "queries": [
+            "read:protocol_reviews"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/review/sourceIds/*",
+          "columns": [
+            "protocol_review_sources.source_id"
+          ],
+          "queries": [
+            "read:protocol_review_sources"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "protocol_review_sources",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        }
+      ]
+    },
+    "knowledge.mesh-concept": {
+      "table": "mesh_concepts",
+      "query": "knowledge.mesh-concept",
+      "fields": [
+        {
+          "field": "/data/code",
+          "columns": [
+            "mesh_concepts.code"
+          ],
+          "queries": [
+            "read:mesh_concepts"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/version",
+          "columns": [
+            "mesh_concepts.version"
+          ],
+          "queries": [
+            "read:mesh_concepts"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/sourceId",
+          "columns": [
+            "mesh_concepts.source_id"
+          ],
+          "queries": [
+            "read:mesh_concepts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "mesh_concepts",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/broaderIds/*",
+          "columns": [
+            "mesh_broaders.broader_id"
+          ],
+          "queries": [
+            "read:mesh_broaders"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "mesh_broaders",
+              "fromColumns": [
+                "broader_id"
+              ],
+              "targetTable": "mesh_concepts",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/treeNumbers/*",
+          "columns": [
+            "mesh_tree_numbers.tree_number"
+          ],
+          "queries": [
+            "read:mesh_tree_numbers"
+          ],
+          "locale": "neutral",
+          "relations": []
+        }
+      ]
+    },
+    "substance.chebi-class": {
+      "table": "chebi_classes",
+      "query": "substance.chebi-class",
+      "fields": [
+        {
+          "field": "/data/code",
+          "columns": [
+            "chebi_classes.code"
+          ],
+          "queries": [
+            "read:chebi_classes"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/version",
+          "columns": [
+            "chebi_classes.version"
+          ],
+          "queries": [
+            "read:chebi_classes"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/sourceId",
+          "columns": [
+            "chebi_classes.source_id"
+          ],
+          "queries": [
+            "read:chebi_classes"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "chebi_classes",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/kind",
+          "columns": [
+            "chebi_classes.kind"
+          ],
+          "queries": [
+            "read:chebi_classes"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/parentIds/*",
+          "columns": [
+            "chebi_relations.target_id"
+          ],
+          "queries": [
+            "read:chebi_relations"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "chebi_relations",
+              "fromColumns": [
+                "target_id"
+              ],
+              "targetTable": "chebi_classes",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/roleIds/*",
+          "columns": [
+            "chebi_relations.target_id"
+          ],
+          "queries": [
+            "read:chebi_relations"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "chebi_relations",
+              "fromColumns": [
+                "target_id"
+              ],
+              "targetTable": "chebi_classes",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        }
+      ]
+    },
+    "catalog.regulatory-concept": {
+      "table": "regulatory_concepts",
+      "query": "catalog.regulatory-concept",
+      "fields": [
+        {
+          "field": "/data/system",
+          "columns": [
+            "regulatory_concepts.system"
+          ],
+          "queries": [
+            "read:regulatory_concepts"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/code",
+          "columns": [
+            "regulatory_concepts.code"
+          ],
+          "queries": [
+            "read:regulatory_concepts"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/codeOrigin",
+          "columns": [
+            "regulatory_concepts.code_origin"
+          ],
+          "queries": [
+            "read:regulatory_concepts"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/version",
+          "columns": [
+            "regulatory_concepts.version"
+          ],
+          "queries": [
+            "read:regulatory_concepts"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/kind",
+          "columns": [
+            "regulatory_concepts.kind"
+          ],
+          "queries": [
+            "read:regulatory_concepts"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/authorityId",
+          "columns": [
+            "regulatory_concepts.authority_id"
+          ],
+          "queries": [
+            "read:regulatory_concepts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "regulatory_concepts",
+              "fromColumns": [
+                "authority_id"
+              ],
+              "targetTable": "organizations",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/jurisdictionIds/*",
+          "columns": [
+            "regulatory_jurisdictions.place_id"
+          ],
+          "queries": [
+            "read:regulatory_jurisdictions"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "regulatory_jurisdictions",
+              "fromColumns": [
+                "place_id"
+              ],
+              "targetTable": "places",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/sourceId",
+          "columns": [
+            "regulatory_concepts.source_id"
+          ],
+          "queries": [
+            "read:regulatory_concepts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "regulatory_concepts",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/broaderIds/*",
+          "columns": [
+            "regulatory_broaders.broader_id"
+          ],
+          "queries": [
+            "read:regulatory_broaders"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "regulatory_broaders",
+              "fromColumns": [
+                "broader_id"
+              ],
+              "targetTable": "regulatory_concepts",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/assignmentMode",
+          "columns": [
+            "regulatory_concepts.assignment_mode"
+          ],
+          "queries": [
+            "read:regulatory_concepts"
+          ],
+          "locale": "neutral",
+          "relations": []
+        }
+      ]
+    },
+    "life.entry": {
+      "table": "life_entries",
+      "query": "life.entry",
+      "fields": [
+        {
+          "field": "/data/classification/id",
+          "columns": [
+            "life_entries.classification_id"
+          ],
+          "queries": [
+            "read:life_entries"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "life_entries",
+              "fromColumns": [
+                "classification_id",
+                "classification_profile"
+              ],
+              "targetTable": "entities",
+              "targetColumns": [
+                "id",
+                "profile"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/classification/profile",
+          "columns": [
+            "life_entries.classification_profile"
+          ],
+          "queries": [
+            "read:life_entries"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "life_entries",
+              "fromColumns": [
+                "classification_id",
+                "classification_profile"
+              ],
+              "targetTable": "entities",
+              "targetColumns": [
+                "id",
+                "profile"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/parentEntryId",
+          "columns": [
+            "life_entries.parent_entry_id"
+          ],
+          "queries": [
+            "read:life_entries"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "life_entries",
+              "fromColumns": [
+                "parent_entry_id"
+              ],
+              "targetTable": "life_entries",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/vocabularyId",
+          "columns": [
+            "selections.vocabulary_id"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selections",
+              "fromColumns": [
+                "vocabulary_id"
+              ],
+              "targetTable": "vocabularies",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/classifications/*/conceptIds/*",
+          "columns": [
+            "selection_concepts.concept_id"
+          ],
+          "queries": [
+            "read:selection_concepts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selection_concepts",
+              "fromColumns": [
+                "vocabulary_id",
+                "concept_id"
+              ],
+              "targetTable": "concepts",
+              "targetColumns": [
+                "vocabulary_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/features/origin/status",
+          "columns": [
+            "life_origins.status"
+          ],
+          "queries": [
+            "read:life_origins"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/features/origin/placeIds/*",
+          "columns": [
+            "life_origin_places.place_id"
+          ],
+          "queries": [
+            "read:life_origin_places"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "life_origin_places",
+              "fromColumns": [
+                "place_id"
+              ],
+              "targetTable": "places",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/features/size/vocabularyId",
+          "columns": [
+            "selections.vocabulary_id"
+          ],
+          "queries": [
+            "read:selections"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selections",
+              "fromColumns": [
+                "vocabulary_id"
+              ],
+              "targetTable": "vocabularies",
+              "targetColumns": [
+                "entity_id"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/features/size/conceptIds/*",
+          "columns": [
+            "selection_concepts.concept_id"
+          ],
+          "queries": [
+            "read:selection_concepts"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "selection_concepts",
+              "fromColumns": [
+                "vocabulary_id",
+                "concept_id"
+              ],
+              "targetTable": "concepts",
+              "targetColumns": [
+                "vocabulary_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        },
+        {
+          "field": "/data/features/measurements/*/kind",
+          "columns": [
+            "life_measurements.kind"
+          ],
+          "queries": [
+            "read:life_measurements"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/features/measurements/*/range/min",
+          "columns": [
+            "life_measurements.min_value"
+          ],
+          "queries": [
+            "read:life_measurements"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "life_measurements",
+              "fromColumns": [
+                "min_value"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/features/measurements/*/range/max",
+          "columns": [
+            "life_measurements.max_value"
+          ],
+          "queries": [
+            "read:life_measurements"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "life_measurements",
+              "fromColumns": [
+                "max_value"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/features/measurements/*/range/unit",
+          "columns": [
+            "life_measurements.unit"
+          ],
+          "queries": [
+            "read:life_measurements"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/features/measurements/*/context/sex",
+          "columns": [
+            "life_measurements.sex"
+          ],
+          "queries": [
+            "read:life_measurements"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/features/measurements/*/context/lifeStage",
+          "columns": [
+            "life_measurements.life_stage"
+          ],
+          "queries": [
+            "read:life_measurements"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/features/measurements/*/context/age/basis",
+          "columns": [
+            "life_measurements.age_basis"
+          ],
+          "queries": [
+            "read:life_measurements"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/features/measurements/*/context/age/unit",
+          "columns": [
+            "life_measurements.age_unit"
+          ],
+          "queries": [
+            "read:life_measurements"
+          ],
+          "locale": "neutral",
+          "relations": []
+        },
+        {
+          "field": "/data/features/measurements/*/context/age/min",
+          "columns": [
+            "life_measurements.age_min"
+          ],
+          "queries": [
+            "read:life_measurements"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "life_measurements",
+              "fromColumns": [
+                "age_min"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/features/measurements/*/context/age/max",
+          "columns": [
+            "life_measurements.age_max"
+          ],
+          "queries": [
+            "read:life_measurements"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "life_measurements",
+              "fromColumns": [
+                "age_max"
+              ],
+              "targetTable": "numbers",
+              "targetColumns": [
+                "value"
+              ],
+              "scope": "global"
+            }
+          ]
+        },
+        {
+          "field": "/data/features/measurements/*/sourceId",
+          "columns": [
+            "life_measurements.source_id"
+          ],
+          "queries": [
+            "read:life_measurements"
+          ],
+          "locale": "neutral",
+          "relations": [
+            {
+              "fromTable": "life_measurements",
+              "fromColumns": [
+                "entity_id",
+                "source_id"
+              ],
+              "targetTable": "sources",
+              "targetColumns": [
+                "entity_id",
+                "id"
+              ],
+              "scope": "owner"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "queries": {
+    "knowledge.vocabulary": "SELECT id, parent_id, position, role, name FROM concepts WHERE vocabulary_id = :id ORDER BY parent_id, position",
+    "geo.place": "SELECT entity_id, kind, parent_id, latitude, longitude FROM places WHERE entity_id = :id",
+    "life.taxon": "WITH RECURSIVE ancestors(id, parent_id, rank, depth) AS (SELECT entity_id,parent_id,rank,0 FROM life_taxa WHERE entity_id=:id UNION ALL SELECT t.entity_id,t.parent_id,t.rank,a.depth+1 FROM life_taxa t JOIN ancestors a ON t.entity_id=a.parent_id) SELECT * FROM ancestors ORDER BY depth",
+    "life.breed-classification": "SELECT b.entity_id, b.taxon_id, t.scientific_name FROM breed_classifications b JOIN life_taxa t ON t.entity_id=b.taxon_id WHERE b.entity_id=:id",
+    "life.entry": "SELECT l.entity_id,l.classification_id,l.classification_profile,e.name FROM life_entries l JOIN entities e ON e.id=l.entity_id WHERE l.classification_id=:id ORDER BY e.normalized_name,e.id",
+    "substance.definition": "SELECT s.entity_id,e.name,c.concept_id,c.relation,c.system,c.code FROM substances s JOIN entities e ON e.id=s.entity_id LEFT JOIN substance_classifications c ON c.entity_id=s.entity_id WHERE s.entity_id=:id ORDER BY c.position",
+    "condition.monograph": "SELECT c.entity_id,m.concept_id,t.taxon_id,t.role FROM conditions c LEFT JOIN condition_mesh m ON m.entity_id=c.entity_id LEFT JOIN condition_taxa t ON t.entity_id=c.entity_id WHERE c.entity_id=:id ORDER BY m.position,t.role,t.position",
+    "catalog.organization": "SELECT o.entity_id,o.website,p.role,p.place_id,p.address FROM organizations o LEFT JOIN organization_places p ON p.entity_id=o.entity_id WHERE o.entity_id=:id ORDER BY p.role,p.position",
+    "catalog.product": "SELECT c.entity_id,c.id,c.substance_id,e.name,c.numerator,c.numerator_unit,c.denominator,c.denominator_unit FROM product_components c JOIN entities e ON e.id=c.substance_id WHERE c.entity_id=:id ORDER BY c.position",
+    "clinical.protocol": "SELECT p.entity_id,s.id,s.position,s.name,s.interval_value,s.interval_unit,s.interval_basis FROM protocols p JOIN protocol_steps s ON s.entity_id=p.entity_id WHERE p.entity_id=:id ORDER BY s.position",
+    "knowledge.mesh-concept": "SELECT m.entity_id,m.code,m.version,b.broader_id,n.tree_number FROM mesh_concepts m LEFT JOIN mesh_broaders b ON b.entity_id=m.entity_id LEFT JOIN mesh_tree_numbers n ON n.entity_id=m.entity_id WHERE m.entity_id=:id ORDER BY b.position,n.position",
+    "substance.chebi-class": "SELECT c.entity_id,c.code,c.kind,r.relation,r.target_id FROM chebi_classes c LEFT JOIN chebi_relations r ON r.entity_id=c.entity_id WHERE c.entity_id=:id ORDER BY r.position",
+    "catalog.regulatory-concept": "SELECT r.entity_id,r.system,r.code,r.version,r.kind,r.authority_id,j.place_id FROM regulatory_concepts r JOIN regulatory_jurisdictions j ON j.entity_id=r.entity_id WHERE r.entity_id=:id ORDER BY j.position",
+    "search": "SELECT id,profile,name FROM entities WHERE profile=:profile AND normalized_name>=:prefix AND normalized_name<:end ORDER BY normalized_name,id LIMIT :limit",
+    "identity": "SELECT id,profile,name FROM entities WHERE id=:id",
+    "page": "SELECT id,locale,status,markdown,html FROM documents WHERE entity_id=:id ORDER BY id",
+    "resources": "SELECT r.id,r.kind,r.use,r.alt,v.locale,v.mime_type,v.sha256,o.bytes FROM resources r JOIN resource_variants v ON v.entity_id=r.entity_id AND v.resource_id=r.id JOIN media_objects o ON o.sha256=v.sha256 WHERE r.entity_id=:id ORDER BY r.position,v.position",
+    "regulation": "SELECT r.concept_id,c.kind,r.authority_id,r.jurisdiction_id,r.as_of,r.scope,r.authorization_id,r.notes FROM product_regulatory r JOIN regulatory_concepts c ON c.entity_id=r.concept_id WHERE r.entity_id=:id AND r.jurisdiction_id=:place ORDER BY r.position",
+    "sources": "SELECT s.id,s.title,s.url,s.license_name,s.license_url,a.name FROM sources s LEFT JOIN source_authors a ON a.entity_id=s.entity_id AND a.source_id=s.id WHERE s.entity_id=:id ORDER BY s.id,a.position",
+    "read:catalog_metadata": "SELECT singleton,schema_version,locale,content_digest FROM catalog_metadata WHERE singleton=:id",
+    "read:profiles": "SELECT profile,schema_version FROM profiles WHERE profile=:id ORDER BY schema_version",
+    "read:content_licenses": "SELECT source_root,spdx,url,notice FROM content_licenses WHERE source_root=:id",
+    "read:entities": "SELECT id,profile,schema_version,source_root,name,normalized_name,summary FROM entities WHERE id=:id",
+    "read:aliases": "SELECT entity_id,position,name,normalized_name FROM aliases WHERE entity_id=:id ORDER BY position",
+    "read:sources": "SELECT entity_id,id,title,url,license_name,license_url,published,accessed FROM sources WHERE entity_id=:id ORDER BY id",
+    "read:source_authors": "SELECT entity_id,source_id,position,name FROM source_authors WHERE entity_id=:id ORDER BY source_id,position",
+    "read:identifiers": "SELECT entity_id,position,system,value,version,source_id FROM identifiers WHERE entity_id=:id ORDER BY position",
+    "read:external_matches": "SELECT entity_id,position,relation,system,value,version,source_id FROM external_matches WHERE entity_id=:id ORDER BY position",
+    "read:numbers": "SELECT value,coefficient,exponent FROM numbers WHERE value=:id",
+    "read:vocabularies": "SELECT entity_id,profile,purpose,structure,selection_min,selection_max FROM vocabularies WHERE entity_id=:id",
+    "read:vocabulary_scopes": "SELECT entity_id,position,scope,schema_version FROM vocabulary_scopes WHERE entity_id=:id ORDER BY position",
+    "read:concepts": "SELECT vocabulary_id,id,parent_id,position,role,name FROM concepts WHERE vocabulary_id=:id ORDER BY parent_id,position,id",
+    "read:concept_aliases": "SELECT vocabulary_id,concept_id,position,name FROM concept_aliases WHERE vocabulary_id=:id ORDER BY concept_id,position",
+    "read:concept_matches": "SELECT vocabulary_id,concept_id,position,relation,target_vocabulary_id,target_concept_id FROM concept_matches WHERE vocabulary_id=:id ORDER BY concept_id,position",
+    "read:selections": "SELECT entity_id,field,position,vocabulary_id,source_id,context_scope,context_as_of FROM selections WHERE entity_id=:id ORDER BY field,position",
+    "read:selection_concepts": "SELECT entity_id,field,selection_position,vocabulary_id,position,concept_id FROM selection_concepts WHERE entity_id=:id ORDER BY field,selection_position,position",
+    "read:selection_places": "SELECT entity_id,field,selection_position,position,place_id FROM selection_places WHERE entity_id=:id ORDER BY field,selection_position,position",
+    "read:places": "SELECT entity_id,profile,kind,parent_id,latitude,longitude FROM places WHERE entity_id=:id",
+    "read:life_taxa": "SELECT entity_id,profile,scientific_name,rank,taxonomic_status,parent_id,accepted_id,name_source_id,nomenclatural_code FROM life_taxa WHERE entity_id=:id",
+    "read:breed_classifications": "SELECT entity_id,profile,taxon_id FROM breed_classifications WHERE entity_id=:id",
+    "read:life_entries": "SELECT entity_id,profile,classification_id,classification_profile,parent_entry_id FROM life_entries WHERE entity_id=:id",
+    "read:life_origins": "SELECT entity_id,status FROM life_origins WHERE entity_id=:id",
+    "read:life_origin_places": "SELECT entity_id,position,place_id FROM life_origin_places WHERE entity_id=:id ORDER BY position",
+    "read:life_measurements": "SELECT entity_id,position,kind,min_value,max_value,unit,sex,life_stage,age_basis,age_unit,age_min,age_max,source_id FROM life_measurements WHERE entity_id=:id ORDER BY position",
+    "read:substances": "SELECT entity_id,profile,nature,composition_kind,definition_source_id FROM substances WHERE entity_id=:id",
+    "read:substance_names": "SELECT entity_id,position,system,name,language,status,code,source_id FROM substance_names WHERE entity_id=:id ORDER BY position",
+    "read:substance_classifications": "SELECT entity_id,position,system,code,version,source_id,concept_id,concept_profile,relation FROM substance_classifications WHERE entity_id=:id ORDER BY position",
+    "read:substance_relationships": "SELECT entity_id,position,relation,substance_id,source_id FROM substance_relationships WHERE entity_id=:id ORDER BY position",
+    "read:mesh_concepts": "SELECT entity_id,profile,code,version,source_id FROM mesh_concepts WHERE entity_id=:id",
+    "read:mesh_broaders": "SELECT entity_id,position,broader_id FROM mesh_broaders WHERE entity_id=:id ORDER BY position",
+    "read:mesh_tree_numbers": "SELECT entity_id,position,tree_number FROM mesh_tree_numbers WHERE entity_id=:id ORDER BY position",
+    "read:chebi_classes": "SELECT entity_id,profile,code,version,kind,source_id FROM chebi_classes WHERE entity_id=:id",
+    "read:chebi_relations": "SELECT entity_id,position,relation,target_id FROM chebi_relations WHERE entity_id=:id ORDER BY position",
+    "read:conditions": "SELECT entity_id,profile,definition_source_id FROM conditions WHERE entity_id=:id",
+    "read:condition_taxa": "SELECT entity_id,position,role,taxon_id,source_id FROM condition_taxa WHERE entity_id=:id ORDER BY role,position",
+    "read:condition_substances": "SELECT entity_id,position,substance_id,source_id FROM condition_substances WHERE entity_id=:id ORDER BY position",
+    "read:condition_mesh": "SELECT entity_id,position,concept_id,relation,source_id FROM condition_mesh WHERE entity_id=:id ORDER BY position",
+    "read:organizations": "SELECT entity_id,profile,definition_source_id,website FROM organizations WHERE entity_id=:id",
+    "read:organization_contacts": "SELECT entity_id,position,purpose,email,telephone,source_id FROM organization_contacts WHERE entity_id=:id ORDER BY position",
+    "read:organization_places": "SELECT entity_id,position,role,place_id,address,source_id FROM organization_places WHERE entity_id=:id ORDER BY role,position",
+    "read:products": "SELECT entity_id,profile,kind,definition_source_id,content_unit FROM products WHERE entity_id=:id",
+    "read:product_organizations": "SELECT entity_id,position,organization_id,role,source_id FROM product_organizations WHERE entity_id=:id ORDER BY position",
+    "read:product_taxa": "SELECT entity_id,position,taxon_id,source_id FROM product_taxa WHERE entity_id=:id ORDER BY position",
+    "read:product_targets": "SELECT entity_id,position,target_id,target_profile,vocabulary_id,purpose,source_id FROM product_targets WHERE entity_id=:id ORDER BY position",
+    "read:product_target_concepts": "SELECT entity_id,target_position,vocabulary_id,position,concept_id FROM product_target_concepts WHERE entity_id=:id ORDER BY target_position,position",
+    "read:product_formulations": "SELECT entity_id FROM product_formulations WHERE entity_id=:id",
+    "read:product_components": "SELECT entity_id,id,position,substance_id,role,source_id,numerator,numerator_unit,denominator,denominator_unit FROM product_components WHERE entity_id=:id ORDER BY position,id",
+    "read:product_presentations": "SELECT entity_id,id,position,name,package_count,content_value,content_unit,source_id,gtin FROM product_presentations WHERE entity_id=:id ORDER BY position,id",
+    "read:presentation_availability": "SELECT entity_id,presentation_id,position,place_id,status,as_of,source_id FROM presentation_availability WHERE entity_id=:id ORDER BY presentation_id,position",
+    "read:product_authorizations": "SELECT entity_id,id,position,identifier_system,identifier_value,identifier_version,authority_id,holder_id,jurisdiction_id,source_id FROM product_authorizations WHERE entity_id=:id ORDER BY position,id",
+    "read:authorization_presentations": "SELECT entity_id,authorization_id,position,presentation_id FROM authorization_presentations WHERE entity_id=:id ORDER BY authorization_id,position",
+    "read:product_market_areas": "SELECT entity_id,position,place_id,source_id FROM product_market_areas WHERE entity_id=:id ORDER BY position",
+    "read:product_life_stages": "SELECT entity_id,position,stage,source_id FROM product_life_stages WHERE entity_id=:id ORDER BY position",
+    "read:product_spectra": "SELECT entity_id,kind,source_id FROM product_spectra WHERE entity_id=:id",
+    "read:regulatory_concepts": "SELECT entity_id,profile,system,code,code_origin,version,kind,authority_id,source_id,assignment_mode FROM regulatory_concepts WHERE entity_id=:id",
+    "read:regulatory_jurisdictions": "SELECT entity_id,position,place_id FROM regulatory_jurisdictions WHERE entity_id=:id ORDER BY position",
+    "read:regulatory_broaders": "SELECT entity_id,position,broader_id FROM regulatory_broaders WHERE entity_id=:id ORDER BY position",
+    "read:product_regulatory": "SELECT entity_id,position,concept_id,jurisdiction_id,authority_id,as_of,source_id,scope,authorization_id,valid_from,valid_until,notes FROM product_regulatory WHERE entity_id=:id ORDER BY position",
+    "read:regulatory_presentations": "SELECT entity_id,regulatory_position,position,presentation_id FROM regulatory_presentations WHERE entity_id=:id ORDER BY regulatory_position,position",
+    "read:protocols": "SELECT entity_id,profile,kind,definition_source_id FROM protocols WHERE entity_id=:id",
+    "read:protocol_applicability": "SELECT entity_id,position,subject_id,subject_profile,source_id FROM protocol_applicability WHERE entity_id=:id ORDER BY position",
+    "read:protocol_product_options": "SELECT entity_id,position,product_id,presentation_id,source_id FROM protocol_product_options WHERE entity_id=:id ORDER BY position",
+    "read:protocol_substance_options": "SELECT entity_id,position,substance_id,source_id FROM protocol_substance_options WHERE entity_id=:id ORDER BY position",
+    "read:protocol_indications": "SELECT entity_id,position,condition_id,source_id FROM protocol_indications WHERE entity_id=:id ORDER BY position",
+    "read:protocol_starts": "SELECT entity_id,kind,age_basis,age_unit,age_min,age_max,condition_id,source_id FROM protocol_starts WHERE entity_id=:id",
+    "read:protocol_steps": "SELECT entity_id,id,position,kind,name,summary,source_id,interval_basis,interval_unit,interval_value FROM protocol_steps WHERE entity_id=:id ORDER BY position,id",
+    "read:protocol_dosages": "SELECT entity_id,step_id,position,target_id,target_profile,amount_value,amount_unit,per_body_mass_value,per_body_mass_unit,route_vocabulary_id,route_concept_id,source_id FROM protocol_dosages WHERE entity_id=:id ORDER BY step_id,position",
+    "read:protocol_endings": "SELECT entity_id,kind,from_step_id,mode,additional_cycles FROM protocol_endings WHERE entity_id=:id",
+    "read:protocol_durations": "SELECT entity_id,basis,unit,value,source_id FROM protocol_durations WHERE entity_id=:id",
+    "read:protocol_reviews": "SELECT entity_id,reviewer,reviewed_on FROM protocol_reviews WHERE entity_id=:id",
+    "read:protocol_review_sources": "SELECT entity_id,position,source_id FROM protocol_review_sources WHERE entity_id=:id ORDER BY position",
+    "read:documents": "SELECT entity_id,id,locale,status,markdown,html FROM documents WHERE entity_id=:id ORDER BY id",
+    "read:document_sections": "SELECT entity_id,document_id,id,position,title,markdown,html FROM document_sections WHERE entity_id=:id ORDER BY document_id,position,id",
+    "read:section_sources": "SELECT entity_id,document_id,section_id,position,source_id FROM section_sources WHERE entity_id=:id ORDER BY document_id,section_id,position",
+    "read:resources": "SELECT entity_id,id,position,kind,use,alt,caption,license_name,license_url FROM resources WHERE entity_id=:id ORDER BY position,id",
+    "read:resource_creators": "SELECT entity_id,resource_id,position,name FROM resource_creators WHERE entity_id=:id ORDER BY resource_id,position",
+    "read:resource_sources": "SELECT entity_id,resource_id,position,source_id FROM resource_sources WHERE entity_id=:id ORDER BY resource_id,position",
+    "read:media_objects": "SELECT sha256,bytes FROM media_objects WHERE sha256=:id",
+    "read:resource_variants": "SELECT entity_id,resource_id,position,locale,mime_type,sha256 FROM resource_variants WHERE entity_id=:id ORDER BY resource_id,position",
+    "read:document_references": "SELECT entity_id,document_id,position,kind,target_id,source_id,section_id,resource_id,url FROM document_references WHERE entity_id=:id ORDER BY document_id,position"
+  }
+}
