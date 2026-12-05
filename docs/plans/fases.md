@@ -2,18 +2,24 @@
 
 ## Trabalho Atual — Comece Aqui
 
-O [roteiro de conteúdos: DuckDB, Rails e app](knowledge-server/README.md)
-orienta o trabalho da branch `knowledge-duckdb`. A fonte reformada e seus
-contratos estão no repositório `veterinary-clinic-data`. A base Rails está
-implementada; a integração da fonte composta com o produtor é a próxima entrega.
+**Executar [P01 — Organização modular, acervos e contratos](../../../veterinary-clinic-data/docs/plans/knowledge-producer/01-producer-contract.md)
+no repositório `veterinary-clinic-data`.**
 
-**Executar o [motor único de validação — fase 02](../../../veterinary-clinic-data/docs/plans/knowledge-validator/02-extract-validator.md), no repositório de dados.**
-Após a entrega desse pacote, retomar a [fase 02 do servidor](knowledge-server/02-source-revisions.md).
-Depois, ativar captura/build e comprovar editoriais, mídia, idiomas e escala pelo
-servidor. O formato incremental depende dessas provas. O
-[state](knowledge-server/state.md) registra o aceite de cada fase.
+O [plano do produtor](../../../veterinary-clinic-data/docs/plans/knowledge-producer/README.md)
+reúne motor Python, validação, DuckDB, SQLite, mídia, deltas e sua imagem Docker.
+A P01 organiza o monólito modular e os três acervos em `data/`, com gates próprios.
+Depois de P01–P07, executar H02–H07 do
+[hub de conhecimento](knowledge-server/README.md): recebimento, publicação,
+consumo/atualização no app e ensaio das duas imagens na máquina local.
+
+O validador e a infraestrutura Rails têm aceite. O
+[aproveitamento da fase 02](knowledge-server/phase-02-review.md) preserva as
+provas úteis; o [state do produtor](../../../veterinary-clinic-data/docs/plans/knowledge-producer/state.md)
+e o [state do hub](knowledge-server/state.md) registram a implementação pendente.
+VPS e CI de executáveis permanecem iniciativas futuras.
 
 ## Demais Iniciativas Do Projeto
+
 
 A lista abaixo é uma visão geral do projeto, não a ordem de execução do trabalho
 de conteúdos. Cada iniciativa mantém seu próprio escopo.

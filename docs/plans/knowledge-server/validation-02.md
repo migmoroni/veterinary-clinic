@@ -4,7 +4,7 @@ Data: 2026-12-04. Resultado: **PASS**.
 
 ## Entrega
 
-O [contrato SQLite](sqlite-contract.md) fecha versão 2, identidades globais/locais,
+O [contrato SQLite](../../../../veterinary-clinic-data/docs/knowledge-sqlite-contract.md) fecha versão 2, identidades globais/locais,
 precisão, locale, digest, referências privadas e templates. O
 [DDL único proposto](contracts/catalog.sql) contém 81 tabelas STRICT/WITHOUT ROWID,
 PKs não nulas, FKs tipadas/qualificadas, checks, índices e restrições de locale.
@@ -116,7 +116,9 @@ fora do Git em `pipeline/.artifacts/validator/`.
 
 ## Handoff
 
-Fase 02 concluída. A [fase 03](03-duckdb-build.md) ativa os contratos na captura e
-no build, move o DDL para o caminho canônico e remove as partes substituídas.
-Este aceite não comprova o produtor completo com os novos perfis, o consumo pelo
-app, publicação, delta ou empacotamento Docker/Kamal.
+Os resultados acima comprovam os contratos e a invocação descritos neste relatório.
+O [mapa de aproveitamento](phase-02-review.md) define seu uso no produtor e a
+retirada da integração autoral no hub. A próxima execução é
+[P01 nos dados](../../../../veterinary-clinic-data/docs/plans/knowledge-producer/01-producer-contract.md).
+H02 exige novo aceite do contrato de pacotes. Este relatório não comprova o
+produtor completo, recebimento, consumo pelo app, publicação, delta ou as imagens.

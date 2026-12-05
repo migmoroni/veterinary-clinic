@@ -72,8 +72,8 @@ backend operacional do produto SaaS.
 
 Ele deve concentrar:
 
-- API Rails para operar captura, validação, build e publicação de conteúdos;
-- jobs que executam DuckDB pelo componente interno `apps/hub-server/pipeline`;
+- API Rails para recebimento, verificação, publicação e distribuição de pacotes;
+- jobs de recebimento/publicação com artefatos produzidos externamente;
 - um catálogo SQLite por locale e objetos de mídia compartilhados por hash;
 - manifests de versão, hashes, tamanho, changelog e compatibilidade;
 - updates completos ou incrementais de conteúdo para os apps.
@@ -83,8 +83,9 @@ futura fora do hub: o `vet-app` é buildado neste repositório pela CI do GitHub
 Actions e enviado ao Cloudflare R2 para download pelo site. O hub oferta somente
 os conteúdos adicionais que os apps podem obter.
 
-As fontes e mídias pertencem ao acervo externo `veterinary-clinic-data/knowledge`,
-sincronizado pela nuvem. O worker Rails executa DuckDB; o app consome SQLite.
+Fontes e mídias pertencem a `veterinary-clinic-data`, compondo taxonomias e um
+editorial. O motor Python/DuckDB nesse repositório produz os pacotes; Rails
+recebe/publica e o app consome SQLite. Produtor e hub têm imagens independentes.
 O contrato e os gates completos pertencem ao
 [plano do servidor de conhecimento](knowledge-server/README.md).
 
@@ -960,10 +961,10 @@ nao puxar codigo interno de `apps/vet-app`.
 - Outros apps futuros nao podem importar codigo de `apps/vet-app`.
 - `apps/hub-server` controla a operação pela API, modelos e jobs Rails; nao importa
   packages TypeScript, UI ou Tauri.
-- `apps/hub-server/pipeline` depende dos contratos declarativos do servidor, SQL
-  e ferramentas de build; nao importa o app ou engine e nao mantém API ou fila próprias.
-- Apps clientes e packages nao dependem de DuckDB nem do gerador em runtime.
-  O worker Rails executa a transformação interna e o hub publica artefatos validados.
+- O produtor em `veterinary-clinic-data` mantém contratos autorais, DuckDB,
+  projeções, DDL e empacotamento; não importa Rails, app ou engine.
+- Hub e app dependem somente dos contratos declarativos de artefatos e SQLite.
+  Seus runtimes não recebem Python/DuckDB; o hub verifica e publica pacotes prontos.
 
 ## Checks Funcionais Apos Movimentos
 

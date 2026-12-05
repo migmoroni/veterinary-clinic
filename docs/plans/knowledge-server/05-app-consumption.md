@@ -1,6 +1,6 @@
-# Fase 08 — Consumo Do Pacote No App
+# H05 — Consumo Do Pacote No App
 
-Estado: pendente. Dependência: [07](07-publication.md) aprovada.
+Estado: pendente. Dependência: [H04](04-publication.md) aprovada.
 Ler [state](state.md), [contratos](contracts.md) e [ADR 004](adr/004-catalog-and-private-references.md).
 
 ## 1. Especificação
@@ -11,7 +11,8 @@ obtém o conteúdo compatível no locale escolhido, mantendo uso offline do paco
 
 Adaptar catálogo, pesquisa, classificações, geografia, produtos, substâncias,
 condições, páginas taxonômicas, protocolos, fontes, mídia e referências clínicas.
-A matriz da fase 02 orienta os tipos, queries, repositories, serviços e componentes.
+A matriz do produtor verificada em H02 orienta tipos, queries, repositories,
+serviços e componentes.
 
 ## 2. Contrato/Schema
 
@@ -63,7 +64,8 @@ cargo test -p vet-engine --test knowledge_installation
 pnpm --filter vet-app test:run knowledge-consumption
 ```
 
-Exigir servidor/worker reais temporários e pacote gerado por eles. Registrar
-prova do executável sem conteúdo, primeira obtenção, consultas e uso offline.
+Exigir produtor real preparando artefatos fora do hub e servidor/worker reais
+recebendo/publicando esses pacotes. O runtime do hub não recebe fonte ou Python.
+Registrar prova do executável sem conteúdo, primeira obtenção, consultas e uso offline.
 Completar os [gates comuns](contracts.md#disciplina-e-gates-comuns).
-Próxima fase: [09](09-incremental-updates.md).
+Próxima: [H06](06-incremental-updates.md).

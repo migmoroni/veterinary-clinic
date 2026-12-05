@@ -1,31 +1,31 @@
-# Fonte Externa De Conhecimento
+# Fonte E Pacotes De Conhecimento
 
-A autoria vive no repositório próprio `veterinary-clinic-data`. JSON e Markdown
-seguem seus contratos; mídias podem ser materializadas pela sincronização de
-nuvem na máquina que opera o produtor. O monorepo contém Rails, pipeline e app.
+## Autoria E Produção
 
-## Composição E Autoria
+`veterinary-clinic-data` mantém dados, contratos e validador. O
+[plano do produtor](../../veterinary-clinic-data/docs/plans/knowledge-producer/README.md)
+organiza o motor completo de captura, validação, DuckDB, SQLite, documentos,
+mídias e deltas naquele repositório. Sua implementação está pendente.
 
 ```text
 veterinary-clinic-data/
   knowledge-taxonomies/             classificações compartilhadas
   knowledge/                        objetos oficiais
   knowledge-test/                   objetos demonstrativos
+  src/vet_knowledge/                motor Python e contratos
 ```
 
-Uma execução combina as taxonomias com um único editorial. Objetos e definições
-têm `_entity.json`, páginas em `_content/` e recursos locais em `_media/`.
-As pastas organizam a autoria; os IDs e campos explícitos definem as relações.
-`life.entry` referencia sua classificação sem limitar os objetos a Animalia nem
-a um rank terminal. Taxonomias também podem ter resumo, página, fontes e mídia.
+Uma execução combina as taxonomias com um editorial. Objetos/definições têm
+`_entity.json`, páginas em `_content/` e recursos locais em `_media/`.
+Pastas organizam a autoria; campos e IDs explícitos definem relações.
+`life.entry` referencia sua classificação sem limitar objetos a Animalia ou a
+um rank terminal. Taxonomias também têm descrições, páginas, fontes e mídia.
 
-Contratos, modelos e validações de autoria:
-
-- [Guia dos dados](../../veterinary-clinic-data/knowledge-authoring.md).
-- [Composição](../../veterinary-clinic-data/docs/source-composition.md).
-- [Contrato de entrada do produtor](../../veterinary-clinic-data/docs/knowledge-source-contract.md).
-
-No repositório de dados, com as dependências já preparadas:
+Referências: [autoria](../../veterinary-clinic-data/knowledge-authoring.md),
+[composição](../../veterinary-clinic-data/docs/source-composition.md),
+[entrada](../../veterinary-clinic-data/docs/knowledge-source-contract.md) e
+[validador instalado](../../veterinary-clinic-data/docs/validator-package.md).
+Com dependências já preparadas, os gates existentes dos dados incluem:
 
 ```sh
 mise run check
@@ -34,29 +34,22 @@ mise run check:duckdb
 mise run check:handoff
 ```
 
-A autoria oficial aceita fatos ausentes. O teste exemplifica a estrutura completa;
-seus fatos não recebem certificação clínica. Publicação exige seleção fechada e
-conteúdo suficiente no idioma escolhido.
+Esses gates comprovam autoria/leitura; os gates do produtor comprovam a geração
+completa. O oficial admite fatos ausentes; publicação exige seleção suficiente
+e fechada para o locale. O acervo de teste demonstra estrutura, sem certificação clínica.
 
-## Integração Com O Hub
+## Entrega Ao Hub E Ao App
 
-O [plano do motor único](../../veterinary-clinic-data/docs/plans/knowledge-validator/README.md)
-empacota código e contratos no repositório de dados, para autoria local e hub.
-Após sua entrega, o [plano do servidor](plans/knowledge-server/README.md) fixa e
-testa essa dependência na [fase 02](plans/knowledge-server/02-source-revisions.md).
-A [fase 03](plans/knowledge-server/03-duckdb-build.md) ativa a captura composta
-e o build juntos. O [state](plans/knowledge-server/state.md) registra as provas
-operacionais e a fase disponível; a aprovação da leitura no repositório de dados
-não comprova geração SQLite pelo hub.
+A fronteira é o [pacote pronto](../../veterinary-clinic-data/docs/knowledge-artifact-contract.md):
+SQLite por idioma, objetos, manifesto, proveniência/direitos e deltas quando
+disponíveis. O hub verifica/recebe e publica por operações separadas. Não lê a
+autoria ou executa o motor. O app é buildado sem catálogo e o obtém depois.
 
-O fluxo especificado é sincronizar/materializar arquivos, solicitar captura pelo
-Rails escolhendo o editorial, obter revisão imutável e solicitar build com seleção
-e locales explícitos. O servidor gera inventário e hashes, lê os originais pelo
-DuckDB e produz um SQLite por idioma com as mídias necessárias. A autoria não
-mantém inventário global. A operação usa estado externo e não escreve na fonte.
-O motor instalado valida autoria/publicação; Rails não mantém outra implementação
-dessas regras. A identidade do pacote é fixada separadamente da revisão do conteúdo.
+Ordem: [P01–P07](../../veterinary-clinic-data/docs/plans/knowledge-producer/README.md)
+→ [H02–H07](plans/knowledge-server/README.md). A
+[revisão da fase 02](plans/knowledge-server/phase-02-review.md) orienta o
+aproveitamento de contratos e a retirada do pipeline no hub.
 
-O app é empacotado sem conhecimento e obtém o pacote pela API após instalar,
-conforme a [fase 08](plans/knowledge-server/08-app-consumption.md). CI do executável
-e VPS seguem o [roteiro futuro de validação local](plans/future/local-knowledge-app-validation.md).
+O empacotamento usa duas imagens independentes e dados externos. Produtor é
+tarefa finita; hub mantém web/worker e distribui suas cópias verificadas. Ensaio
+local, VPS e CI do executável seguem o [roteiro futuro](plans/future/local-knowledge-app-validation.md).

@@ -1,47 +1,35 @@
-# ADR 002 — Imagem Do Hub E Ensaio Local Antes Da VPS
+# ADR 002 — Duas Imagens E Ensaio Local Antes Da VPS
 
-Status: decisão de arquitetura para implementação; empacotamento não iniciado.
+Status: adotada; empacotamento pendente em P07/H07.
 
 ## Decisão
 
-Manter o código no monorepo e empacotar `apps/hub-server` como uma imagem Docker
-independente, incluindo Rails, contratos, pipeline Python/DuckDB e dependências.
-API e worker executam essa imagem em containers distintos no mesmo host.
+Empacotar produtor Python/DuckDB no repositório dos dados e hub Rails no monorepo.
+Cada componente tem imagem independente. O produtor executa tarefa finita; web
+e worker usam a imagem Rails em containers separados. Duas imagens podem ocupar
+três containers enquanto houver geração. A mesma máquina/VPS pode executar todos.
 
-Versionar o Dockerfile, as exclusões do build e a configuração Kamal no hub.
-O Dockerfile define a imagem; Kamal coordena sua construção e implantação.
-O [builder](https://kamal-deploy.org/docs/configuration/builders/) permite
-definir contexto e Dockerfile; os
-[papéis](https://kamal-deploy.org/docs/configuration/roles/) definem web e worker.
+Acervo, workspace/outbox e estado do hub são externos às imagens. Fonte é
+somente leitura no produtor; inbox é somente leitura no hub. Cada componente
+escreve somente seu estado, e os arquivos registrados pelo hub são independentes
+da retenção do produtor. Segredos entram em execução.
 
-A [fase 10](../10-deployment.md) constrói e ensaia a imagem localmente. O comando
-[Kamal build dev](https://kamal-deploy.org/docs/commands/build/) gera a imagem no
-armazenamento local do Docker. Usar o alvo de produção, testar containers reais
-e conferir seus parâmetros contra a configuração Kamal resolvida. A conclusão
-não depende de VPS, domínio público, registry remoto ou CI hospedada.
-
-O acervo sincronizado é montado como somente leitura. Bancos operacionais e fila,
-revisões capturadas e artefatos usam armazenamento persistente fora dos containers;
-segredos são fornecidos em execução. Essas raízes são configuráveis. Docker
-documenta [bind mounts](https://docs.docker.com/engine/storage/bind-mounts/) e
-[volumes](https://docs.docker.com/engine/storage/volumes/) para esses acessos.
+Kamal define build/deploy da imagem Rails; o gerador é uma tarefa Docker própria.
+Não depender de API do produtor, Docker socket no Rails ou um scheduler adicional.
+Os [papéis Kamal](https://kamal-deploy.org/docs/configuration/roles/)
+definem web/worker; o [builder](https://kamal-deploy.org/docs/configuration/builders/)
+fecha contexto/Dockerfile. Armazenamento segue [volumes](https://docs.docker.com/engine/storage/volumes/)
+e [bind mounts](https://docs.docker.com/engine/storage/bind-mounts/).
 
 ## Motivo E Consequências
 
-A VPS será contratada posteriormente. O empacotamento precisa ser verificável
-na máquina do autor, com as mesmas dependências e o mesmo fluxo operacional
-previstos para o servidor. Atualizar a imagem e atualizar o acervo são operações
-independentes; recriar os containers preserva os dados persistentes.
+O produtor tem dependências, versões e limites próprios. Conteúdo é atualizado
+pela entrega dos pacotes. A operação local prova as mesmas imagens/mounts do
+cenário previsto para uma VPS, sem exigir contratação ou publicação externa.
+Manter duas imagens tem custo explícito de build e identificação dos artefatos.
 
-Na implantação futura, Kamal entrega a imagem por um registry e a VPS a executa;
-o runtime não requer o restante do monorepo. Versões, origem do código, arquitetura
-e identidade da imagem fazem parte da evidência de cada build. A arquitetura da
-VPS precisa corresponder à imagem validada; outra arquitetura exige novo ensaio.
-
-## Fronteiras
-
-Configuração/build Kamal e execução local não comprovam deploy remoto via SSH,
-registry ou HTTPS público. Essa implantação depende de destino e solicitação
-específicos e recebe seus próprios testes. A imagem do hub não inclui acervo,
-bancos persistentes, segredos ou os executáveis do `vet-app`. A CI futura do app
-permanece no fluxo GitHub Actions → R2 → site.
+[P07](../../../../../veterinary-clinic-data/docs/plans/knowledge-producer/07-container-and-delivery.md)
+prova o produtor isolado; [H07](../07-deployment.md) prova o fluxo conjunto.
+Kamal build local e containers não comprovam SSH, registry ou HTTPS remoto.
+Esses itens recebem destino e aceite quando solicitados. A CI do executável
+permanece GitHub Actions → R2 → site, independente dos conteúdos.

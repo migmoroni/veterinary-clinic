@@ -12,8 +12,9 @@ operacional é distinto dos catálogos públicos e criado por DDL em banco vazio
 
 Usar as versões de `apps/hub-server/mise.toml`, `Gemfile` e `Gemfile.lock`:
 Ruby 4.0.10, Rails 8.1.4.1 e Bundler/RubyGems 4.0.20. Manter autenticação Bearer,
-`no-store`, health/status e erros sem segredos. Fonte e estado são externos e
-disjuntos. Os detalhes da composição da fonte são fechados na fase 02.
+`no-store`, health/status e erros sem segredos. Raízes operacionais são externas e
+disjuntas. A configuração de inbox e recebimento é fechada em H02/H03;
+o aceite desta fase é restrito à infraestrutura já implementada.
 
 O schema canônico inclui a fila oficial. Registro e enqueue usam a mesma
 transação, com rollback em falha. Banco não é preparado no boot; não há migrations.
@@ -40,5 +41,5 @@ mise exec -- bin/rails test test/integration/platform_test.rb test/jobs/persiste
 A [validação dos dados](../../../../veterinary-clinic-data/docs/plans/knowledge-reform/validation-life-entry.md)
 registra também o gate geral do workspace e os testes atuais do hub em PASS.
 Isso aprova a infraestrutura, sem afirmar integração da fonte reformada.
-Próxima etapa: [entrega do motor único](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/README.md).
-Depois, executar a [fase 02](02-source-revisions.md).
+Próxima execução global: [P01 do produtor](../../../../veterinary-clinic-data/docs/plans/knowledge-producer/01-producer-contract.md).
+Após P07, executar [H02](02-package-contract.md).

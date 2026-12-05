@@ -4,12 +4,13 @@ API Rails com Active Record, SQLite operacional e Active Job/Solid Queue.
 A web e o worker usam processos distintos e o mesmo SQLite. O status consulta
 armazenamento; não afirma que um worker está ativo.
 
-A integração da fonte composta (`knowledge-taxonomies` com `knowledge` ou
-`knowledge-test`) segue o [plano do servidor](../../docs/plans/knowledge-server/README.md).
-O [state](../../docs/plans/knowledge-server/state.md) aponta primeiro a entrega do
-motor único no repositório de dados. Depois, a fase 02 fixa/testa essa dependência;
-a ativação conjunta da captura e do build está na fase 03. A fonte reformada
-recebe seu aceite operacional nesses gates, além das validações de autoria.
+A próxima implementação segue o [plano do servidor](../../docs/plans/knowledge-server/README.md):
+receber pacotes prontos do produtor mantido em `veterinary-clinic-data`.
+O [state](../../docs/plans/knowledge-server/state.md) indica executar P01–P07 nos
+dados antes de H02/H03. O [mapa da fase 02](../../docs/plans/knowledge-server/phase-02-review.md)
+identifica os contratos/provas aproveitados e a retirada da produção no hub.
+Os comandos abaixo descrevem o código operacional presente; sua substituição
+pelo recebimento e a revisão deste guia pertencem a H03.
 
 ## Ambiente
 

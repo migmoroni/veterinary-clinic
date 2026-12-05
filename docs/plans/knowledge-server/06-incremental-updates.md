@@ -1,13 +1,14 @@
-# Fase 09 — Atualização Incremental No App
+# H06 — Atualização Incremental No App
 
-Estado: pendente. Dependência: [08](08-app-consumption.md) aprovada.
+Estado: pendente. Dependência: [H05](05-app-consumption.md) aprovada.
 Ler [state](state.md) e [contratos](contracts.md).
 
 ## 1. Especificação
 
 Completar descoberta → seleção → download → verificação → aplicação em staging
-→ ativação → limpeza. Rails publica A/B/C; o app instalado sem conteúdo obtém A,
-registra fatos privados e recebe B/C sem nova build do executável.
+→ ativação → limpeza. O produtor gera A/B/C; Rails recebe e publica os artefatos.
+O app instalado sem conteúdo obtém A, registra fatos privados e recebe B/C sem
+nova build do executável.
 
 ## 2. Contrato/Schema
 
@@ -17,7 +18,8 @@ conjunto, fechando/reabrindo conexões e invalidando caches. Retenção consider
 os locales instalados e objetos compartilhados.
 
 Verificar origem/redirects, limites, assinatura, sequência contra replay e prova
-do codec escolhido. Snapshot cobre somente os casos definidos na fase 06.
+do codec escolhido. Snapshot cobre os casos do
+[contrato de artefatos](../../../../veterinary-clinic-data/docs/knowledge-artifact-contract.md).
 Retiradas mantêm referências e fatos privados; ausência de destino é um estado
 explícito do resolvedor, não uma mudança de identidade.
 
@@ -49,4 +51,4 @@ pnpm --filter vet-app test:run knowledge-updates
 
 Percorrer o fluxo com Rails/worker temporários, contagem de bytes e queries reais.
 Completar os [gates comuns](contracts.md#disciplina-e-gates-comuns).
-Próxima fase: [10](10-deployment.md).
+Próxima: [H07](07-deployment.md).

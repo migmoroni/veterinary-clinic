@@ -1,6 +1,6 @@
 # ADR 004 — Catálogo Localizado E Referências Privadas
 
-Status: adotada para implementação nas fases 02, 06, 08 e 09.
+Status: adotada para o contrato do produtor e implementação em H02/H05/H06.
 
 ## Decisão
 
@@ -8,7 +8,7 @@ Cada idioma selecionado recebe um SQLite com os domínios e classificações do
 pacote. IDs globais são preservados; subitens têm identidade qualificada pelo
 proprietário. Relações pesquisáveis usam tabelas e constraints. Markdown,
 páginas de taxonomia e descritores de recursos integram esse catálogo; bytes de
-mídia são objetos externos imutáveis. A fase 02 fecha o DDL e a precisão numérica.
+mídia são objetos externos imutáveis. P01 mantém o DDL e a precisão numérica nos dados; H02 verifica o kit recebido.
 
 O banco privado guarda referências lógicas aos IDs públicos. Retirar conteúdo
 não apaga o ID nem o fato clínico registrado. A resolução informa indisponibilidade

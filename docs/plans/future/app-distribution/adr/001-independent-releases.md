@@ -11,8 +11,8 @@ iniciativa futura, GitHub Actions executa esses comandos e publica os artefatos
 no Cloudflare R2, de onde o site oferece os downloads. A execução da CI no GitHub
 não implica usar GitHub Releases como destino de download.
 
-O hub Rails opera o pipeline DuckDB e distribui conteúdos adicionais para os
-apps. Não gera, registra ou publica executáveis. A escolha de armazenamento
+O produtor Python/DuckDB nos dados gera pacotes; o hub Rails recebe e
+distribui esses conteúdos adicionais para os apps. Não gera, registra ou publica executáveis. A escolha de armazenamento
 para seus conteúdos é independente do R2 definido para os executáveis.
 
 Essa separação permite corrigir conteúdo sem empacotar o aplicativo. Cada fluxo

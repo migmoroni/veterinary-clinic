@@ -1,5 +1,9 @@
 # Validador Instalado No Hub
 
+Escopo: componente presente no código. O [plano de recebimento](../../../docs/plans/knowledge-server/README.md)
+atribui produção ao repositório dos dados e retira este componente do hub em H03;
+o [mapa de aproveitamento](../../../docs/plans/knowledge-server/phase-02-review.md) orienta a mudança.
+
 O runtime fixado está em [validator.lock.json](validator.lock.json): wheel
 `vet-knowledge 0.1.0`, commit completo, SHA-256, identidade normativa, nove
 recursos do protocolo, oito dependências e seus artefatos. Os pins de instalação
@@ -46,10 +50,9 @@ autorização, com o ambiente virtual preparado, a partir de `pipeline/`:
 ```
 
 As ferramentas de desenvolvimento usam `requirements-dev.txt`, separadamente.
-O preparo da imagem copia o código Rails/Python/SQL e esses artefatos fixados como
-contexto explícito do build; instala os wheels offline e não precisa do checkout
-dos dados. Exemplos/ZIPs de teste não compõem o runtime da imagem. A montagem e o
-ensaio Docker/Kamal completos pertencem à fase 10, antes da VPS.
+Os artefatos descritos aqui atendem à instalação local existente. O plano
+de duas imagens coloca Python/DuckDB no produtor e somente contratos de saída
+no hub. O preparo de cada imagem e seu ensaio pertencem a P07/H07.
 
 ## Processo Supervisionado
 
@@ -73,10 +76,9 @@ nem sucesso. Um resultado válido ou inválido completo é gravado atomicamente 
 `validator-result.json` no staging privado, incluindo o marcador de excesso e
 arquivo/pointer/linha/coluna/ID quando presentes. Falhas de processo não substituem
 um relatório completo por bytes parciais. Stderr e stack traces não viram erros
-da API. A associação desse relatório à execução e sua ativação no fluxo de
-captura/build pertencem à fase 03.
+da API. Esta invocação tem aceite isolado e é retirada do hub em H03.
 
 Os novos contratos operacionais e o DDL estão no
-[contrato da fase 02](../../../docs/plans/knowledge-server/sqlite-contract.md).
-A invocação está implementada; sua ativação e a substituição conjunta dos
-consumidores de captura/build ocorrem na fase 03, sem segundo caminho operacional.
+[contrato da fase 02](../../../../veterinary-clinic-data/docs/knowledge-sqlite-contract.md).
+O produtor aproveita contratos/provas pertinentes; H03 substitui a operação
+autoral do hub pelo recebimento de pacotes e remove esta dependência.

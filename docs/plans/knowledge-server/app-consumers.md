@@ -1,7 +1,7 @@
 # Consumidores Do Catálogo No App
 
-Auditoria da fase 02. Estes consumidores participam da reforma na fase 08;
-a captura/build do novo catálogo é ativada antes, na fase 03. As referências
+Auditoria dos consumidores que participam da reforma em H05. O produtor
+externo entrega o catálogo e H03/H04 recebem/publicam os pacotes antes desse consumo. As referências
 abaixo descrevem código e DDL presentes, sem propor conversão de dados privados.
 
 | Consumidor presente | Contrato de consumo definido |
@@ -29,7 +29,7 @@ repetidos permitidos e perfis explícitos. Essas identidades não são equivalen
 
 No DDL privado de `packages/core-local/src/sqlite/create/user/main/schema.ts`,
 `treatment_protocol_items.catalog_item_id` exige UUID, enquanto `pets.species`
-e `pets.breed` são textos com limites próprios. A fase 08 deve atualizar os DDLs
+e `pets.breed` são textos com limites próprios. A H05 deve atualizar os DDLs
 canônicos de criação e tipos relevantes para novas referências. Não usar aliases,
 nomes, pastas ou posição para converter uma referência existente. Se a operação
 sobre um banco privado existente exigir conversão, apresentar essa dependência
@@ -42,12 +42,12 @@ do catálogo não escrevem em registros privados.
 
 ## Provas Obrigatórias De Consumo
 
-Na fase 08: iniciar sem catálogo; obter o idioma selecionado; consultar os 13
+Na H05: iniciar sem catálogo; obter o idioma selecionado; consultar os 13
 perfis, seus vínculos e páginas; distinguir IDs globais/locais e nomes iguais;
 mostrar uma referência retirada sem apagar o histórico; aplicar um template,
 alterar a cópia privada e verificar que alterar/retirar o template preserva essa
 cópia; manter o uso offline após instalar o pacote.
 
-Na fase 09: executar A → B → C, incluindo remoções e falhas interrompidas, e
+Na H06: executar A → B → C, incluindo remoções e falhas interrompidas, e
 confrontar fatos e bytes do banco privado antes/depois. O conteúdo instalado é
 substituído atomicamente, sem depender do acervo autoral no computador do cliente.

@@ -1,70 +1,58 @@
-# Conhecimento Operado Pelo Servidor Rails
+# Recebimento E Distribuição De Conhecimento
 
 ## Invariantes E Fronteiras
 
-Rails controla captura, fila, DuckDB, geração de SQLite e publicação de conteúdos.
-A fonte é `knowledge-taxonomies/` junto de exatamente um editorial: `knowledge/`
-ou `knowledge-test/`. A autoria permanece no repositório de dados; o monorepo
-contém o produtor e os consumidores dos pacotes. IDs e referências são explícitos.
+O hub Rails recebe pacotes concluídos, verifica seus artefatos, registra releases
+e publica conteúdos para os apps. O motor completo Python/DuckDB pertence a
+`veterinary-clinic-data`; o hub não depende da fonte de autoria ou desse runtime.
+O contrato de integração é SQLite por idioma, mídias, manifesto e deltas prontos.
 
-O app é distribuído sem catálogo, obtém o pacote compatível no idioma escolhido
-e o utiliza offline após instalar. Atualizações preservam os dados privados.
-A operação começa localmente. Docker/Kamal recebem ensaio local antes da VPS;
-GitHub Actions → R2 → downloads do executável é uma iniciativa futura separada.
-As regras e dependências estão em [contracts.md](contracts.md).
+O app é empacotado sem catálogo, obtém conteúdo compatível depois de instalar e
+o utiliza offline. Atualização preserva fatos privados e referências públicas.
+Produtor e hub têm duas imagens independentes, ensaiadas localmente antes da VPS.
+CI do executável → R2 → site permanece iniciativa futura separada.
+Fronteiras, topologia e restrições: [contracts.md](contracts.md).
 
 ## Comece Aqui
 
-**Próxima execução: [03 — Captura composta e build DuckDB](03-duckdb-build.md).**
-O [motor de validação](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/README.md)
-está entregue, com [aceite completo](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/validation-03.md).
-A [fase 02 está concluída](validation-02.md): `vet-knowledge 0.1.0` fixado,
-invocação/conformidade verificadas e contratos de revisão, seleção e SQLite fechados.
-A [base Rails](01-rails-api.md) está implementada. A integração do contrato de
-[autoria entregue](../../../../veterinary-clinic-data/docs/knowledge-source-contract.md)
-ainda precisa de captura, projeção e testes próprios. Os gates existentes do hub
-não comprovam essa integração. O [state](state.md) distingue o que está verificado
-do que depende da execução das fases.
+**Próxima execução global: [P01 — Produtor nos dados](../../../../veterinary-clinic-data/docs/plans/knowledge-producer/01-producer-contract.md).**
+Concluir P01–P07 daquele plano; depois executar [H02](02-package-contract.md).
+A infraestrutura Rails H01 tem aceite. O [state](state.md) identifica os gates
+pendentes; o [aproveitamento da fase 02](phase-02-review.md) registra o que se
+transfere, se retira e precisa de nova validação para esta fronteira.
 
-Os [contratos de SQLite e fonte](sqlite-contract.md) e a
-[auditoria dos consumidores](app-consumers.md) orientam a implementação.
-A fase 03 ativa captura e build juntos, com o contrato único e testes reais.
-O primeiro aceite usa `knowledge-test` com as taxonomias compartilhadas; o acervo
-oficial participa como autoria incompleta e por seleções publicáveis explícitas.
+O contrato SQLite e os testes existentes são insumos verificáveis. O planejamento
+não comprova recebimento de pacotes, remoção do pipeline ou isolamento das imagens.
+O [inventário dos consumidores do app](app-consumers.md) orienta sua adaptação.
 
 ## Sequência
 
 | Fase | Entrega | Depende de |
 | --- | --- | --- |
-| [01](01-rails-api.md) | API, persistência e fila Rails locais | — |
-| [Motor único](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/README.md) | Pacote de validação, contratos e entrega local | Contrato dos dados |
-| [02](02-source-revisions.md) | Dependência do validador, revisão, seleção e SQLite de consumo | 01 e entrega do motor único |
-| [03](03-duckdb-build.md) | Captura composta e build real com os 13 perfis | 02 |
-| [04](04-markdown-and-media.md) | Páginas, seções, recursos e mídias por proprietário | 03 |
-| [05](05-complete-catalogs-and-scale.md) | Acervos, seis idiomas e escala pelo servidor | 04 |
-| [06](06-incremental-format.md) | Codec único e prova de atualização entre pacotes | 05 |
-| [07](07-publication.md) | Manifesto assinado e distribuição HTTP | 06 |
-| [08](08-app-consumption.md) | App sem geração interna, instalação e consumo do pacote | 07 |
-| [09](09-incremental-updates.md) | A → B → C no app com preservação do histórico privado | 08 |
-| [10](10-deployment.md) | Imagem Docker, Kamal e ensaio local completo | 09 |
+| [H01](01-rails-api.md) | Infraestrutura Rails, autenticação, persistência e fila | Concluída |
+| [P01–P07](../../../../veterinary-clinic-data/docs/plans/knowledge-producer/README.md) | Produtor completo, deltas, imagem e kit declarativo | Validador existente |
+| [H02](02-package-contract.md) | Contrato de recebimento e verificação nativa dos pacotes | H01 e P07 |
+| [H03](03-package-reception.md) | Recebimento real, registros e remoção do motor do hub | H02 |
+| [H04](04-publication.md) | Publicação assinada e downloads HTTP | H03 |
+| [H05](05-app-consumption.md) | App sem geração interna; obtenção e consumo | H04 |
+| [H06](06-incremental-updates.md) | Atualização A/B/C e preservação do histórico privado | H05 |
+| [H07](07-deployment.md) | Imagem Rails/Kamal e ensaio local com a imagem do produtor | H06 e P07 |
 
-Cada fase tem especificação, contrato/schema, testes, implementação mínima e
-quality gate. Ler este índice, os contratos comuns, o state e a fase em execução.
-Os comandos planejados só dão aceite quando os testes existem e são executados.
+P identifica o plano do produtor; H identifica este plano. A ordem global é
+P01 → P07 → H02 → H07, com H01 já verificada. As fases ficam em arquivos próprios
+e seguem especificação → contrato/schema → teste → implementação mínima → gate.
+Ler índice, contratos, state e somente a fase em execução.
 
-## Decisões E Memória
+## Decisões E Conclusão
 
-- [ADR 001](adr/001-rails-owns-pipeline.md): Rails controla a operação.
-- [ADR 002](adr/002-local-container-packaging.md): imagem e ensaio antes da VPS.
-- [ADR 003](adr/003-composed-source-contract.md): fonte composta e contrato fixado.
-- [Decisão do motor único](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/adr/001-validator-ownership.md): autoria e hub usam o pacote mantido nos dados.
-- [ADR 004](adr/004-catalog-and-private-references.md): SQLite e referências privadas.
-- [state.md](state.md): próxima ação e resultados verificáveis.
+- [ADR 001](adr/001-artifact-distribution.md): hub recebe e distribui artefatos.
+- [ADR 002](adr/002-local-container-packaging.md): duas imagens e ensaio antes da VPS.
+- [ADR 003](adr/003-artifact-contract.md): dependência declarativa e compatibilidade.
+- [ADR 004](adr/004-catalog-and-private-references.md): catálogo e referências privadas.
+- [Validação documental](validation-plan.md): escopo e checks deste planejamento.
 
-## Critério De Conclusão
-
-API e worker capturam as duas fontes, geram o pacote localizado e o publicam.
-O app empacotado sem catálogo instala esse pacote, consulta todos os domínios,
-renderiza páginas e mídia e materializa templates de clinical em dados próprios.
-Depois aplica atualizações, inclusive retiradas, preservando o histórico privado
-e recuperando falhas. O mesmo fluxo passa com o hub empacotado localmente.
+O aceite exige pacote produzido fora do hub, recebimento/publicação reais e app
+empacotado sem catálogo obtendo e usando esse conteúdo offline. Atualizações,
+retiradas, mídias e templates independentes precisam passar pelas falhas previstas.
+O mesmo fluxo passa com as duas imagens, persistência e recursos verificados
+localmente. VPS, registry remoto e CI de executáveis não condicionam esse aceite.
