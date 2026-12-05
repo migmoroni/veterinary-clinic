@@ -102,16 +102,31 @@ def request(root, staging, digest):
     for kind in ["documents", "assets", "media", "document_entities", "document_assets"]:
         path = kind + ".jsonl"
         (editorial / path).write_bytes(b"")
-        entries.append({"kind": kind, "path": path, "bytes": 0, "rows": 0,
-                        "sha256": hashlib.sha256(b"").hexdigest()})
+        entries.append(
+            {
+                "kind": kind,
+                "path": path,
+                "bytes": 0,
+                "rows": 0,
+                "sha256": hashlib.sha256(b"").hexdigest(),
+            }
+        )
     media = json.dumps({"formatVersion": 1, "objects": []}).encode()
     (staging / "media.json").write_bytes(media)
-    index = json.dumps({
-        "version": 1, "files": entries,
-        "producerVersions": {"ruby": "4.0.10", "commonmarker": "2.10.1", "marcel": "1.2.1"},
-        "mediaManifest": {"path": "media.json", "sha256": hashlib.sha256(media).hexdigest(),
-                          "bytes": len(media), "objectCount": 0, "totalBytes": 0},
-    }).encode()
+    index = json.dumps(
+        {
+            "version": 1,
+            "files": entries,
+            "producerVersions": {"ruby": "4.0.10", "commonmarker": "2.10.1", "marcel": "1.2.1"},
+            "mediaManifest": {
+                "path": "media.json",
+                "sha256": hashlib.sha256(media).hexdigest(),
+                "bytes": len(media),
+                "objectCount": 0,
+                "totalBytes": 0,
+            },
+        }
+    ).encode()
     (editorial / "editorial.json").write_bytes(index)
     return {
         "protocolVersion": 1,
@@ -219,9 +234,11 @@ class BuildTest(unittest.TestCase):
         class MonitoredConnection(sqlite3.Connection):
             def execute(database, sql, parameters=()):
                 path = database.catalog_path
-                if sql != "COMMIT" or path is None or path.name not in {
-                    f"{locale}.sqlite3" for locale in payload["locales"]
-                }:
+                if (
+                    sql != "COMMIT"
+                    or path is None
+                    or path.name not in {f"{locale}.sqlite3" for locale in payload["locales"]}
+                ):
                     return super().execute(sql, parameters)
                 journal = Path(str(path) + "-journal")
                 case.assertTrue(journal.is_file())

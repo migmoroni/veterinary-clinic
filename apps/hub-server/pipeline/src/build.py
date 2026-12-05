@@ -201,7 +201,13 @@ class Request:
         ):
             raise BuildFailure("invalid_source")
         return cls(
-            release_id, source_id, code_revision, sorted(locales), revision, staging, parent,
+            release_id,
+            source_id,
+            code_revision,
+            sorted(locales),
+            revision,
+            staging,
+            parent,
             editorial_digest,
         )
 
@@ -353,9 +359,10 @@ def ingest_editorial(
     ):
         raise BuildFailure("invalid_source")
     entries = [mapping(entry) for entry in sequence(index["files"])]
-    if len(entries) != len(EDITORIAL_KINDS) or {
-        text(entry["kind"]) for entry in entries
-    } != EDITORIAL_KINDS:
+    if (
+        len(entries) != len(EDITORIAL_KINDS)
+        or {text(entry["kind"]) for entry in entries} != EDITORIAL_KINDS
+    ):
         raise BuildFailure("invalid_source")
     for entry in entries:
         kind = text(entry["kind"])
@@ -373,8 +380,14 @@ def ingest_editorial(
             with os.fdopen(os.dup(descriptor), "rb") as file:
                 if hashlib.file_digest(file, "sha256").hexdigest() != entry["sha256"]:
                     raise BuildFailure("invalid_source")
-            rows = ingest_jsonl(connection, descriptor, table, types, request.staging_root,
-                                count_only=kind == "documents")
+            rows = ingest_jsonl(
+                connection,
+                descriptor,
+                table,
+                types,
+                request.staging_root,
+                count_only=kind == "documents",
+            )
         if rows != entry["rows"]:
             raise BuildFailure("invalid_source")
     media = mapping(index["mediaManifest"])
@@ -387,7 +400,8 @@ def ingest_editorial(
         with os.fdopen(os.dup(descriptor), "rb") as file:
             data = file.read(33554433)
     if (
-        len(data) > 33554432 or len(data) != media["bytes"]
+        len(data) > 33554432
+        or len(data) != media["bytes"]
         or hashlib.sha256(data).hexdigest() != media["sha256"]
     ):
         raise BuildFailure("invalid_source")
@@ -408,8 +422,13 @@ def ingest_editorial(
 
 
 def ingest_jsonl(
-    connection: duckdb.DuckDBPyConnection, descriptor: int, table: str,
-    types: dict[str, str], staging: Path, *, count_only: bool = False,
+    connection: duckdb.DuckDBPyConnection,
+    descriptor: int,
+    table: str,
+    types: dict[str, str],
+    staging: Path,
+    *,
+    count_only: bool = False,
     documents: sqlite3.Connection | None = None,
 ) -> int:
     rows = 0
@@ -440,8 +459,11 @@ def ingest_jsonl(
                 batch.flush()
                 batch.seek(0)
                 relation = connection.read_json(
-                    f"/proc/self/fd/{batch.fileno()}", columns=types,
-                    format="newline_delimited", maximum_object_size=33554432, ignore_errors=False,
+                    f"/proc/self/fd/{batch.fileno()}",
+                    columns=types,
+                    format="newline_delimited",
+                    maximum_object_size=33554432,
+                    ignore_errors=False,
                 )
                 if documents is not None:
                     relation = relation.filter("locale = (SELECT locale FROM build_locale)")
@@ -474,15 +496,24 @@ def export_documents(
             spool.execute("PRAGMA cache_size = -8192")
             spool.execute("PRAGMA temp_store = FILE")
             spool.execute("PRAGMA journal_mode = OFF")
-            spool.execute("CREATE TABLE document_rows (section_id TEXT PRIMARY KEY NOT NULL, "
-                          "markdown TEXT NOT NULL, html TEXT NOT NULL) STRICT")
+            spool.execute(
+                "CREATE TABLE document_rows (section_id TEXT PRIMARY KEY NOT NULL, "
+                "markdown TEXT NOT NULL, html TEXT NOT NULL) STRICT"
+            )
             spool.execute("BEGIN")
             with source_file(staging / ".editorial", "documents.jsonl") as descriptor:
-                ingest_jsonl(connection, descriptor, "src_editorial_documents", types, staging,
-                             documents=spool)
-            if spool.execute("SELECT COUNT(*) FROM document_rows").fetchone() != connection.execute(
-                "SELECT COUNT(*) FROM src_section"
-            ).fetchone():
+                ingest_jsonl(
+                    connection,
+                    descriptor,
+                    "src_editorial_documents",
+                    types,
+                    staging,
+                    documents=spool,
+                )
+            if (
+                spool.execute("SELECT COUNT(*) FROM document_rows").fetchone()
+                != connection.execute("SELECT COUNT(*) FROM src_section").fetchone()
+            ):
                 raise BuildFailure("invalid_source")
             for row in spool.execute("SELECT * FROM document_rows ORDER BY section_id"):
                 database.execute("INSERT INTO documents VALUES (?, ?, ?)", row)
@@ -574,13 +605,19 @@ def build(payload: dict[str, object]) -> Report:
                     "autoinstall_known_extensions": False,
                     "autoload_known_extensions": False,
                     "preserve_insertion_order": False,
-                }
+                },
             )
         ) as connection:
-            connection.execute("SET allowed_directories = ?", [[
-                str(request.revision_root) + "/", str(request.staging_root / ".editorial") + "/",
-                str(temporary) + "/",
-            ]])
+            connection.execute(
+                "SET allowed_directories = ?",
+                [
+                    [
+                        str(request.revision_root) + "/",
+                        str(request.staging_root / ".editorial") + "/",
+                        str(temporary) + "/",
+                    ]
+                ],
+            )
             connection.execute("SET enable_external_access = false")
             ingest(connection, request)
             media, producers = ingest_editorial(connection, request)
