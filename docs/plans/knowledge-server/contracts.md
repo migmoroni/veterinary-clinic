@@ -78,11 +78,11 @@ Referência de entrada:
 [knowledge-source-contract.md](../../../../veterinary-clinic-data/docs/knowledge-source-contract.md).
 O registro e schemas ficam em
 [contracts/knowledge](../../../../veterinary-clinic-data/src/vet_knowledge/contracts/knowledge/).
-O [plano do motor](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/README.md)
-entrega código, schemas e refs locais no mesmo wheel. A fase 02 fixa versão,
+O [motor entregue](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/validation-03.md)
+contém código, schemas e refs locais no wheel `vet-knowledge 0.1.0`. A fase 02 fixa versão,
 commit, SHA-256 do artefato, `validationContractDigest`, protocolo e dependências.
 A imagem do hub contém o pacote instalado; não mantém cópias manuais das regras
-ou schemas de autoria. A extração atualiza os caminhos canônicos na origem.
+ou schemas de autoria. Os caminhos canônicos da origem ficam em `src/vet_knowledge/`.
 
 A matriz inclui os 13 perfis vigentes, campos, referências globais e IDs locais.
 `life.entry` aponta por `classification: {id, profile}` a qualquer rank científico

@@ -15,12 +15,11 @@ As regras e dependências estão em [contracts.md](contracts.md).
 
 ## Comece Aqui
 
-**Próxima execução: [fase 03 do motor único de validação](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/03-release-and-handoff.md), no repositório de dados.**
-O [contrato do pacote](../../../../veterinary-clinic-data/docs/validator-package.md)
-e sua extração estão aprovados na [validação 02](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/validation-02.md).
-O [plano do validador](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/README.md)
-entrega o pacote Python usado pela autoria e pelo hub. Depois de suas três fases,
-retomar [02 — Contratos da fonte e do SQLite](02-source-revisions.md) aqui.
+**Próxima execução: [02 — Contratos da fonte e do SQLite](02-source-revisions.md).**
+O [motor de validação](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/README.md)
+está entregue, com [aceite completo](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/validation-03.md).
+A fase 02 fixa `vet-knowledge 0.1.0`, testa sua invocação/conformidade e fecha
+revisão, seleção e DDL de consumo.
 A [base Rails](01-rails-api.md) está implementada. A integração do contrato de
 [autoria entregue](../../../../veterinary-clinic-data/docs/knowledge-source-contract.md)
 ainda precisa de captura, projeção e testes próprios. Os gates existentes do hub

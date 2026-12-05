@@ -4,15 +4,10 @@ Atualizado em: 2026-12-04.
 
 ## Próxima Ação
 
-Executar a [fase 03 do motor único](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/03-release-and-handoff.md)
-no repositório de dados. API, CLI, wheel regular e consumidores da autoria
-estão aprovados na [validação 02](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/validation-02.md).
-A fase 03 conclui a entrega local e os casos de conformidade
-para autoria e hub; o [state desse plano](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/state.md)
-registra seu aceite. O hub ainda precisa fixar e integrar a dependência.
-
-Depois, retomar [02 — Contratos da fonte e do SQLite](02-source-revisions.md):
-fixar a dependência, matriz dos 13 perfis, revisão composta, seleção e DDL de consumo.
+Executar [02 — Contratos da fonte e do SQLite](02-source-revisions.md): fixar a
+dependência entregue, a matriz dos 13 perfis, revisão composta, seleção e DDL.
+O [plano do motor](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/README.md)
+está concluído na [validação 03](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/validation-03.md).
 A ativação da captura/build e a remoção das regras autorais Ruby pertencem à fase 03.
 Delta depende do aceite completo da fase 05.
 
@@ -22,9 +17,9 @@ Contexto: este state, [índice](README.md), [contratos](contracts.md), plano do 
 
 ## Fonte Entregue
 
-- Repositório de dados: commit `d3ce2a14fab6f6e7a4f8e844405cd3701b7e0db5`.
+- Repositório de dados: commit de runtime/contratos `6b80a146f61ffc5a4f56e270f6c695703a5e955c`.
 - Fingerprint contratual:
-  `46319952703983927c00fe19470658dd21d5deb1f43056ddcb926a21c0520cbc`.
+  `27f892273b46cd8bb0b9fabddcc4c2e7d7fd547eeee2218f15fdf54bc6635dad`.
 - Composição: `knowledge-taxonomies` com `knowledge` ou `knowledge-test`.
   São 13 perfis, com schemas, padrões, seções e referências explícitas.
 - Life usa `life.entry`, `life.taxon` e `life.breed-classification`.
@@ -32,9 +27,13 @@ Contexto: este state, [índice](README.md), [contratos](contracts.md), plano do 
 - O catálogo de teste possui 3.148 entidades na composição; o oficial, 3.598.
   A publicação do teste é verificada nos seis idiomas; a autoria oficial tem
   lacunas conhecidas e exige seleção publicável.
-- [Validação dos dados](../../../../veterinary-clinic-data/docs/plans/knowledge-reform/validation-life-entry.md):
-  579 testes e 14 checks gerais PASS. Leitura direta DuckDB verifica os dados;
-  isso não comprova geração SQLite pelo hub com esse contrato.
+- [Entrega do motor](../../../../veterinary-clinic-data/docs/plans/knowledge-validator/validation-03.md):
+  649 testes, 19 de distribuição, 15 casos em três interfaces e 14 checks gerais PASS.
+- `vet-knowledge 0.1.0`, protocolo 1. Entrega local em
+  `veterinary-clinic-data/.work/package/delivery/`, com wheel, oito dependências,
+  descritor, lock e corpus separado; a fase 02 fixa seus hashes/identidade.
+- Escala do motor/leitura: 53.148 entidades, 571 MiB JSON e cenário separado
+  com 1 GiB de mídia, dentro dos budgets. Não é aceite do produtor SQLite no hub.
 
 ## Infraestrutura Verificada
 
@@ -58,8 +57,8 @@ A VPS, CI do executável e distribuição no R2 permanecem futuras e independent
 | Fase | Estado | Prova exigida |
 | --- | --- | --- |
 | 01 — Base Rails | Concluída | API, autenticação, banco vazio e fila persistente reais |
-| Motor único — plano nos dados | Extração aprovada; entrega em implementação | Pacote instalado, reproduzível e entregue |
-| 02 — Contratos da fonte e SQLite | Pendente; depende do motor | Dependência fixada, conformidade, matriz e DDL testado |
+| Motor único — plano nos dados | Concluído; versão 0.1.0 entregue | Pacote instalado, reproduzível e entregue |
+| 02 — Contratos da fonte e SQLite | Pendente; próxima | Dependência fixada, conformidade, matriz e DDL testado |
 | 03 — Captura e build DuckDB | Pendente | API → fila → snapshot composto → SQLite atual |
 | 04 — Editorial e mídia | Pendente | Páginas taxonômicas, recursos, variantes e direitos |
 | 05 — Acervos, idiomas e escala | Pendente | Dois editoriais separados, seis locales e orçamento completo |
@@ -71,7 +70,6 @@ A VPS, CI do executável e distribuição no R2 permanecem futuras e independent
 
 ## Decisões A Fechar Nas Fases Responsáveis
 
-- Motor único, nos dados: entrega local e conformidade do pacote extraído.
 - 02: versão/DDL do SQLite, precisão numérica, matriz de consultas, payloads de
   revisão/seleção, lock/instalação do motor e limites de sua invocação.
 - 03: captura e ativação conjunta dos consumidores, com parâmetros e limites do processo.
