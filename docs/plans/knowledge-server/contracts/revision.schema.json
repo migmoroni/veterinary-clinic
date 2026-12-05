@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hub.vet.invalid/composed-source/v2/revision.schema.json",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "id": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64,
+      "not": {
+        "pattern": "[\\x00-\\x1f\\x7f]"
+      },
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "editorial": {
+      "enum": [
+        "knowledge",
+        "knowledge-test"
+      ]
+    },
+    "validatorIdentity": {
+      "$ref": "https://vet-knowledge.invalid/contracts/validation/identity.schema.json"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "not": {
+              "pattern": "(?:^|/)\\.{1,2}(?:/|$)|//|/$|(?:^|/)(?:backups|nao-usar|\\.git)(?:/|$)"
+            },
+            "pattern": "^(?:knowledge(?:-test|-taxonomies)?/[^\\\\\\x00-\\x1f\\x7f]+|LICENSE\\.md)$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8589934592
+          },
+          "sha256": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64,
+            "not": {
+              "pattern": "[\\x00-\\x1f\\x7f]"
+            },
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "path",
+          "bytes",
+          "sha256"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 2,
+      "maxItems": 500000,
+      "uniqueItems": true,
+      "allOf": [
+        {
+          "contains": {
+            "properties": {
+              "path": {
+                "const": "LICENSE.md"
+              }
+            },
+            "required": [
+              "path"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "path": {
+                "const": "knowledge-taxonomies/_standards/sections.json"
+              }
+            },
+            "required": [
+              "path"
+            ]
+          }
+        }
+      ]
+    },
+    "fileCount": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 500000
+    },
+    "totalBytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 68719476736
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "editorial",
+    "validatorIdentity",
+    "files",
+    "fileCount",
+    "totalBytes"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "editorial": {
+            "const": "knowledge"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "files": {
+            "items": {
+              "properties": {
+                "path": {
+                  "pattern": "^(?:knowledge/|knowledge-taxonomies/|LICENSE\\.md$)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "editorial": {
+            "const": "knowledge-test"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "files": {
+            "items": {
+              "properties": {
+                "path": {
+                  "pattern": "^(?:knowledge-test/|knowledge-taxonomies/|LICENSE\\.md$)"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

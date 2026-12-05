@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "archive": {
+    "filename": "production-examples.zip",
+    "bytes": 131965,
+    "sha256": "c5afa47387dd1b526bacaa5fae6ccae1f53579850d28a51f564ea332397942f6"
+  },
+  "conformance": {
+    "filename": "conformance.zip",
+    "bytes": 50141,
+    "sha256": "c16f762e94f159e771957b3d558117f43446b84a2adf28294b05663d6f63cb2d"
+  },
+  "compositions": [
+    "authoring/examples/catalog/enriched",
+    "authoring/examples/catalog/minimal",
+    "authoring/examples/conditions/enriched",
+    "authoring/examples/conditions/minimal",
+    "authoring/examples/editorial",
+    "authoring/examples/life",
+    "authoring/examples/protocols/enriched",
+    "authoring/examples/protocols/minimal",
+    "authoring/examples/substances/enriched",
+    "authoring/examples/substances/minimal",
+    "tests/fixtures/reading-regulation",
+    "standalone"
+  ],
+  "files": 202
+}

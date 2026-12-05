@@ -7,6 +7,7 @@
 /config/credentials*.yml.enc
 *.sqlite3*
 /pipeline/.venv/
+/pipeline/.artifacts/
 __pycache__/
 .ruff_cache/
 .mypy_cache/

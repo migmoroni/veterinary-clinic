@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hub.vet.invalid/composed-source/v2/capture-request.schema.json",
+  "type": "object",
+  "properties": {
+    "editorial": {
+      "enum": [
+        "knowledge",
+        "knowledge-test"
+      ]
+    }
+  },
+  "required": [
+    "editorial"
+  ],
+  "additionalProperties": false
+}

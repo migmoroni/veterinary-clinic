@@ -1,6 +1,14 @@
 module Knowledge
   class Failure < StandardError
     MESSAGES = {
+      "validator_unavailable" => "O ambiente do validador está indisponível.",
+      "validator_identity_mismatch" => "O validador instalado difere da entrega fixada.",
+      "validator_invocation_failed" => "O pedido ao validador não atende ao protocolo.",
+      "validator_failed" => "O validador registrou uma falha interna.",
+      "invalid_validator_result" => "O validador não produziu um resultado íntegro conforme o protocolo.",
+      "validator_timeout" => "O validador excedeu o tempo permitido.",
+      "validator_cancelled" => "A validação foi interrompida.",
+      "validator_resource_limit" => "O validador excedeu um limite de recursos.",
       "invalid_source" => "O acervo não atende ao contrato de conhecimento.",
       "source_not_ready" => "A revisão solicitada não está integralmente disponível na fonte.",
       "source_changed" => "A fonte mudou durante a captura; publique uma revisão estável.",

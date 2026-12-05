@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "stdinBytes": 33554432,
+  "stdoutBytes": 67108864,
+  "stderrBytes": 65536,
+  "timeoutSeconds": 600,
+  "addressSpaceBytes": 4294967296,
+  "rssBytes": 1073741824,
+  "rssScope": "worker-and-child",
+  "diagnostics": 1001,
+  "requestDepth": 16,
+  "reportDepth": 64
+}

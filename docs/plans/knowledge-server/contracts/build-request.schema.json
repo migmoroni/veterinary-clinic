@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hub.vet.invalid/composed-source/v2/build-request.schema.json",
+  "type": "object",
+  "properties": {
+    "sourceRevisionId": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64,
+      "not": {
+        "pattern": "[\\x00-\\x1f\\x7f]"
+      },
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "locales": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "pt-BR",
+          "pt-PT",
+          "gn-PY",
+          "en-US",
+          "es-ES",
+          "fr-FR"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 6,
+      "uniqueItems": true
+    },
+    "selection": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "not": {
+              "pattern": "[\\x00-\\x1f\\x7f]"
+            },
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$"
+          },
+          "minItems": 1,
+          "maxItems": 100000,
+          "uniqueItems": true
+        },
+        "dependencyPolicy": {
+          "const": "require-explicit"
+        }
+      },
+      "required": [
+        "ids",
+        "dependencyPolicy"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "sourceRevisionId",
+    "locales",
+    "selection"
+  ],
+  "additionalProperties": false
+}

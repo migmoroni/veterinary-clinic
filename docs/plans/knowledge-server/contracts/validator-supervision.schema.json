@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hub.vet.invalid/composed-source/v2/validator-supervision.schema.json",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "stdinBytes": {
+      "const": 33554432
+    },
+    "stdoutBytes": {
+      "const": 67108864
+    },
+    "stderrBytes": {
+      "const": 65536
+    },
+    "timeoutSeconds": {
+      "const": 600
+    },
+    "addressSpaceBytes": {
+      "const": 4294967296
+    },
+    "rssBytes": {
+      "const": 1073741824
+    },
+    "rssScope": {
+      "const": "worker-and-child"
+    },
+    "diagnostics": {
+      "const": 1001
+    },
+    "requestDepth": {
+      "const": 16
+    },
+    "reportDepth": {
+      "const": 64
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "stdinBytes",
+    "stdoutBytes",
+    "stderrBytes",
+    "timeoutSeconds",
+    "addressSpaceBytes",
+    "rssBytes",
+    "rssScope",
+    "diagnostics",
+    "requestDepth",
+    "reportDepth"
+  ],
+  "additionalProperties": false
+}
